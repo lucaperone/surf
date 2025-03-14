@@ -1,4 +1,5 @@
 from typing import List, float, Dict
+import uuid
 from surf.core.report import SurfReport, Warning
 
 
