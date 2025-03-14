@@ -1,0 +1,20 @@
+import csv
+from surf.exporters.base import Exporter
+from surf.core.report import SurfReport
+
+class CSVExporter(Exporter):
+    """Exports a SurfReport to CSV format."""
+
+    def __init__(self, output_path: str):
+        """Initializes the exporter with the output file path."""
+        self.output_path = output_path
+
+    def export_report(self, report: SurfReport) -> None:
+        """Exports the SurfReport to a CSV file."""
+        if not report.warnings:
+          return #do nothing if there are no warnings.
+        with open(self.output_path, "w", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=report.warnings[0].dict().keys())
+            writer.writeheader()
+            for warning in report.warnings:
+                writer.writerow(warning.dict())

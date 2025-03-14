@@ -1,0 +1,27 @@
+import json
+from surf.importers.base import Importer
+from surf.core.report import SurfReport, Warning
+
+class SemgrepImporter(Importer):
+    """Imports Semgrep SAST reports in JSON format."""
+
+    def __init__(self, file_path: str):
+        """Initializes the importer with the path to the Semgrep JSON report."""
+        self.file_path = file_path
+
+    def import_report(self) -> SurfReport:
+        """Imports the Semgrep report and returns a SurfReport object."""
+        with open(self.file_path, "r") as f:
+            data = json.load(f)["results"]
+        warnings = [
+            Warning(
+                file=w["path"],
+                line=w["start"]["line"],
+                message=w["check_id"],
+                tool="semgrep",
+                severity=w.get("extra",{}).get('severity'),
+                extra=w,
+            )
+            for w in data
+        ]
+        return SurfReport(warnings=warnings)

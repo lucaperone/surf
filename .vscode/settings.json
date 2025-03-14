@@ -1,0 +1,6 @@
+{
+  "[python]": {
+    "editor.stickyTabStops": false,
+    "editor.tabSize": 4
+  }
+}

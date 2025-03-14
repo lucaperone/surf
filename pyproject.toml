@@ -1,0 +1,36 @@
+[tool.poetry]
+name = "surf"
+version = "0.1.0"
+description = "A modular framework for processing SAST reports."
+authors = ["Luca Perone <lperone@owt.swiss>"]
+license = "MIT"
+readme = "README.md"
+
+[tool.poetry.dependencies]
+python = "^3.8"
+pyyaml = "^6.0"
+pydantic = "^2.0"
+
+[tool.poetry.group.dev.dependencies]
+mypy = "^1.0"
+pytest = "^7.0"
+black = "^23.0"
+isort = "^5.0"
+flake8 = "^6.0"
+
+[tool.poetry.scripts]
+surf = "main:main"
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.mypy]
+strict = true
+ignore_missing_imports = true
+
+[tool.black]
+line-length = 120
+
+[tool.isort]
+profile = "black"
