@@ -7,6 +7,7 @@ from surf.exporters.base import Exporter
 from surf.importers.merge import merge_reports
 from surf.fpm.merge import merge_fpm_scores
 
+
 class Pipeline:
     """Orchestrates the SAST report processing pipeline."""
 
@@ -40,8 +41,10 @@ class Pipeline:
         for fpm_config in self.config.get("fpm", []):
             fpm_class: Type[FPM] = fpm_config["class"]
             fpm = fpm_class(**fpm_config.get("config", {}))
-            fpm_reports.append(fpm.predict(tagged_report.copy(deep=True))) #Pass a copy to prevent modules from modifying the original report.
-            fpm_weights.append(fpm_config.get("config", {}).get("weight", 1.0)) #Default weight = 1.0
+            fpm_reports.append(
+                fpm.predict(tagged_report.model_copy(deep=True))
+            )  # Pass a copy to prevent modules from modifying the original report.
+            fpm_weights.append(fpm_config.get("config", {}).get("weight", 1.0))  # Default weight = 1.0
 
         fpm_report = merge_fpm_scores(fpm_reports, fpm_weights)
 

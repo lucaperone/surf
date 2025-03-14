@@ -1,12 +1,13 @@
 from typing import List, float, Dict
 from surf.core.report import SurfReport, Warning
 
+
 def merge_fpm_scores(reports: List[SurfReport], weights: List[float]) -> SurfReport:
     """Merges FPM scores from multiple reports using a weighted average."""
     if not reports:
         return SurfReport(warnings=[])
 
-    merged_report = reports[0].copy(deep=True)
+    merged_report = reports[0].model_copy(deep=True)
 
     # Create a dictionary for each report, mapping warning IDs to warnings.
     report_warning_dicts: List[Dict[uuid.UUID, Warning]] = [
