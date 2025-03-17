@@ -70,15 +70,9 @@ class SurfReport(BaseModel):
         return self._warnings
 
     @warnings.setter
-    def warnings(self, value: Union[Dict[uuid.UUID, Warning], List[Warning]]) -> None:
-        if isinstance(value, list):
-            self._warnings = {warning.id: warning for warning in value}
-        else:
-            self._warnings = value
+    def warnings(self, value: List[Warning]) -> None:
+        self._warnings = {warning.id: warning for warning in value}
 
-    def __init__(self, warnings: Union[Dict[uuid.UUID, Warning], List[Warning]] = {}) -> None:
+    def __init__(self, warnings: List[Warning] = []) -> None:
         super().__init__()
-        if isinstance(warnings, list):
-            self.warnings = {warning.id: warning for warning in warnings}
-        else:
-            self.warnings = warnings
+        self.warnings = {warning.id: warning for warning in warnings}

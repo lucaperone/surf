@@ -22,6 +22,6 @@ def merge_reports(reports: List[SurfReport], config: MergeConfig) -> SurfReport:
         warnings: Dict[uuid.UUID, Warning] = {}
         for warning in unique_warnings.values():
             warnings[warning.id] = warning
-        return SurfReport(warnings=warnings)
+        return SurfReport(warnings=list(warnings.values()))
 
-    return SurfReport(warnings=merged_warnings)
+    return SurfReport(warnings=list(merged_warnings.values()))
