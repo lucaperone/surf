@@ -1,4 +1,30 @@
 class SurfException(Exception):
     """Base exception for the framework."""
 
-    pass
+    def __init__(self, message: str) -> None:
+        """
+        Initializes a new SurfException instance.
+
+        Args:
+            message: The error message.
+        """
+        super().__init__(message)
+        self.message = message
+
+
+class ConfigError(SurfException):
+    """Exception raised for invalid configuration files."""
+
+    def __init__(self, message: str) -> None:
+        """
+        Initializes a new ConfigError instance.
+
+        Args:
+            message: The error message.
+        """
+        super().__init__(message)
+        self.message = message
+
+    def __str__(self) -> str:
+        """Returns the error message as a string."""
+        return f"ConfigError: {self.message}"

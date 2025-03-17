@@ -24,13 +24,14 @@ class Pipeline:
         self.logger.info("Import phase")
         importers_config = self.config.importers
         if not importers_config:
+            self.logger.error("├── No importers specified in the configuration file.")
             raise ValueError("No importers specified in the configuration file.")
 
         reports: List[SurfReport] = []
         for importer_config in importers_config:
             self.logger.info(f"├── Importing report with {importer_config.class_}")
             importer_class: Type[Importer] = globals()[importer_config.class_]
-            importer = importer_class(**(importer_config.config or {}))
+            importer = importer_class(**(importer_config.config.__dict__ or {}))
             reports.append(importer.import_report())
 
         if len(reports) > 1:
@@ -53,7 +54,7 @@ class Pipeline:
 
             self.logger.info(f"├── Tagging report with {tagger_config.class_}")
             tagger_class: Type[Tagger] = globals()[tagger_config.class_]
-            tagger = tagger_class(**(tagger_config.config or {}))
+            tagger = tagger_class(**(tagger_config.config.__dict__ or {}))
             report = tagger.tag(report)
 
         return report
@@ -78,7 +79,7 @@ class Pipeline:
 
             self.logger.info(f"├── Predicting with {fpm_config.class_}")
             fpm_class: Type[FPM] = globals()[fpm_config.class_]
-            fpm = fpm_class(**(fpm_config.config or {}))
+            fpm = fpm_class(**(fpm_config.config.__dict__ or {}))
 
             fpm_reports.append(
                 {
@@ -113,7 +114,7 @@ class Pipeline:
 
             self.logger.info(f"├── Exporting report with {exporter_config.class_}")
             exporter_class: Type[Exporter] = globals()[exporter_config.class_]
-            exporter = exporter_class(**(exporter_config.config or {}))
+            exporter = exporter_class(**(exporter_config.config.__dict__ or {}))
             exporter.export_report(report)
 
     def run(self) -> None:
