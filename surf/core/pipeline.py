@@ -43,10 +43,8 @@ class Pipeline:
             if weight > 0:
                 fpm_class: Type[FPM] = fpm_config["class"]
                 fpm = fpm_class(**fpm_config.get("config", {}))
-                fpm_reports.append(
-                    fpm.predict(tagged_report.model_copy(deep=True))
-                )  # Pass a copy to prevent modules from modifying the original report.
-                fpm_weights.append(weight)  # Use the validated weight
+                fpm_reports.append(fpm.predict(tagged_report.model_copy(deep=True)))
+                fpm_weights.append(weight)
 
         fpm_report = merge_fpm_scores(fpm_reports, fpm_weights)
 
