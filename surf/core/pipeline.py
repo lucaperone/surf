@@ -87,6 +87,12 @@ class Pipeline:
 
         return merge_fpm_scores(report, fpm_reports)
 
+    def _filter(self, report: SurfReport) -> SurfReport:
+        return report
+
+    def _sort(self, report: SurfReport) -> SurfReport:
+        return report
+
     def _export(self, report: SurfReport) -> None:
         self.logging.info("Export phase")
         exporters_config = self.config.get("exporters")
@@ -118,6 +124,12 @@ class Pipeline:
 
         # False-positive mitigation phase
         report = self._fpm(report)
+
+        # Filtering phase
+        report = self._filter(report)
+
+        # Sorting phase
+        report = self._sort(report)
 
         # Export phase
         self._export(report)
