@@ -2,6 +2,7 @@ import json
 from surf.importers.base import Importer
 from surf.core.report import SurfReport, Warning
 
+
 class BanditImporter(Importer):
     """Imports Bandit SAST reports in JSON format."""
 
