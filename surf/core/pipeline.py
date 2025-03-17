@@ -24,18 +24,18 @@ class Pipeline:
         self.logger.info("Import phase")
         importers_config = self.config.importers
         if not importers_config:
-            self.logger.error("├── No importers specified in the configuration file.")
+            self.logger.error("No importers specified in the configuration file.")
             raise ValueError("No importers specified in the configuration file.")
 
         reports: List[SurfReport] = []
         for importer_config in importers_config:
-            self.logger.info(f"├── Importing report with {importer_config.class_}")
+            self.logger.info(f"Importing report with {importer_config.class_}")
             importer_class: Type[Importer] = globals()[importer_config.class_]
             importer = importer_class(**(importer_config.config.__dict__ or {}))
             reports.append(importer.import_report())
 
         if len(reports) > 1:
-            self.logger.info("├── Merging imported reports")
+            self.logger.info("Merging imported reports")
             return merge_reports(reports, self.config.merge)
 
         return reports[0]
@@ -44,15 +44,15 @@ class Pipeline:
         self.logger.info("Tagging phase")
         taggers_config = self.config.taggers
         if not taggers_config or len(taggers_config) == 0:
-            self.logger.warning("├── No taggers specified in the configuration file, skipping tagging phase.")
+            self.logger.warning("No taggers specified in the configuration file, skipping tagging phase.")
             return report
 
         for index, tagger_config in enumerate(taggers_config):
             if not tagger_config.class_:
-                self.logger.warning(f"├── Missing tagger class at index {index}, skipping.")
+                self.logger.warning(f"Missing tagger class at index {index}, skipping.")
                 continue
 
-            self.logger.info(f"├── Tagging report with {tagger_config.class_}")
+            self.logger.info(f"Tagging report with {tagger_config.class_}")
             tagger_class: Type[Tagger] = globals()[tagger_config.class_]
             tagger = tagger_class(**(tagger_config.config.__dict__ or {}))
             report = tagger.tag(report)
@@ -64,20 +64,20 @@ class Pipeline:
         fpm_reports: List[ReportPrediction] = []
         fpms_config = self.config.fpm
         if not fpms_config or len(fpms_config) == 0:
-            self.logger.warning("├── No FPM modules specified in the configuration file, skipping FPM phase.")
+            self.logger.warning("No FPM modules specified in the configuration file, skipping FPM phase.")
             return report
 
         for index, fpm_config in enumerate(fpms_config):
             if not fpm_config.class_:
-                self.logger.warning(f"├── Missing FPM module class at index {index}, skipping.")
+                self.logger.warning(f"Missing FPM module class at index {index}, skipping.")
                 continue
 
             weight = fpm_config.weight
             if weight is None or weight <= 0:
-                self.logger.warning(f"├── Skipping {fpm_config.class_} because weight is 0 or negative")
+                self.logger.warning(f"Skipping {fpm_config.class_} because weight is 0 or negative")
                 continue
 
-            self.logger.info(f"├── Predicting with {fpm_config.class_}")
+            self.logger.info(f"Predicting with {fpm_config.class_}")
             fpm_class: Type[FPM] = globals()[fpm_config.class_]
             fpm = fpm_class(**(fpm_config.config.__dict__ or {}))
 
@@ -101,7 +101,7 @@ class Pipeline:
         self.logger.info("Export phase")
         exporters_config = self.config.exporters
         if not exporters_config or len(exporters_config) == 0:
-            self.logger.warning("├── No exporters specified in the configuration file, defaulting to csv.")
+            self.logger.warning("No exporters specified in the configuration file, defaulting to csv.")
             # exporter_class: Type[Exporter] = CsvExporter
             # exporter = exporter_class()
             # exporter.export_report(report)
@@ -109,10 +109,10 @@ class Pipeline:
 
         for exporter_config in exporters_config:
             if not exporter_config.class_:
-                self.logger.warning("├── Missing exporter class in configuration, skipping.")
+                self.logger.warning("Missing exporter class in configuration, skipping.")
                 continue
 
-            self.logger.info(f"├── Exporting report with {exporter_config.class_}")
+            self.logger.info(f"Exporting report with {exporter_config.class_}")
             exporter_class: Type[Exporter] = globals()[exporter_config.class_]
             exporter = exporter_class(**(exporter_config.config.__dict__ or {}))
             exporter.export_report(report)

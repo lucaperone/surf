@@ -66,15 +66,15 @@ def process_modules(module_configs: List[T]) -> List[T]:
         try:
             module_class = globals().get(module_config.class_)
             if not module_class:
-                logger.error(f"├── Module class '{module_config.class_}' not found.")
+                logger.error(f"Module class '{module_config.class_}' not found.")
                 raise ConfigError(f"Module class '{module_config.class_}' not found.")
 
             if not issubclass(module_class, Module):
-                logger.error(f"├── Module class '{module_config.class_}' is not a subclass of Module.")
+                logger.error(f"Module class '{module_config.class_}' is not a subclass of Module.")
                 raise ConfigError(f"Module class '{module_config.class_}' is not a subclass of Module.")
 
             if not hasattr(module_class, "get_config_model"):
-                logger.error(f"├── Module class '{module_config.class_}' does not have 'get_config_model' method.")
+                logger.error(f"Module class '{module_config.class_}' does not have 'get_config_model' method.")
                 raise ConfigError(f"Module class '{module_config.class_}' does not have 'get_config_model' method.")
 
             if module_config.config is not None:
@@ -82,7 +82,7 @@ def process_modules(module_configs: List[T]) -> List[T]:
             processed_configs.append(module_config)
 
         except Exception as e:
-            logger.exception(f"├── Error processing module '{module_config.class_}': {e}")
+            logger.exception(f"Error processing module '{module_config.class_}': {e}")
             raise ConfigError(f"Error processing module '{module_config.class_}': {e}")
 
     return processed_configs
@@ -94,14 +94,14 @@ def load_config(config_path: str) -> ConfigModel:
 
     config_file = pathlib.Path(config_path)
     if not config_file.exists():
-        logger.error(f"├── Configuration file not found: {config_path}")
+        logger.error(f"Configuration file not found: {config_path}")
         raise FileNotFoundError(f"Configuration file not found: {config_path}")
 
     try:
         with open(config_path, "r") as f:
             data = yaml.safe_load(f)
         if data is None:
-            logger.warning(f"├── Configuration file {config_path} is empty.")
+            logger.warning(f"Configuration file {config_path} is empty.")
             return ConfigModel(importers=[], exporters=[])
         config_model = ConfigModel(**data)
 
@@ -116,21 +116,21 @@ def load_config(config_path: str) -> ConfigModel:
         return config_model
 
     except FileNotFoundError as e:  # Redundant, but kept for clarity
-        logger.error(f"├── Configuration file not found: {config_path}. Error: {e}")
+        logger.error(f"Configuration file not found: {config_path}. Error: {e}")
         raise e
 
     except PermissionError as e:
-        logger.error(f"├── Permission error accessing configuration file: {config_path}. Error: {e}")
+        logger.error(f"Permission error accessing configuration file: {config_path}. Error: {e}")
         raise e
 
     except yaml.YAMLError as e:
-        logger.error(f"├── Error parsing YAML configuration file: {config_path}. Error: {e}")
+        logger.error(f"Error parsing YAML configuration file: {config_path}. Error: {e}")
         raise e
 
     except ValidationError as e:
-        logger.error(f"├── Invalid configuration format: {config_path}.")
+        logger.error(f"Invalid configuration format: {config_path}.")
         for error in e.errors():
-            logger.error(f"│   ├── {error['loc']}: {error['msg']}")
+            logger.error(f"  {error['loc']}: {error['msg']}")
         raise e
 
     except Exception as e:
