@@ -7,7 +7,7 @@ license = "MIT"
 readme = "README.md"
 
 [tool.poetry.dependencies]
-python = "^3.8.1"
+python = "^3.9"
 pyyaml = "^6.0"
 pydantic = "^2.0"
 
@@ -20,6 +20,7 @@ flake8 = "^6.0"
 types-pyyaml = "^6.0.12.20241230"
 tox = "^4.24.2"
 flake8-pyproject = "^1.2.3"
+pytest-cov = "^6.0.0"
 
 [tool.poetry.scripts]
 surf = "main:main"
@@ -42,3 +43,6 @@ profile = "black"
 max-line-length = 120
 exclude = "venv,.git,__pycache__,build,dist,.tox,.mypy_cache,.pytest_cache,.vscode,.vscode-test"
 ignore = "W503"
+
+[tool.pytest.ini_options]
+addopts = "--cov=surf --cov-report=term-missing"

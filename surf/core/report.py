@@ -13,7 +13,9 @@ class WarningPrediction(TypedDict):
 class Warning(BaseModel):
     """Represents a single warning from a SAST tool."""
 
-    id: uuid.UUID = uuid.uuid4()
+    # TODO: make relevant attributes immutable
+
+    id: uuid.UUID
     file: str
     line: int
     message: str
@@ -37,25 +39,14 @@ class Warning(BaseModel):
 
     extra: Dict[str, Any] = {}
 
-    __slots__ = (
-        "id",
-        "file",
-        "line",
-        "message",
-        "tool",
-        "severity",
-        "tags",
-        "_fpm_score",
-        "fpm_individual_scores",
-        "extra",
-    )
-
     def __init__(self, **kwargs: Any) -> None:
+        if "id" not in kwargs:
+            kwargs["id"] = uuid.uuid4()
         super().__init__(**kwargs)
-        self.id = uuid.uuid4()
+        self._initialized = True
 
     def __setattr__(self, name: str, value: Any) -> None:
-        if name == "id" and hasattr(self, "id"):
+        if name == "id" and hasattr(self, "id") and hasattr(self, "_initialized"):
             raise AttributeError("Cannot change the 'id' attribute.")
         super().__setattr__(name, value)
 
@@ -75,4 +66,4 @@ class SurfReport(BaseModel):
 
     def __init__(self, warnings: List[Warning] = []) -> None:
         super().__init__()
-        self.warnings = {warning.id: warning for warning in warnings}
+        self._warnings = {warning.id: warning for warning in warnings}
