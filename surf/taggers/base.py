@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+
 from surf.core.report import SurfReport
 
 

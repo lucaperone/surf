@@ -1,7 +1,8 @@
 import pickle
 from typing import Any
-from surf.fpm.base import FPM
+
 from surf.core.report import SurfReport
+from surf.fpm.base import FPM
 
 
 class MLModelFPM(FPM):

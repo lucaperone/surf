@@ -1,13 +1,14 @@
 import logging
 from typing import List, Type
+
 from surf.core.config import ConfigModel
 from surf.core.report import ReportPrediction, SurfReport
-from surf.importers.base import Importer
-from surf.taggers.base import Tagger
-from surf.fpm.base import FPM
 from surf.exporters.base import Exporter
-from surf.importers.merge import merge_reports
+from surf.fpm.base import FPM
 from surf.fpm.merge import merge_fpm_scores
+from surf.importers.base import Importer
+from surf.importers.merge import merge_reports
+from surf.taggers.base import Tagger
 
 
 class Pipeline:

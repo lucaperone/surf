@@ -1,17 +1,9 @@
-from pydantic import ValidationError
-import yaml
 import logging
-from typing import Dict, Any
 import os
-
-logger = logging.getLogger(__name__)
-
+from typing import Any, Dict, List, Optional
 
 import yaml
-import logging
-from typing import List, Dict, Any, Optional
 from pydantic import BaseModel, ValidationError
-import os
 
 logger = logging.getLogger(__name__)
 

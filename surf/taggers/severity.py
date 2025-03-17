@@ -1,5 +1,5 @@
-from surf.taggers.base import Tagger
 from surf.core.report import SurfReport
+from surf.taggers.base import Tagger
 
 
 class SeverityTagger(Tagger):

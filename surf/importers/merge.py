@@ -1,7 +1,8 @@
-from typing import List, Dict
+import uuid
+from typing import Dict, List
+
 from surf.core.config import MergeConfig
 from surf.core.report import SurfReport, Warning
-import uuid
 
 
 def merge_reports(reports: List[SurfReport], config: MergeConfig) -> SurfReport:

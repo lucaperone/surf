@@ -1,7 +1,8 @@
 import re
-from typing import List, Dict, Any
-from surf.fpm.base import FPM
+from typing import Any, Dict, List
+
 from surf.core.report import SurfReport
+from surf.fpm.base import FPM
 
 
 class RegexFPM(FPM):

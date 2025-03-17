@@ -1,7 +1,7 @@
 import uuid
-from typing import List, Dict, Optional, Any, TypedDict
+from typing import Any, Dict, List, Optional, TypedDict, Union, overload
+
 from pydantic import BaseModel
-from typing import overload, Union
 
 
 class WarningPrediction(TypedDict):

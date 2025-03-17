@@ -1,6 +1,7 @@
 import json
-from surf.exporters.base import Exporter
+
 from surf.core.report import SurfReport
+from surf.exporters.base import Exporter
 
 
 class JSONExporter(Exporter):

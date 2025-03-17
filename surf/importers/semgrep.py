@@ -1,6 +1,7 @@
 import json
-from surf.importers.base import Importer
+
 from surf.core.report import SurfReport, Warning
+from surf.importers.base import Importer
 
 
 class SemgrepImporter(Importer):

@@ -1,5 +1,6 @@
-from typing import List
 import logging
+from typing import List
+
 from surf.core.report import ReportPrediction, SurfReport
 
 
