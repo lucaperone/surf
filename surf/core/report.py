@@ -1,6 +1,12 @@
 import uuid
-from typing import List, Dict, Optional, Any
+from typing import List, Dict, Optional, Any, TypedDict
 from pydantic import BaseModel
+
+
+class WarningPrediction(TypedDict):
+    name: str
+    weight: float
+    score: float
 
 
 class Warning(BaseModel):
@@ -27,11 +33,40 @@ class Warning(BaseModel):
             raise ValueError("fpm_score must be between 0 and 1")
         self._fpm_score = value
 
-    fpm_individual_scores: Dict[str, float] = {}
+    fpm_individual_scores: List[WarningPrediction] = {}
+
     extra: Dict[str, Any] = {}
+
+    __slots__ = (
+        "id",
+        "file",
+        "line",
+        "message",
+        "tool",
+        "severity",
+        "tags",
+        "_fpm_score",
+        "fpm_individual_scores",
+        "extra",
+    )
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.id = uuid.uuid4()
+
+    def __setattr__(self, name, value):
+        if name == "id" and hasattr(self, "id"):
+            raise AttributeError("Cannot change the 'id' attribute.")
+        super().__setattr__(name, value)
 
 
 class SurfReport(BaseModel):
     """Represents a collection of warnings from one or more SAST tools."""
 
-    warnings: List[Warning]
+    warnings: Dict[uuid.UUI, Warning]
+
+
+class ReportPrediction(TypedDict):
+    name: str
+    weight: float
+    report: SurfReport

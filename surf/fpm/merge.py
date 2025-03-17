@@ -1,33 +1,31 @@
-from typing import List, float, Dict
-import uuid
-from surf.core.report import SurfReport, Warning
+from typing import List
+import logging
+from surf.core.report import ReportPrediction, SurfReport
 
 
-def merge_fpm_scores(reports: List[SurfReport], weights: List[float]) -> SurfReport:
+def merge_fpm_scores(base_report: SurfReport, predictions: List[ReportPrediction]) -> SurfReport:
     """Merges FPM scores from multiple reports using a weighted average."""
-    if not reports:
-        return SurfReport(warnings=[])
+    logger = logging.getLogger(__name__)
 
-    merged_report = reports[0].model_copy(deep=True)
+    if not predictions:
+        logger.warning("No reports to merge")
+        return base_report
 
-    # Create a dictionary for each report, mapping warning IDs to warnings.
-    report_warning_dicts: List[Dict[uuid.UUID, Warning]] = [
-        {warning.id: warning for warning in report.warnings} for report in reports
-    ]
+    for id, base_warning in base_report.warnings.items():
+        weighted_sum = 0
+        total_weight = 0
+        for prediction in predictions:
+            predicted_report = prediction["report"]
+            predicted_warning = predicted_report.warnings.get(id)
+            if predicted_warning and predicted_warning.fpm_score is not None:
+                weighted_sum += prediction["weight"] * predicted_warning.fpm_score
+                total_weight += prediction["weight"]
+                base_warning.fpm_individual_scores.append(
+                    {"name": prediction["name"], "weight": prediction["weight"], "score": predicted_warning.fpm_score}
+                )
+        if total_weight <= 0:
+            raise ValueError("Total FPM Module weight must be greater than 0")
 
-    for warning in merged_report.warnings:
-        weighted_sum = 0.0
-        total_weight = 0.0
+        base_warning.fpm_score = weighted_sum / total_weight
 
-        for i, warning_dict in enumerate(report_warning_dicts):
-            other_warning = warning_dict.get(warning.id)
-            if other_warning and other_warning.fpm_score is not None:
-                weighted_sum += other_warning.fpm_score * weights[i]
-                total_weight += weights[i]
-
-        if total_weight > 0:
-            warning.fpm_score = weighted_sum / total_weight
-        else:
-            warning.fpm_score = None
-
-    return merged_report
+    return base_report
