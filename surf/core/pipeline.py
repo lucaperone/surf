@@ -17,11 +17,8 @@ class Pipeline:
         self.config = config
         self.logger = logging.getLogger(__name__)
 
-    def run(self) -> SurfReport:
-        """Executes the pipeline and returns the processed SurfReport."""
-
-        # Import phase
-        self.logging.info("Importing phase")
+    def _import(self) -> SurfReport:
+        self.logging.info("Import phase")
         importers_config = self.config.get("importers")
         if not importers_config:
             raise ValueError("No importers specified in the configuration file.")
@@ -33,50 +30,94 @@ class Pipeline:
             importer = importer_class(**importer_config.get("config", {}))
             reports.append(importer.import_report())
 
-        # Merge phase
         if len(reports) > 1:
             self.logger.info("├── Merging imported reports")
-            merged_report = merge_reports(reports, self.config.get("merge", {}))
+            return merge_reports(reports, self.config.get("merge", {}))
 
-        # Tagging phase
+        return reports[0]
+
+    def _tag(self, report: SurfReport) -> SurfReport:
         self.logging.info("Tagging phase")
-        tagged_report = merged_report
         taggers_config = self.config.get("taggers")
         if not taggers_config or len(taggers_config) == 0:
-            self.logging.warning("No taggers specified in the configuration file, skipping tagging phase.")
-        else:
-            for tagger_config in taggers_config:
-                self.logger.info(f"├── Tagging report with {tagger_config['class']}")
-                tagger_class: Type[Tagger] = tagger_config["class"]
-                tagger = tagger_class(**tagger_config.get("config", {}))
-                tagged_report = tagger.tag(tagged_report)
+            self.logging.warning("├── No taggers specified in the configuration file, skipping tagging phase.")
+            return report
 
-        # False-positive mitigation phase
+        for index, tagger_config in enumerate(taggers_config):
+            if not tagger_config["class"]:
+                self.logger.warning(f"├── Missing tagger class at index {index}, skipping.")
+                continue
+
+            self.logger.info(f"├── Tagging report with {tagger_config['class']}")
+            tagger_class: Type[Tagger] = tagger_config["class"]
+            tagger = tagger_class(**tagger_config.get("config", {}))
+            report = tagger.tag(report)
+
+        return report
+
+    def _fpm(self, report: SurfReport) -> SurfReport:
         self.logging.info("False-positive mitigation phase")
         fpm_reports: List[ReportPrediction] = []
-        for fpm_config in self.config.get("fpm", []):
+        fpms_config = self.config.get("fpm")
+        if not fpms_config or len(fpms_config) == 0:
+            self.logging.warning("├── No FPM modules specified in the configuration file, skipping FPM phase.")
+            return report
+
+        for index, fpm_config in enumerate(fpms_config):
+            if not fpm_config["class"]:
+                self.logger.warning(f"├── Missing FPM module class at index {index}, skipping.")
+                continue
+
             weight = fpm_config.get("config", {}).get("weight", 1.0)
-            if weight > 0:
-                self.logger.info(f"├── Predicting with {fpm_config['class']}")
-                fpm_class: Type[FPM] = fpm_config["class"]
-                fpm = fpm_class(**fpm_config.get("config", {}))
-
-                fpm_reports.append(
-                    {
-                        "name": fpm_class.__name__,
-                        "weight": weight,
-                        "report": fpm.predict(tagged_report.model_copy(deep=True)),
-                    }
-                )
-            else:
+            if weight <= 0:
                 self.logger.warning(f"├── Skipping {fpm_config['class']} because weight is  or negative")
+                continue
 
-        fpm_report = merge_fpm_scores(tagged_report, fpm_reports)
+            self.logger.info(f"├── Predicting with {fpm_config['class']}")
+            fpm_class: Type[FPM] = fpm_config["class"]
+            fpm = fpm_class(**fpm_config.get("config", {}))
 
-        # Export phase
-        for exporter_config in self.config.get("exporters", []):
+            fpm_reports.append(
+                {
+                    "name": fpm_class.__name__,
+                    "weight": weight,
+                    "report": fpm.predict(report.model_copy(deep=True)),
+                }
+            )
+
+        return merge_fpm_scores(report, fpm_reports)
+
+    def _export(self, report: SurfReport) -> None:
+        self.logging.info("Export phase")
+        exporters_config = self.config.get("exporters")
+        if not exporters_config or len(exporters_config) == 0:
+            self.logging.warning("├── No exporters specified in the configuration file, defaulting to csv.")
+            # exporter_class: Type[Exporter] = CsvExporter
+            # exporter = exporter_class()
+            # exporter.export_report(report)
+            return
+
+        for exporter_config in exporters_config:
+            if not exporter_config["class"]:
+                self.logger.warning("├── Missing exporter class in configuration, skipping.")
+                continue
+
+            self.logger.info(f"├── Exporting report with {exporter_config['class']}")
             exporter_class: Type[Exporter] = exporter_config["class"]
             exporter = exporter_class(**exporter_config.get("config", {}))
-            exporter.export_report(fpm_report)
+            exporter.export_report(report)
 
-        return fpm_report
+    def run(self):
+        """Executes the pipeline and returns the processed SurfReport."""
+
+        # Import phase
+        report = self._import()
+
+        # Tagging phase
+        report = self._tag(report)
+
+        # False-positive mitigation phase
+        report = self._fpm(report)
+
+        # Export phase
+        self._export(report)
