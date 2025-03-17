@@ -1,5 +1,5 @@
 import uuid
-from typing import Any, Dict, List, Optional, TypedDict, Union
+from typing import Any, Dict, List, Optional, TypedDict
 
 from pydantic import BaseModel
 
@@ -82,9 +82,3 @@ class SurfReport(BaseModel):
             self.warnings = {warning.id: warning for warning in warnings}
         else:
             self.warnings = warnings
-
-
-class ReportPrediction(TypedDict):
-    name: str
-    weight: float
-    report: SurfReport

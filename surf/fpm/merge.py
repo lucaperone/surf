@@ -1,7 +1,8 @@
 import logging
 from typing import List
 
-from surf.core.report import ReportPrediction, SurfReport
+from surf.core.report import SurfReport
+from surf.utils.typing import ReportPrediction
 
 
 def merge_fpm_scores(base_report: SurfReport, predictions: List[ReportPrediction]) -> SurfReport:

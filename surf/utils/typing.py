@@ -1,3 +1,9 @@
-from typing import Any, Dict
+from typing import TypedDict
 
-ConfigDict = Dict[str, Any]
+from surf.core.report import SurfReport
+
+
+class ReportPrediction(TypedDict):
+    name: str
+    weight: float
+    report: SurfReport
