@@ -1,21 +1,14 @@
 import logging
-import os
-from typing import Any, Dict, List, Optional, Type, TypeVar
+from typing import List, Optional, Type, TypeVar
 import pathlib
 
 import yaml
 from pydantic import BaseModel, ValidationError
 
 from surf.core.exceptions import ConfigError
-from surf.core.module import Module
+from surf.core.module import Module, ModuleConfig
 
 logger = logging.getLogger(__name__)
-
-
-class ModuleConfig(BaseModel):
-    """Specific module configuration. Needs to be inherited to define each modules config."""
-
-    pass
 
 
 class BaseConfig(BaseModel):
@@ -60,7 +53,7 @@ class ConfigModel(BaseModel):
     fpm: Optional[List[FpmConfig]] = []
     filters: Optional[List[FilterConfig]] = []
     sorter: Optional[SorterConfig] = None
-    exporters: Optional[List[ExporterConfig]] = []
+    exporters: Optional[List[ExporterConfig]] = []  # TODO: default to root csv export
 
 
 T = TypeVar("T", bound=BaseConfig)
@@ -124,22 +117,22 @@ def load_config(config_path: str) -> ConfigModel:
 
     except FileNotFoundError as e:  # Redundant, but kept for clarity
         logger.error(f"├── Configuration file not found: {config_path}. Error: {e}")
-        raise FileNotFoundError(f"Configuration file not found: {config_path}. Error: {e}")
+        raise e
 
     except PermissionError as e:
         logger.error(f"├── Permission error accessing configuration file: {config_path}. Error: {e}")
-        raise PermissionError(f"Permission error accessing configuration file: {config_path}. Error: {e}")
+        raise e
 
     except yaml.YAMLError as e:
         logger.error(f"├── Error parsing YAML configuration file: {config_path}. Error: {e}")
-        raise yaml.YAMLError(f"Error parsing YAML configuration file: {config_path}. Error: {e}")
+        raise e
 
     except ValidationError as e:
         logger.error(f"├── Invalid configuration format: {config_path}.")
         for error in e.errors():
             logger.error(f"│   ├── {error['loc']}: {error['msg']}")
-        raise ValidationError(f"Invalid configuration format: {config_path}. Error: {e}")
+        raise e
 
     except Exception as e:
         logger.exception(f"An unexpected error occurred while loading configuration: {config_path}")
-        raise Exception(f"An unexpected error occurred while loading configuration: {config_path}. Error: {e}")
+        raise e

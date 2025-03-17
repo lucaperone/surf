@@ -1,6 +1,13 @@
 from abc import ABC, abstractmethod
 from typing import Type
-from config import ModuleConfig
+
+from pydantic import BaseModel
+
+
+class ModuleConfig(BaseModel):
+    """Specific module configuration. Needs to be inherited to define each modules config."""
+
+    pass
 
 
 class Module(ABC):
