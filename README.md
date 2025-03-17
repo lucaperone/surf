@@ -113,6 +113,12 @@ exporters:
   poetry run flake8 .
   ```
 
+- **Run all**
+
+  ```bash
+  poetry run tox
+  ```
+
 ### Contributing
 
 Contributions are welcome! Please submit a pull request or open an issue.

@@ -36,7 +36,7 @@ def main() -> None:
         pipeline.run()
         logger.info("Pipeline execution completed successfully.")
     except Exception as e:
-        logger.exception("An error occurred during pipeline execution:")
+        logger.exception(f"An error occurred during pipeline execution: {e}")
 
 
 if __name__ == "__main__":
