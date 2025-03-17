@@ -23,7 +23,7 @@ class Pipeline:
     def _import(self) -> SurfReport:
         self.logger.info("Import phase")
         importers_config = self.config.importers
-        if not importers_config:
+        if not importers_config:  # NOTE: Should not be necessary with config model validation
             self.logger.error("No importers specified in the configuration file.")
             raise ValueError("No importers specified in the configuration file.")
 
@@ -68,7 +68,7 @@ class Pipeline:
             return report
 
         for index, fpm_config in enumerate(fpms_config):
-            if not fpm_config.class_:
+            if not fpm_config.class_:  # NOTE: Should not be necessary with config model validation
                 self.logger.warning(f"Missing FPM module class at index {index}, skipping.")
                 continue
 
@@ -101,6 +101,7 @@ class Pipeline:
         self.logger.info("Export phase")
         exporters_config = self.config.exporters
         if not exporters_config or len(exporters_config) == 0:
+            # NOTE: Should not be necessary once config model defaults to csv
             self.logger.warning("No exporters specified in the configuration file, defaulting to csv.")
             # exporter_class: Type[Exporter] = CsvExporter
             # exporter = exporter_class()

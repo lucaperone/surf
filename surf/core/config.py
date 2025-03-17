@@ -1,6 +1,5 @@
 import logging
 from typing import List, Optional, Type, TypeVar
-import pathlib
 
 import yaml
 from pydantic import BaseModel, ValidationError
@@ -66,24 +65,28 @@ def process_modules(module_configs: List[T]) -> List[T]:
         try:
             module_class = globals().get(module_config.class_)
             if not module_class:
-                logger.error(f"Module class '{module_config.class_}' not found.")
-                raise ConfigError(f"Module class '{module_config.class_}' not found.")
+                error_msg = f"Module class '{module_config.class_}' not found."
+                logger.error(error_msg)
+                raise ConfigError(error_msg)
 
             if not issubclass(module_class, Module):
-                logger.error(f"Module class '{module_config.class_}' is not a subclass of Module.")
-                raise ConfigError(f"Module class '{module_config.class_}' is not a subclass of Module.")
+                error_msg = f"Module class '{module_config.class_}' is not a subclass of Module."
+                logger.error(error_msg)
+                raise ConfigError(error_msg)
 
             if not hasattr(module_class, "get_config_model"):
-                logger.error(f"Module class '{module_config.class_}' does not have 'get_config_model' method.")
-                raise ConfigError(f"Module class '{module_config.class_}' does not have 'get_config_model' method.")
+                error_msg = f"Module class '{module_config.class_}' does not have 'get_config_model' method."
+                logger.error(error_msg)
+                raise ConfigError(error_msg)
 
             if module_config.config is not None:
                 module_config.config = module_class.get_config_model()(**module_config.config)
             processed_configs.append(module_config)
 
         except Exception as e:
-            logger.exception(f"Error processing module '{module_config.class_}': {e}")
-            raise ConfigError(f"Error processing module '{module_config.class_}': {e}")
+            error_msg = f"Error processing module '{module_config.class_}': {e}"
+            logger.exception(error_msg)
+            raise ConfigError(error_msg)
 
     return processed_configs
 
@@ -92,17 +95,13 @@ def load_config(config_path: str) -> ConfigModel:
     """Loads and validates the configuration from the given YAML file."""
     logger.info(f"Loading configuration from: {config_path}")
 
-    config_file = pathlib.Path(config_path)
-    if not config_file.exists():
-        logger.error(f"Configuration file not found: {config_path}")
-        raise FileNotFoundError(f"Configuration file not found: {config_path}")
-
     try:
         with open(config_path, "r") as f:
             data = yaml.safe_load(f)
         if data is None:
-            logger.warning(f"Configuration file {config_path} is empty.")
-            return ConfigModel(importers=[], exporters=[])
+            error_msg = f"Configuration file {config_path} is empty."
+            logger.error(error_msg)
+            raise ConfigError(error_msg)
         config_model = ConfigModel(**data)
 
         config_model.importers = process_modules(config_model.importers)
