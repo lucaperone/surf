@@ -1,20 +1,26 @@
-from typing import List, Dict, Any
+from typing import List, Dict
+from surf.core.config import MergeConfig
 from surf.core.report import SurfReport, Warning
+import uuid
 
-def merge_reports(reports: List[SurfReport], config: Dict[str, Any]) -> SurfReport:
+
+def merge_reports(reports: List[SurfReport], config: MergeConfig) -> SurfReport:
     """Merges multiple SurfReports into a single SurfReport."""
-    merged_warnings: List[Warning] = []
+    merged_warnings: Dict[uuid.UUID, Warning] = {}
     for report in reports:
-        merged_warnings.extend(report.warnings)
+        merged_warnings = {**merged_warnings, **report.warnings}
 
-    if config.get("remove_duplicates", False):
-        pass # TODO: Implement duplicate removal logic here (vulnerability mapping).
-    
+    if config.remove_duplicates:
+        pass  # TODO: Implement duplicate removal logic here (vulnerability mapping).
+
         # Base
         unique_warnings: Dict[str, Warning] = {}
-        for warning in merged_warnings:
+        for warning in merged_warnings.values():
             key = f"{warning.file}:{warning.line}:{warning.message}:{warning.tool}"
             unique_warnings[key] = warning
-        merged_warnings = list(unique_warnings.values())
+        warnings: Dict[uuid.UUID, Warning] = {}
+        for warning in unique_warnings.values():
+            warnings[warning.id] = warning
+        return SurfReport(warnings=warnings)
 
     return SurfReport(warnings=merged_warnings)

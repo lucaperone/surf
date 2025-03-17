@@ -3,6 +3,7 @@ from typing import Any
 from surf.fpm.base import FPM
 from surf.core.report import SurfReport
 
+
 class MLModelFPM(FPM):
     """False-positive mitigation module based on a machine learning model."""
 
@@ -14,7 +15,7 @@ class MLModelFPM(FPM):
 
     def predict(self, report: SurfReport) -> SurfReport:
         """Uses the ML model to predict false positives and assigns scores."""
-        for warning in report.warnings:
+        for warning in report.warnings.values():
             # Assuming the model takes the warning message as input
             prediction = self.model.predict([warning.message])[0]
             if warning.fpm_score is None:

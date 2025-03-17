@@ -12,8 +12,8 @@ def merge_fpm_scores(base_report: SurfReport, predictions: List[ReportPrediction
         return base_report
 
     for id, base_warning in base_report.warnings.items():
-        weighted_sum = 0
-        total_weight = 0
+        weighted_sum = 0.0
+        total_weight = 0.0
         for prediction in predictions:
             predicted_report = prediction["report"]
             predicted_warning = predicted_report.warnings.get(id)

@@ -3,6 +3,7 @@ from typing import List, Dict, Any
 from surf.fpm.base import FPM
 from surf.core.report import SurfReport
 
+
 class RegexFPM(FPM):
     """False-positive mitigation module based on regular expressions."""
 
@@ -12,7 +13,7 @@ class RegexFPM(FPM):
 
     def predict(self, report: SurfReport) -> SurfReport:
         """Applies regex rules to predict false positives and assigns scores."""
-        for warning in report.warnings:
+        for warning in report.warnings.values():
             for rule in self.rules:
                 if re.search(rule["pattern"], warning.message, re.IGNORECASE):
                     if warning.fpm_score is None:

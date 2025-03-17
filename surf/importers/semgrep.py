@@ -2,6 +2,7 @@ import json
 from surf.importers.base import Importer
 from surf.core.report import SurfReport, Warning
 
+
 class SemgrepImporter(Importer):
     """Imports Semgrep SAST reports in JSON format."""
 
@@ -19,7 +20,7 @@ class SemgrepImporter(Importer):
                 line=w["start"]["line"],
                 message=w["check_id"],
                 tool="semgrep",
-                severity=w.get("extra",{}).get('severity'),
+                severity=w.get("extra", {}).get("severity"),
                 extra=w,
             )
             for w in data

@@ -21,7 +21,7 @@ class ImporterConfig(BaseModel):
     config: Optional[Dict[str, Any]] = {}
 
 
-class MergerConfig(BaseModel):
+class MergeConfig(BaseModel):
     remove_duplicates: Optional[bool] = False
 
 
@@ -43,7 +43,7 @@ class ExporterConfig(BaseModel):
 
 class ConfigModel(BaseModel):
     importers: List[ImporterConfig]
-    merge: Optional[MergerConfig] = MergerConfig()
+    merge: MergeConfig = MergeConfig()
     taggers: Optional[List[TaggerConfig]] = []
     fpm: Optional[List[FpmConfig]] = []
     exporters: List[ExporterConfig]
@@ -60,14 +60,17 @@ def load_config(config_path: str) -> ConfigModel:
             data = yaml.safe_load(f)
         if data is None:
             logger.warning(f"Configuration file {config_path} is empty.")
-            return ConfigModel(importers=[])  # Return a default ConfigModel instance.
+            return ConfigModel(importers=[], exporters=[])
         return ConfigModel(**data)
+
     except yaml.YAMLError as e:
         logger.error(f"Error parsing YAML configuration file: {config_path}. Error: {e}")
         raise yaml.YAMLError(f"Error parsing YAML configuration file: {config_path}. Error: {e}")
+
     except ValidationError as e:
         logger.error(f"Invalid configuration format: {config_path}. Error: {e}")
         raise ValidationError(f"Invalid configuration format: {config_path}. Error: {e}")
+
     except Exception as e:
         logger.exception(f"An unexpected error occurred while loading configuration: {config_path}")
         raise Exception(f"An unexpected error occurred while loading configuration: {config_path}. Error: {e}")

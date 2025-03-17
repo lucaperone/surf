@@ -2,12 +2,11 @@ import argparse
 import logging
 import sys
 
-from surf.core.config import load_config
+from surf.core.config import ConfigModel, load_config
 from surf.core.pipeline import Pipeline
-from surf.utils.typing import ConfigDict
 
 
-def setup_logging():
+def setup_logging() -> None:
     """Configures logging for the application."""
     logging.basicConfig(
         level=logging.INFO,
@@ -32,7 +31,7 @@ def main() -> None:
     args = parser.parse_args()
 
     try:
-        config: ConfigDict = load_config(args.config)
+        config: ConfigModel = load_config(args.config)
         pipeline = Pipeline(config)
         pipeline.run()
         logger.info("Pipeline execution completed successfully.")
