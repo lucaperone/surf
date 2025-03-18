@@ -7,7 +7,6 @@ from pydantic import BaseModel
 class ModuleConfig(BaseModel):
     """Specific module configuration. Needs to be inherited to define each modules config."""
 
-    pass
 
 
 class Module(ABC):
@@ -17,4 +16,3 @@ class Module(ABC):
     @abstractmethod
     def get_config_model() -> Type[ModuleConfig]:
         """Returns the module's configuration model."""
-        pass

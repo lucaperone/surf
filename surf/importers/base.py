@@ -10,4 +10,3 @@ class Importer(Module):
     @abstractmethod
     def import_report(self) -> SurfReport:
         """Imports a SAST report and returns a SurfReport object."""
-        pass

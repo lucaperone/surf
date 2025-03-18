@@ -29,8 +29,8 @@ class Pipeline:
 
         reports: List[SurfReport] = []
         for importer_config in importers_config:
-            self.logger.info(f"Importing report with {importer_config.class_}")
-            importer_class: Type[Importer] = globals()[importer_config.class_]
+            self.logger.info(f"Importing report with {importer_config.module}")
+            importer_class: Type[Importer] = globals()[importer_config.module]
             importer = importer_class(**(importer_config.config.__dict__ or {}))
             reports.append(importer.import_report())
 
@@ -48,12 +48,12 @@ class Pipeline:
             return report
 
         for index, tagger_config in enumerate(taggers_config):
-            if not tagger_config.class_:
+            if not tagger_config.module:
                 self.logger.warning(f"Missing tagger class at index {index}, skipping.")
                 continue
 
-            self.logger.info(f"Tagging report with {tagger_config.class_}")
-            tagger_class: Type[Tagger] = globals()[tagger_config.class_]
+            self.logger.info(f"Tagging report with {tagger_config.module}")
+            tagger_class: Type[Tagger] = globals()[tagger_config.module]
             tagger = tagger_class(**(tagger_config.config.__dict__ or {}))
             report = tagger.tag(report)
 
@@ -68,26 +68,24 @@ class Pipeline:
             return report
 
         for index, fpm_config in enumerate(fpms_config):
-            if not fpm_config.class_:  # NOTE: Should not be necessary with config model validation
+            if not fpm_config.module:  # NOTE: Should not be necessary with config model validation
                 self.logger.warning(f"Missing FPM module class at index {index}, skipping.")
                 continue
 
             weight = fpm_config.weight
             if weight is None or weight <= 0:
-                self.logger.warning(f"Skipping {fpm_config.class_} because weight is 0 or negative")
+                self.logger.warning(f"Skipping {fpm_config.module} because weight is 0 or negative")
                 continue
 
-            self.logger.info(f"Predicting with {fpm_config.class_}")
-            fpm_class: Type[FPM] = globals()[fpm_config.class_]
+            self.logger.info(f"Predicting with {fpm_config.module}")
+            fpm_class: Type[FPM] = globals()[fpm_config.module]
             fpm = fpm_class(**(fpm_config.config.__dict__ or {}))
 
-            fpm_reports.append(
-                {
-                    "name": fpm_class.__name__,
-                    "weight": weight,
-                    "report": fpm.predict(report.model_copy(deep=True)),
-                }
-            )
+            fpm_reports.append({
+                "name": fpm_class.__name__,
+                "weight": weight,
+                "report": fpm.predict(report.model_copy(deep=True)),
+            })
 
         return merge_fpm_scores(report, fpm_reports)
 
@@ -109,12 +107,12 @@ class Pipeline:
             return
 
         for exporter_config in exporters_config:
-            if not exporter_config.class_:
+            if not exporter_config.module:
                 self.logger.warning("Missing exporter class in configuration, skipping.")
                 continue
 
-            self.logger.info(f"Exporting report with {exporter_config.class_}")
-            exporter_class: Type[Exporter] = globals()[exporter_config.class_]
+            self.logger.info(f"Exporting report with {exporter_config.module}")
+            exporter_class: Type[Exporter] = globals()[exporter_config.module]
             exporter = exporter_class(**(exporter_config.config.__dict__ or {}))
             exporter.export_report(report)
 

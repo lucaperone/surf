@@ -10,4 +10,3 @@ class Exporter(Module):
     @abstractmethod
     def export_report(self, report: SurfReport) -> None:
         """Exports a SurfReport to a specific format."""
-        pass

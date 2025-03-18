@@ -10,4 +10,3 @@ class Filter(Module):
     @abstractmethod
     def filter(self, report: SurfReport) -> SurfReport:
         """Filters warnings in a SurfReport and returns the modified report."""
-        pass

@@ -10,4 +10,3 @@ class FPM(Module):
     @abstractmethod
     def predict(self, report: SurfReport) -> SurfReport:
         """Predicts false positives in a SurfReport and returns the modified report."""
-        pass

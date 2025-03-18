@@ -1,7 +1,15 @@
 import json
+from typing import Type
 
+from surf.core.module import ModuleConfig
 from surf.core.report import SurfReport, Warning
 from surf.importers.base import Importer
+
+
+class SemgrepImporterConfig(ModuleConfig):
+    """Configuration model for the Semgrep importer."""
+
+    file_path: str
 
 
 class SemgrepImporter(Importer):
@@ -10,6 +18,11 @@ class SemgrepImporter(Importer):
     def __init__(self, file_path: str):
         """Initializes the importer with the path to the Semgrep JSON report."""
         self.file_path = file_path
+
+    @staticmethod
+    def get_config_model() -> Type[ModuleConfig]:
+        """Returns the module's configuration model."""
+        return SemgrepImporterConfig
 
     def import_report(self) -> SurfReport:
         """Imports the Semgrep report and returns a SurfReport object."""

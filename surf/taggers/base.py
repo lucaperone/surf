@@ -10,4 +10,3 @@ class Tagger(Module):
     @abstractmethod
     def tag(self, report: SurfReport) -> SurfReport:
         """Tags warnings in a SurfReport and returns the modified report."""
-        pass

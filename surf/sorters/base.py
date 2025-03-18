@@ -10,4 +10,3 @@ class Sorter(Module):
     @abstractmethod
     def sort(self, report: SurfReport) -> SurfReport:
         """Sorts warnings in a SurfReport and returns the modified report."""
-        pass
