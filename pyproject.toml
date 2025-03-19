@@ -47,4 +47,8 @@ exclude = "venv,.git,__pycache__,build,dist,.tox,.mypy_cache,.pytest_cache,.vsco
 ignore = "W503"
 
 [tool.pytest.ini_options]
-addopts = "--cov=surf --cov-report=term-missing"
+addopts = "--cov --cov-report=term-missing"
+
+[tool.coverage.run]
+source = ["surf"]
+omit = ["__init__.py"]
