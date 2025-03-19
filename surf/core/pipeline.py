@@ -1,3 +1,4 @@
+import importlib
 import logging
 from typing import List, Type
 
@@ -29,8 +30,10 @@ class Pipeline:
         reports: List[SurfReport] = []
         for importer_config in importers_config:
             self.logger.info(f"Importing report with {importer_config.module}")
-            importer_class: Type[Importer] = globals()[importer_config.module]
-            importer = importer_class(**(importer_config.config.__dict__ or {}))
+            module_name, class_name = importer_config.module.rsplit(".", 1)
+            module = importlib.import_module(module_name)
+            importer_class: Type[Importer] = getattr(module, class_name)
+            importer = importer_class(importer_config.config)
             reports.append(importer.import_report())
 
         if len(reports) > 1:
@@ -51,8 +54,10 @@ class Pipeline:
                 continue
 
             self.logger.info(f"Tagging report with {tagger_config.module}")
-            tagger_class: Type[Tagger] = globals()[tagger_config.module]
-            tagger = tagger_class(**(tagger_config.config.__dict__ or {}))
+            module_name, class_name = tagger_config.module.rsplit(".", 1)
+            module = importlib.import_module(module_name)
+            tagger_class: Type[Tagger] = getattr(module, class_name)
+            tagger = tagger_class(tagger_config.config)
             report = tagger.tag(report)
 
         return report
@@ -76,8 +81,10 @@ class Pipeline:
                 continue
 
             self.logger.info(f"Predicting with {fpm_config.module}")
-            fpm_class: Type[FPM] = globals()[fpm_config.module]
-            fpm = fpm_class(**(fpm_config.config.__dict__ or {}))
+            module_name, class_name = fpm_config.module.rsplit(".", 1)
+            module = importlib.import_module(module_name)
+            fpm_class: Type[FPM] = getattr(module, class_name)
+            fpm = fpm_class(fpm_config.config)
 
             fpm_reports.append(
                 {
@@ -112,8 +119,10 @@ class Pipeline:
                 continue
 
             self.logger.info(f"Exporting report with {exporter_config.module}")
-            exporter_class: Type[Exporter] = globals()[exporter_config.module]
-            exporter = exporter_class(**(exporter_config.config.__dict__ or {}))
+            module_name, class_name = exporter_config.module.rsplit(".", 1)
+            module = importlib.import_module(module_name)
+            exporter_class: Type[Exporter] = getattr(module, class_name)
+            exporter = exporter_class(exporter_config.config)
             exporter.export_report(report)
 
     def run(self) -> None:

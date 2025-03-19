@@ -1,0 +1,125 @@
+{
+  "issues": [
+    {
+      "key": "9a00b254-a751-45ab-87b7-9b01ae8797ca",
+      "component": "yavdb:lib/yavdb/cli.rb",
+      "project": "yavdb",
+      "line": 31,
+      "hash": "12407b08d3ebfb0da0c8eee70d007ac2",
+      "message": "Define a constant instead of duplicating this literal \"database-path\" 4 times.",
+      "severity": "HIGH",
+      "type": "CODE_SMELL",
+      "textRange": {
+        "startLine": 31,
+        "endLine": 31,
+        "startOffset": 18,
+        "endOffset": 33
+      },
+      "flows": [
+        {
+          "locations": [
+            {
+              "component": "yavdb:lib/yavdb/cli.rb",
+              "textRange": {
+                "startLine": 42,
+                "endLine": 42,
+                "startOffset": 81,
+                "endOffset": 96
+              },
+              "msg": "Duplication",
+              "msgFormattings": []
+            }
+          ]
+        },
+        {
+          "locations": [
+            {
+              "component": "yavdb:lib/yavdb/cli.rb",
+              "textRange": {
+                "startLine": 45,
+                "endLine": 45,
+                "startOffset": 18,
+                "endOffset": 33
+              },
+              "msg": "Duplication",
+              "msgFormattings": []
+            }
+          ]
+        },
+        {
+          "locations": [
+            {
+              "component": "yavdb:lib/yavdb/cli.rb",
+              "textRange": {
+                "startLine": 49,
+                "endLine": 49,
+                "startOffset": 36,
+                "endOffset": 51
+              },
+              "msg": "Duplication",
+              "msgFormattings": []
+            }
+          ]
+        }
+      ],
+      "rule": "ruby:S1192",
+      "status": "OPEN",
+      "effort": "8min",
+      "debt": "8min",
+      "tags": [
+        "design"
+      ],
+      "creationDate": "2018-08-19T21:26:51+0000",
+      "updateDate": "2024-11-14T06:54:32+0000",
+      "scope": "MAIN",
+      "quickFixAvailable": false,
+      "cleanCodeAttribute": "DISTINCT",
+      "cleanCodeAttributeCategory": "ADAPTABLE",
+      "impacts": [
+        {
+          "softwareQuality": "MAINTAINABILITY",
+          "severity": "HIGH"
+        }
+      ],
+      "issueStatus": "OPEN",
+      "prioritizedRule": false
+    },
+    {
+      "key": "d61e9429-3aed-449d-af42-25c7fefdf178",
+      "component": "yavdb:lib/yavdb/dtos/advisory.rb",
+      "project": "yavdb",
+      "line": 18,
+      "hash": "6df12d717fce5cd2105068f42ac9601c",
+      "message": "Complete the task associated to this TODO comment.",
+      "severity": "INFO",
+      "type": "CODE_SMELL",
+      "textRange": {
+        "startLine": 18,
+        "endLine": 18,
+        "startOffset": 4,
+        "endOffset": 8
+      },
+      "rule": "ruby:S1135",
+      "status": "OPEN",
+      "effort": "0min",
+      "debt": "0min",
+      "tags": [
+        "cwe"
+      ],
+      "creationDate": "2018-08-19T21:26:51+0000",
+      "updateDate": "2024-11-14T06:54:32+0000",
+      "scope": "MAIN",
+      "quickFixAvailable": false,
+      "cleanCodeAttribute": "COMPLETE",
+      "cleanCodeAttributeCategory": "INTENTIONAL",
+      "impacts": [
+        {
+          "softwareQuality": "MAINTAINABILITY",
+          "severity": "LOW"
+        }
+      ],
+      "issueStatus": "OPEN",
+      "prioritizedRule": false
+    }
+  ]
+}

@@ -124,6 +124,9 @@ def load_config(config_path: str) -> ConfigModel:
         logger.error(f"Error parsing YAML configuration file: {config_path}. Error: {e}")
         raise e
 
+    except ConfigError as e:
+        raise e
+
     except ValidationError as e:
         logger.error(f"Invalid configuration format: {config_path}.")
         for error in e.errors():

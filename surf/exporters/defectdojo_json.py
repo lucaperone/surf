@@ -1,0 +1,68 @@
+import json
+from typing import Any, Dict, List, Type
+
+from pydantic import Field
+
+from surf.core.module import ProprietaryConfig
+from surf.core.report import SurfReport
+from surf.exporters.base import Exporter
+
+
+class DefectDojoJsonExporterConfig(ProprietaryConfig):
+    """Configuration for DefectDojo JSON exporter."""
+
+    output_file: str = Field(..., description="Path to the output JSON file.")
+    date_format: str = Field("%Y-%m-%d", description="Date format for the JSON (YYYY-MM-DD).")
+
+
+class DefectDojoJsonExporter(Exporter):
+    """Exports a SurfReport to a DefectDojo-compatible JSON format."""
+
+    config: DefectDojoJsonExporterConfig
+
+    def __init__(self, config: DefectDojoJsonExporterConfig):
+        """Initializes the exporter with a configuration."""
+        super().__init__(config)
+
+    @staticmethod
+    def get_config_model() -> Type[ProprietaryConfig]:
+        return DefectDojoJsonExporterConfig
+
+    def export_report(self, report: SurfReport) -> None:
+        config: DefectDojoJsonExporterConfig = self.config
+        findings: List[Dict[str, Any]] = []
+
+        for warning in report.warnings:
+            finding: Dict[str, Any] = {
+                "title": warning.title,
+                "description": warning.description,
+                "severity": warning.severity if warning.severity else None,  # type: ignore
+                "date": warning.date.strftime(config.date_format) if warning.date else None,
+                "cwe": warning.cwe,
+                "cvssv3": warning.extra.get("cvssv3"),
+                "mitigation": warning.mitigation,
+                "impact": warning.impact,
+                "active": warning.active,
+                "verified": warning.verified,
+                "false_positive": warning.false_positive,
+                "duplicate": warning.duplicate,
+                "file_path": warning.file_path,
+                "line": warning.line_number,
+                "out_of_scope": warning.out_of_scope,
+                "static_finding": warning.static_finding,
+                "dynamic_finding": warning.dynamic_finding,
+                "vuln_id_from_tool": warning.extra.get("vuln_id_from_tool"),
+                "unique_id_from_tool": str(warning.unique_id),
+                "tags": warning.tags,
+                "endpoints": warning.extra.get("endpoints"),
+                "vulnerability_ids": warning.extra.get("vulnerability_ids"),
+            }
+
+            # Remove keys with None values and empty lists for cleaner output
+            finding = {k: v for k, v in finding.items() if v is not None and v != []}
+            findings.append(finding)
+
+        output_data = {"findings": findings}
+
+        with open(config.output_file, "w", encoding="utf-8") as f:
+            json.dump(output_data, f, indent=4)  # Use indent for readability

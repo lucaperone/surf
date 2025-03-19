@@ -24,6 +24,7 @@ class Warning(BaseModel):
     """Represents a single warning from a SAST tool, closely aligned with DefectDojo."""
 
     unique_id: uuid.UUID
+
     title: str
     cwe: Optional[int] = None
     file_path: str
