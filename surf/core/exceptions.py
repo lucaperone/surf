@@ -1,3 +1,6 @@
+import logging
+
+
 class SurfException(Exception):
     """Base exception for the framework."""
 
@@ -9,6 +12,8 @@ class SurfException(Exception):
             message: The error message.
         """
         super().__init__(message)
+        logger = logging.getLogger(__name__)
+        logger.error(message)
         self.message = message
 
 

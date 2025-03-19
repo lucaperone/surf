@@ -1,11 +1,21 @@
 from abc import abstractmethod
+from typing import Type
 
-from surf.core.module import Module
+from surf.core.module import Module, ProprietaryConfig
 from surf.core.report import SurfReport
 
 
 class Importer(Module):
     """Base class for SAST report importers."""
+
+    def __init__(self, config: ProprietaryConfig):
+        """Initializes the importer with a configuration."""
+        super().__init__(config)
+
+    @staticmethod
+    @abstractmethod
+    def get_config_model() -> Type[ProprietaryConfig]:
+        """Returns the importer's configuration model."""
 
     @abstractmethod
     def import_report(self) -> SurfReport:

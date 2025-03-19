@@ -30,7 +30,6 @@ class TestValidConfig:
         config_file = _create_temp_config(config_data, tmp_path)
         config = load_config(config_file)
 
-        assert config.merge.remove_duplicates is False
         assert config.taggers == []
         assert config.fpm == []
         assert config.filters == []
@@ -50,21 +49,6 @@ class TestValidConfig:
         assert isinstance(config, ConfigModel)
         assert len(config.importers) == 1
         assert config.importers[0].module == "surf.importers.bandit.BanditImporter"
-
-    def test_merge_config_remove_duplicates(self, tmp_path: str) -> None:
-        valid_config = {
-            "importers": [
-                {"module": "surf.importers.bandit.BanditImporter", "config": {"file_path": "path/to/bandit.json"}}
-            ],
-            "merge": {"remove_duplicates": True},
-        }
-        config_file = _create_temp_config(valid_config, tmp_path)
-        print(f"Generated config file: {config_file}")
-        with open(config_file, "r") as f:
-            print(f.read())
-        config = load_config(config_file)
-        print(f"config.merge.remove_duplicates: {config.merge.remove_duplicates}")
-        assert config.merge.remove_duplicates is True
 
     def test_multiple_importers(self, tmp_path: str) -> None:
         valid_config = {
@@ -175,17 +159,20 @@ class TestModuleLoading:
             "importers": [{"module": "surf.invalid.module.InvalidModule"}],
         }
         config_file = _create_temp_config(config_data, tmp_path)
-        with pytest.raises(ConfigError) as exc_info:
+        with pytest.raises(
+            ConfigError, match="ConfigError: Module class 'surf.invalid.module.InvalidModule' not found."
+        ):
             load_config(config_file)
-        assert str(exc_info.value) == "ConfigError: Module class 'surf.invalid.module.InvalidModule' not found."
 
     def test_module_not_subclass_module(self, tmp_path: str, mocker: Any) -> None:
         """Test loading a configuration with a module that is not a subclass of Module."""
         config_data = {
-            "importers": [{
-                "module": "tests.test_config.TestModuleLoading.NotModule",
-                "config": {"file_path": "path/to/bandit.json"},
-            }],
+            "importers": [
+                {
+                    "module": "tests.test_config.TestModuleLoading.NotModule",
+                    "config": {"file_path": "path/to/bandit.json"},
+                }
+            ],
         }
         config_file = _create_temp_config(config_data, tmp_path)
 
@@ -199,20 +186,23 @@ class TestModuleLoading:
 
         mocker.patch("importlib.import_module", side_effect=mock_import_module)
 
-        with pytest.raises(ConfigError) as exc_info:
+        with pytest.raises(
+            ConfigError,
+            match=(
+                "ConfigError: Module class 'tests.test_config.TestModuleLoading.NotModule' is not a subclass of Module."
+            ),
+        ):
             load_config(config_file)
-        assert (
-            str(exc_info.value)
-            == "ConfigError: Module class 'tests.test_config.TestModuleLoading.NotModule' is not a subclass of Module."
-        )
 
     def test_module_missing_get_config_model(self, tmp_path: str, mocker: Any) -> None:
         """Test loading a configuration with a module that is missing get_config_model."""
         config_data = {
-            "importers": [{
-                "module": "tests.test_config.TestModuleLoading.MissingGetConfig",
-                "config": {"file_path": "path/to/bandit.json"},
-            }],
+            "importers": [
+                {
+                    "module": "tests.test_config.TestModuleLoading.MissingGetConfig",
+                    "config": {"file_path": "path/to/bandit.json"},
+                }
+            ],
         }
 
         config_file = _create_temp_config(config_data, tmp_path)
@@ -227,21 +217,24 @@ class TestModuleLoading:
 
         mocker.patch("importlib.import_module", side_effect=mock_import_module)
 
-        with pytest.raises(ConfigError) as exc_info:
+        with pytest.raises(
+            ConfigError,
+            match=(
+                "ConfigError: Module class 'tests.test_config.TestModuleLoading.MissingGetConfig' does not define the"
+                " 'get_config_model' method."
+            ),
+        ):
             load_config(config_file)
-        assert (
-            str(exc_info.value)
-            == "ConfigError: Module class 'tests.test_config.TestModuleLoading.MissingGetConfig' does not define the"
-            " 'get_config_model' method."
-        )
 
     def test_module_invalid_config_model(self, tmp_path: str, mocker: Any) -> None:
         """Test loading a configuration with a module that has an invalid config model."""
         config_data = {
-            "importers": [{
-                "module": "tests.test_config.TestModuleLoading.NoConfigModel",
-                "config": {"file_path": "path/to/bandit.json"},
-            }],
+            "importers": [
+                {
+                    "module": "tests.test_config.TestModuleLoading.NoConfigModel",
+                    "config": {"file_path": "path/to/bandit.json"},
+                }
+            ],
         }
 
         config_file = _create_temp_config(config_data, tmp_path)
@@ -256,21 +249,24 @@ class TestModuleLoading:
 
         mocker.patch("importlib.import_module", side_effect=mock_import_module)
 
-        with pytest.raises(ConfigError) as exc_info:
+        with pytest.raises(
+            ConfigError,
+            match=(
+                "ConfigError: Module class 'tests.test_config.TestModuleLoading.NoConfigModel' does not have a config"
+                " model."
+            ),
+        ):
             load_config(config_file)
-        assert (
-            str(exc_info.value)
-            == "ConfigError: Module class 'tests.test_config.TestModuleLoading.NoConfigModel' does not have a config"
-            " model."
-        )
 
     def test_module_config_not_subclass(self, tmp_path: str, mocker: Any) -> None:
-        """Test loading a configuration with a module config that is not a subclass of ModuleConfig."""
+        """Test loading a configuration with a module config that is not a subclass of ProprietaryConfig."""
         config_data = {
-            "importers": [{
-                "module": "tests.test_config.TestModuleLoading.ConfigModelNotSubclass",
-                "config": {"file_path": "path/to/bandit.json"},
-            }],
+            "importers": [
+                {
+                    "module": "tests.test_config.TestModuleLoading.ConfigModelNotSubclass",
+                    "config": {"file_path": "path/to/bandit.json"},
+                }
+            ],
         }
         config_file = _create_temp_config(config_data, tmp_path)
 
@@ -284,10 +280,11 @@ class TestModuleLoading:
 
         mocker.patch("importlib.import_module", side_effect=mock_import_module)
 
-        with pytest.raises(ConfigError) as exc_info:
+        with pytest.raises(
+            ConfigError,
+            match=(
+                "ConfigError: Proprietary config model for 'tests.test_config.TestModuleLoading.ConfigModelNotSubclass'"
+                " is not a subclass of ProprietaryConfig."
+            ),
+        ):
             load_config(config_file)
-        assert (
-            str(exc_info.value)
-            == "ConfigError: Module config model for 'tests.test_config.TestModuleLoading.ConfigModelNotSubclass' is"
-            " not a subclass of ModuleConfig."
-        )

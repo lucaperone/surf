@@ -7,7 +7,6 @@ from surf.exporters.base import Exporter
 from surf.fpm.base import FPM
 from surf.fpm.merge import merge_fpm_scores
 from surf.importers.base import Importer
-from surf.importers.merge import merge_reports
 from surf.taggers.base import Tagger
 from surf.utils.typing import ReportPrediction
 
@@ -36,7 +35,6 @@ class Pipeline:
 
         if len(reports) > 1:
             self.logger.info("Merging imported reports")
-            return merge_reports(reports, self.config.merge)
 
         return reports[0]
 
@@ -81,11 +79,13 @@ class Pipeline:
             fpm_class: Type[FPM] = globals()[fpm_config.module]
             fpm = fpm_class(**(fpm_config.config.__dict__ or {}))
 
-            fpm_reports.append({
-                "name": fpm_class.__name__,
-                "weight": weight,
-                "report": fpm.predict(report.model_copy(deep=True)),
-            })
+            fpm_reports.append(
+                {
+                    "name": fpm_class.__name__,
+                    "weight": weight,
+                    "report": fpm.predict(report.model_copy(deep=True)),
+                }
+            )
 
         return merge_fpm_scores(report, fpm_reports)
 
