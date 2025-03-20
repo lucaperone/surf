@@ -9,14 +9,7 @@ import yaml
 from surf.core.config import ConfigModel, load_config
 from surf.core.exceptions import ConfigError
 from surf.core.module import Module
-
-
-def _create_temp_config(config_data: Any, tmp_path: str) -> str:
-    """Utility to create a temporary config file."""
-    config_file = os.path.join(tmp_path, "config.yaml")
-    with open(config_file, "w") as f:
-        yaml.dump(config_data, f)
-    return str(config_file)
+from tests.utils import create_temp_config
 
 
 class TestValidConfig:
@@ -28,7 +21,7 @@ class TestValidConfig:
                 "config": {"file": "path/to/sonarqube.json"},
             },
         }
-        config_file = _create_temp_config(config_data, tmp_path)
+        config_file = create_temp_config(config_data, tmp_path)
         config = load_config(config_file)
 
         assert config.taggers == []
@@ -51,7 +44,7 @@ class TestValidConfig:
                 }
             ],
         }
-        config_file = _create_temp_config(valid_config, tmp_path)
+        config_file = create_temp_config(valid_config, tmp_path)
         config = load_config(config_file)
         assert isinstance(config, ConfigModel)
 
@@ -60,7 +53,7 @@ class TestInvalidConfig:
     def test_empty_config(self, tmp_path: str) -> None:
         """Test loading an empty configuration file."""
         empty_config: dict[str, Any] = {}
-        config_file = _create_temp_config(empty_config, tmp_path)
+        config_file = create_temp_config(empty_config, tmp_path)
         with pytest.raises(ConfigError) as exc_info:
             load_config(config_file)
         assert str(exc_info.value) == f"ConfigError: Configuration file {config_file} is empty."
@@ -82,7 +75,7 @@ class TestInvalidConfig:
         }
 
         with pytest.raises(ConfigError, match=r"importer\n\s*Field required"):
-            config_file = _create_temp_config(no_importer, tmp_path)
+            config_file = create_temp_config(no_importer, tmp_path)
             load_config(config_file)
 
     def test_two_importers(self, tmp_path: str) -> None:
@@ -109,7 +102,7 @@ class TestInvalidConfig:
         with pytest.raises(
             ConfigError, match=r"importer\n\s*Input should be a valid dictionary or instance of RawBaseConfig"
         ):
-            config_file = _create_temp_config(no_importer, tmp_path)
+            config_file = create_temp_config(no_importer, tmp_path)
             load_config(config_file)
 
     def test_empty_importer(self, tmp_path: str) -> None:
@@ -125,7 +118,7 @@ class TestInvalidConfig:
         }
 
         with pytest.raises(ConfigError, match=r"importer.module\n\s*Field required"):
-            config_file = _create_temp_config(no_importer, tmp_path)
+            config_file = create_temp_config(no_importer, tmp_path)
             load_config(config_file)
 
     def test_invalid_config_missing_required_field(self, tmp_path: str) -> None:
@@ -133,7 +126,7 @@ class TestInvalidConfig:
         invalid_config = {
             "importer": {"module": "surf.importers.sonarqube_json.SonarQubeJsonImporter", "config": {}},  # Missing file
         }
-        config_file = _create_temp_config(invalid_config, tmp_path)
+        config_file = create_temp_config(invalid_config, tmp_path)
         with pytest.raises(ConfigError):
             load_config(config_file)
 
@@ -147,7 +140,7 @@ class TestInvalidConfig:
             ],
             "fpm": [{"module": "surf.fpm.regex.RegexFpm", "config": {"patterns": []}, "weight": -1.0}],
         }
-        config_file = _create_temp_config(invalid_config, tmp_path)
+        config_file = create_temp_config(invalid_config, tmp_path)
         with pytest.raises(ConfigError):
             load_config(config_file)
 
@@ -160,17 +153,6 @@ class TestInvalidConfig:
         with pytest.raises(yaml.YAMLError):
             load_config(str(config_file))
 
-    # def test_valid_sorter(self, tmp_path:str) -> None:
-    #     valid_config = {
-    #         "importer":
-    #             {"module": "surf.importers.sonarqube_json.SonarQubeJsonImporter", "config": {"file": "path/to/sonarqube.json"}}
-    #         ,
-    #         "sorter": {"module": "surf.sorters.severity.SeveritySorter", "config": {}},
-    #     }
-    #     config_file = _create_temp_config(valid_config, tmp_path)
-    #     config = load_config(config_file)
-    #     assert config.sorter.module == "surf.sorters.severity.SeveritySorter"
-
     # def test_too_many_sorters(self, tmp_path:str) -> None:
     #     invalid_config = {
     #         "importer":
@@ -181,7 +163,7 @@ class TestInvalidConfig:
     #             {"module": "surf.sorters.severity.SeveritySorter", "config": {}},
     #         ],
     #     }
-    #     config_file = _create_temp_config(invalid_config, tmp_path)
+    #     config_file = create_temp_config(invalid_config, tmp_path)
     #     with pytest.raises(ConfigError):
     #         load_config(config_file)
 
@@ -211,7 +193,7 @@ class TestModuleLoading:
         config_data = {
             "importer": {"module": "surf.invalid.module.InvalidModule"},
         }
-        config_file = _create_temp_config(config_data, tmp_path)
+        config_file = create_temp_config(config_data, tmp_path)
         with pytest.raises(
             ConfigError, match="ConfigError: Module class 'surf.invalid.module.InvalidModule' not found."
         ):
@@ -225,7 +207,7 @@ class TestModuleLoading:
                 "config": {"file": "path/to/sonarqube.json"},
             },
         }
-        config_file = _create_temp_config(config_data, tmp_path)
+        config_file = create_temp_config(config_data, tmp_path)
 
         def mock_import_module(module_path: str) -> Any:
             if module_path == "tests.test_config.TestModuleLoading":
@@ -254,7 +236,7 @@ class TestModuleLoading:
             },
         }
 
-        config_file = _create_temp_config(config_data, tmp_path)
+        config_file = create_temp_config(config_data, tmp_path)
 
         def mock_import_module(module_path: str) -> Any:
             if module_path == "tests.test_config.TestModuleLoading":
@@ -284,7 +266,7 @@ class TestModuleLoading:
             },
         }
 
-        config_file = _create_temp_config(config_data, tmp_path)
+        config_file = create_temp_config(config_data, tmp_path)
 
         def mock_import_module(module_path: str) -> Any:
             if module_path == "tests.test_config.TestModuleLoading":
@@ -313,7 +295,7 @@ class TestModuleLoading:
                 "config": {"file": "path/to/sonarqube.json"},
             },
         }
-        config_file = _create_temp_config(config_data, tmp_path)
+        config_file = create_temp_config(config_data, tmp_path)
 
         def mock_import_module(module_path: str) -> Any:
             if module_path == "tests.test_config.TestModuleLoading":
@@ -331,5 +313,31 @@ class TestModuleLoading:
                 "ConfigError: Proprietary config model for 'tests.test_config.TestModuleLoading.ConfigModelNotSubclass'"
                 " is not a subclass of ProprietaryConfig."
             ),
+        ):
+            load_config(config_file)
+
+
+class TestUnexpectedError:
+    def test_unexpected_error(self, tmp_path: str, mocker: Any) -> None:
+        """Test loading a configuration with an unexpected error."""
+        config_data = {
+            "importer": {
+                "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
+                "config": {"file": "path/to/sonarqube.json"},
+            },
+        }
+        config_file = create_temp_config(config_data, tmp_path)
+
+        def mock_open(config_path: str, mode: str) -> Any:
+            if config_path == config_file:
+                raise Exception("Unexpected error")
+            else:
+                return open(config_path, mode)
+
+        mocker.patch("builtins.open", side_effect=mock_open)
+
+        with pytest.raises(
+            Exception,
+            match="Unexpected error",
         ):
             load_config(config_file)
