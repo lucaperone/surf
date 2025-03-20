@@ -14,8 +14,8 @@ SURF, aka SAST Universal Report Framework, is a modular framework for processing
 
 ### Prerequisites
 
-- Python 3.8+
-- Poetry (recommended for dependency management)
+- Python 3.9+
+- Poetry
 
 ### Installation
 
@@ -48,15 +48,10 @@ SURF, aka SAST Universal Report Framework, is a modular framework for processing
 The `config.yaml` file defines the pipeline stages and module configurations.
 
 ```yaml
-importers:
-  - class: surf_sast_framework.importers.bandit.BanditImporter
-    config:
-      file_path: "bandit.json"
-  - class: surf_sast_framework.importers.semgrep.SemgrepImporter
-    config:
-      file_path: "semgrep.json"
-merge:
-  remove_duplicates: true
+importer:
+  module: surf.importers.sonarqube_json.SonarQubeJsonImporter
+  config:
+    file: tests/inputs/yavdb_sonarQube_os.json
 taggers:
   - class: surf_sast_framework.taggers.severity.SeverityTagger
   - class: surf_sast_framework.taggers.file_type.FileTypeTagger
@@ -73,49 +68,52 @@ fpm:
       model_path: "path/to/model.pkl"
       weight: 0.7
 exporters:
-  - class: surf_sast_framework.exporters.json.JSONExporter
+  - module: surf.exporters.sonarqube_json.SonarQubeJsonExporter
     config:
-      output_path: "surf_report.json"
-  - class: surf_sast_framework.exporters.csv.CSVExporter
+      output_file: tests/outputs/output_sonarqube.json
+  - module: surf.exporters.defectdojo_json.DefectDojoJsonExporter
     config:
-      output_path: "surf_report.csv"
+      output_file: tests/outputs/output_defectdojo.json
+  - module: surf.exporters.defectdojo_csv.DefectDojoCsvExporter
+    config:
+      output_file: tests/outputs/output_defectdojo.csv
 ```
 
 ### Development
 
 - **Run Tests:**
 
-  ```bash
+  ```
   poetry run pytest
+  ```
+
+  or
+
+  ```
+  poetry run tox -e test
   ```
 
 - **Run Type Checking:**
 
-  ```bash
+  ```
   poetry run mypy .
+  ```
+
+  or
+
+  ```
+  poetry run tox -e types
   ```
 
 - **Format Code:**
 
-  ```bash
-  poetry run black .
+  ```
+  poetry run tox -e format
   ```
 
-- **Sort Imports:**
+- **Run all:**
 
-  ```bash
-  poetry run isort .
   ```
-
-- **Lint Code:**
-
-  ```bash
-  poetry run flake8 .
-  ```
-
-- **Run all**
-
-  ```bash
   poetry run tox
   ```
 
