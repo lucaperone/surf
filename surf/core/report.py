@@ -74,10 +74,11 @@ class Warning(BaseModel):
 class SurfReport(BaseModel):
     """Represents a collection of warnings from one or more SAST tools."""
 
+    title: str
     warnings: List[Warning] = []
 
-    def __init__(self, warnings: List[Warning] = []) -> None:
-        super().__init__(warnings=warnings if warnings else [])
+    def __init__(self, title: str, warnings: List[Warning] = []) -> None:
+        super().__init__(title=title, warnings=warnings if warnings else [])
 
     def __setattr__(self, name: str, value: Any) -> None:
         if name == "warnings" and hasattr(self, "warnings"):

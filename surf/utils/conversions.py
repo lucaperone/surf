@@ -1,16 +1,16 @@
 from surf.core.report import Severity
 
 
-def convert_sonar_severity(self, sonar_severity: str) -> Severity:
+def convert_sonar_severity(sonar_severity: str) -> Severity:
     sev = sonar_severity.lower()
     if sev == "blocker":
-        return "Critical"
+        return Severity["CRITICAL"]
     if sev == "critical":
-        return "High"
+        return Severity["HIGH"]
     if sev == "major":
-        return "Medium"
+        return Severity["MEDIUM"]
     if sev == "minor":
-        return "Low"
+        return Severity["LOW"]
     if sev in {"high", "medium", "low"}:
-        return sev.capitalize()
-    return "Info"
+        return Severity[sev.upper()]
+    return Severity["INFO"]

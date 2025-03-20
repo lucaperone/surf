@@ -36,7 +36,7 @@ class DefectDojoJsonExporter(Exporter):
             finding: Dict[str, Any] = {
                 "title": warning.title,
                 "description": warning.description,
-                "severity": warning.severity if warning.severity else None,  # type: ignore
+                "severity": warning.severity if warning.severity else None,
                 "date": warning.date.strftime(config.date_format) if warning.date else None,
                 "cwe": warning.cwe,
                 "cvssv3": warning.extra.get("cvssv3"),
@@ -62,7 +62,7 @@ class DefectDojoJsonExporter(Exporter):
             finding = {k: v for k, v in finding.items() if v is not None and v != []}
             findings.append(finding)
 
-        output_data = {"findings": findings}
+        output_data = {"title": report.title, "findings": findings}
 
         with open(config.output_file, "w", encoding="utf-8") as f:
             json.dump(output_data, f, indent=4)  # Use indent for readability

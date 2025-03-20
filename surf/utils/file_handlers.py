@@ -7,14 +7,7 @@ logger = logging.getLogger(__name__)
 
 
 def load_json(filepath: str) -> Optional[Dict[str, Any]]:
-    """Loads a JSON file and handles errors gracefully.
-
-    Args:
-        filepath: The path to the JSON file.
-
-    Returns:
-        The parsed JSON data as a dictionary, or None if an error occurred.
-    """
+    """Loads a JSON file and handles errors gracefully."""
     path = Path(filepath)
     if not path.exists():
         logger.error(f"File not found: {filepath}")
@@ -28,7 +21,8 @@ def load_json(filepath: str) -> Optional[Dict[str, Any]]:
 
     try:
         with open(filepath, "r", encoding="utf-8") as f:
-            return json.load(f)
+            data = json.load(f)
+            return data if isinstance(data, dict) else None
     except json.JSONDecodeError as e:
         logger.error(f"Failed to decode JSON in {filepath}: {e}")
         return None

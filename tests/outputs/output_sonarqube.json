@@ -1,7 +1,7 @@
 {
   "issues": [
     {
-      "key": "9a00b254-a751-45ab-87b7-9b01ae8797ca",
+      "key": "267593bc-fe32-446f-be54-6604d6f69c62",
       "component": "yavdb:lib/yavdb/cli.rb",
       "project": "yavdb",
       "line": 31,
@@ -85,7 +85,7 @@
       "prioritizedRule": false
     },
     {
-      "key": "d61e9429-3aed-449d-af42-25c7fefdf178",
+      "key": "b5e54054-0bce-402c-88c5-6e3701e377a0",
       "component": "yavdb:lib/yavdb/dtos/advisory.rb",
       "project": "yavdb",
       "line": 18,

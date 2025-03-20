@@ -1,5 +1,6 @@
+from datetime import datetime
 import logging
-from typing import Type
+from typing import Any, Dict, Tuple, Type
 
 from pydantic import Field
 
@@ -31,7 +32,7 @@ class SonarQubeJsonImporter(Importer):
     def get_config_model() -> Type[ProprietaryConfig]:
         return SonarQubeJsonImporterConfig
 
-    def import_report(self, *args, **kwargs) -> SurfReport:
+    def import_report(self, *args: Tuple[str, Any], **kwargs: Dict[str, Any]) -> SurfReport:
         """Imports a SonarQube JSON report and returns a SurfReport."""
         report_json = load_json(self.config.file)
         filename = get_filename(self.config.file)
@@ -92,4 +93,4 @@ class SonarQubeJsonImporter(Importer):
         if not warnings:
             raise EmptyReportError(f"No warnings found in SonarQube report: {filename}")
 
-        return SurfReport(warnings=warnings)
+        return SurfReport(title=f"sonarqube_json-{datetime.now().isoformat()}", warnings=warnings)
