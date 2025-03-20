@@ -10,7 +10,7 @@ class Importer(Module):
 
     def __init__(self, config: ProprietaryConfig):
         """Initializes the importer with a configuration."""
-        super().__init__(config)
+        super().__init__(config=config)
 
     @staticmethod
     @abstractmethod

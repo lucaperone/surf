@@ -22,24 +22,12 @@ class Pipeline:
 
     def _import(self) -> SurfReport:
         self.logger.info("Import phase")
-        importers_config = self.config.importers
-        if not importers_config:  # NOTE: Should not be necessary with config model validation
-            self.logger.error("No importers specified in the configuration file.")
-            raise ValueError("No importers specified in the configuration file.")
-
-        reports: List[SurfReport] = []
-        for importer_config in importers_config:
-            self.logger.info(f"Importing report with {importer_config.module}")
-            module_name, class_name = importer_config.module.rsplit(".", 1)
-            module = importlib.import_module(module_name)
-            importer_class: Type[Importer] = getattr(module, class_name)
-            importer = importer_class(importer_config.config)
-            reports.append(importer.import_report())
-
-        if len(reports) > 1:
-            self.logger.info("Merging imported reports")
-
-        return reports[0]
+        self.logger.info(f"    Importing report with {self.config.importer.module}")
+        module_name, class_name = self.config.importer.module.rsplit(".", 1)
+        module = importlib.import_module(module_name)
+        importer_class: Type[Importer] = getattr(module, class_name)
+        importer = importer_class(self.config.importer.config)
+        return importer.import_report()
 
     def _tag(self, report: SurfReport) -> SurfReport:
         self.logger.info("Tagging phase")
@@ -70,11 +58,7 @@ class Pipeline:
             self.logger.warning("No FPM modules specified in the configuration file, skipping FPM phase.")
             return report
 
-        for index, fpm_config in enumerate(fpms_config):
-            if not fpm_config.module:  # NOTE: Should not be necessary with config model validation
-                self.logger.warning(f"Missing FPM module class at index {index}, skipping.")
-                continue
-
+        for fpm_config in fpms_config:
             weight = fpm_config.weight
             if weight is None or weight <= 0:
                 self.logger.warning(f"Skipping {fpm_config.module} because weight is 0 or negative")
@@ -118,7 +102,7 @@ class Pipeline:
                 self.logger.warning("Missing exporter class in configuration, skipping.")
                 continue
 
-            self.logger.info(f"Exporting report with {exporter_config.module}")
+            self.logger.info(f"    Exporting report with {exporter_config.module}")
             module_name, class_name = exporter_config.module.rsplit(".", 1)
             module = importlib.import_module(module_name)
             exporter_class: Type[Exporter] = getattr(module, class_name)

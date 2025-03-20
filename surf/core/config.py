@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 class ConfigModel(BaseModel):
     """Main configuration model for SURF."""
 
-    importers: List[ImporterConfig] = Field(..., description="List of importer configurations.")
+    importer: ImporterConfig = Field(..., description="Importer configuration.")
     taggers: Optional[List[TaggerConfig]] = Field(default=[], description="List of tagger configurations.")
     fpm: Optional[List[FpmConfig]] = Field(default=[], description="List of FPM configurations.")
     filters: Optional[List[FilterConfig]] = Field(default=[], description="List of filter configurations.")
@@ -36,7 +36,7 @@ class RawBaseConfig(BaseModel):
 
 
 class RawConfigModel(BaseModel):
-    importers: List[RawBaseConfig]
+    importer: RawBaseConfig
     taggers: Optional[List[RawBaseConfig]] = []
     fpm: Optional[List[RawBaseConfig]] = []
     filters: Optional[List[RawBaseConfig]] = []
@@ -47,47 +47,52 @@ class RawConfigModel(BaseModel):
 T = TypeVar("T", bound=ModuleConfig)
 
 
+def process_module(module_config: RawBaseConfig, config_type: Type[T]) -> T:
+    """Processes a single module configuration."""
+    module_name = module_config.module
+
+    try:
+        module_parts = module_name.rsplit(".", 1)
+        module_path = ".".join(module_parts[:-1])
+        class_name = module_parts[-1]
+        module = importlib.import_module(module_path)
+        module_class_any = getattr(module, class_name)
+
+    except (ImportError, AttributeError):
+        raise ConfigError(f"Module class '{module_name}' not found.")
+
+    if not issubclass(module_class_any, Module):
+        raise ConfigError(f"Module class '{module_name}' is not a subclass of Module.")
+    module_class: Type[Module] = module_class_any  # Safe downcast
+
+    if "get_config_model" not in module_class.__dict__:
+        raise ConfigError(f"Module class '{module_name}' does not define the 'get_config_model' method.")
+
+    module_config_model_class = module_class.get_config_model()
+    if module_config_model_class is None:
+        raise ConfigError(f"Module class '{module_name}' does not have a config model.")
+
+    if not issubclass(module_config_model_class, ProprietaryConfig):
+        raise ConfigError(f"Proprietary config model for '{module_name}' is not a subclass of ProprietaryConfig.")
+
+    config_data = module_config.config
+    try:
+        module_config_model = module_config_model_class(**config_data)
+
+    except ValidationError as e:
+        logger.error(f"Invalid configuration format for {module_name}.")
+        for error in e.errors():
+            logger.error(f"    {error['loc']}: {error['msg']}")
+        raise e
+
+    return config_type(module=module_config.module, config=module_config_model)
+
+
 def process_modules(module_configs: List[RawBaseConfig], config_type: Type[T]) -> List[T]:
     """Processes a list of module configurations."""
     processed_configs: List[T] = []
     for module_config in module_configs:
-        module_name = module_config.module
-
-        try:
-            module_parts = module_name.rsplit(".", 1)
-            module_path = ".".join(module_parts[:-1])
-            class_name = module_parts[-1]
-            module = importlib.import_module(module_path)
-            module_class_any = getattr(module, class_name)
-
-        except (ImportError, AttributeError):
-            raise ConfigError(f"Module class '{module_name}' not found.")
-
-        if not issubclass(module_class_any, Module):
-            raise ConfigError(f"Module class '{module_name}' is not a subclass of Module.")
-        module_class: Type[Module] = module_class_any  # Safe downcast
-
-        if "get_config_model" not in module_class.__dict__:
-            raise ConfigError(f"Module class '{module_name}' does not define the 'get_config_model' method.")
-
-        module_config_model_class = module_class.get_config_model()
-        if module_config_model_class is None:
-            raise ConfigError(f"Module class '{module_name}' does not have a config model.")
-
-        if not issubclass(module_config_model_class, ProprietaryConfig):
-            raise ConfigError(f"Proprietary config model for '{module_name}' is not a subclass of ProprietaryConfig.")
-
-        config_data = module_config.config
-        try:
-            module_config_model = module_config_model_class(**config_data)
-
-        except ValidationError as e:
-            logger.error(f"Invalid configuration format for {module_name}.")
-            for error in e.errors():
-                logger.error(f"    {error['loc']}: {error['msg']}")
-            raise e
-
-        processed_configs.append(config_type(module=module_config.module, config=module_config_model))
+        processed_configs.append(process_module(module_config, config_type))
 
     return processed_configs
 
@@ -106,33 +111,33 @@ def load_config(config_path: str) -> ConfigModel:
         raw_config_model = RawConfigModel(**data)
 
         config_model = ConfigModel(
-            importers=process_modules(raw_config_model.importers, ImporterConfig),
+            importer=process_module(raw_config_model.importer, ImporterConfig),
             taggers=process_modules(raw_config_model.taggers or [], TaggerConfig),
             fpm=process_modules(raw_config_model.fpm or [], FpmConfig),
             filters=process_modules(raw_config_model.filters or [], FilterConfig),
-            sorter=process_modules([raw_config_model.sorter], SorterConfig)[0] if raw_config_model.sorter else None,
+            sorter=process_module(raw_config_model.sorter, SorterConfig) if raw_config_model.sorter else None,
             exporters=process_modules(raw_config_model.exporters or [], ExporterConfig),
         )
 
         return config_model
 
     except FileNotFoundError as e:
-        logger.error(f"Configuration file not found: {config_path}. Error: {e}")
+        logger.error(f"Configuration file not found: {config_path}. Error: {e}", stacklevel=2)
         raise e
 
     except yaml.YAMLError as e:
-        logger.error(f"Error parsing YAML configuration file: {config_path}. Error: {e}")
+        logger.error(f"Error parsing YAML configuration file: {config_path}. Error: {e}", stacklevel=2)
         raise e
 
     except ConfigError as e:
         raise e
 
     except ValidationError as e:
-        logger.error(f"Invalid configuration format: {config_path}.")
+        logger.error(f"Invalid configuration format: {config_path}.", stacklevel=2)
         for error in e.errors():
-            logger.error(f"    {error['loc']}: {error['msg']}")
+            logger.error(f"    {error['loc']}: {error['msg']}", stacklevel=2)
         raise ConfigError(f"Invalid configuration format: {config_path}. {e}")
 
     except Exception as e:
-        logger.exception(f"An unexpected error occurred while loading configuration: {config_path}")
+        logger.exception(f"An unexpected error occurred while loading configuration: {config_path}", stacklevel=2)
         raise e
