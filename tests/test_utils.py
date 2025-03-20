@@ -1,11 +1,11 @@
 from pathlib import Path
 from typing import Any
+
 from pytest_mock import MockerFixture
+
 from surf.core.report import Severity
 from surf.utils.conversions import convert_sonar_severity
-import os
-
-from surf.utils.file_handlers import load_json, get_filename
+from surf.utils.file_handlers import get_filename, load_json
 from tests.utils import create_temp_file
 
 
@@ -67,7 +67,7 @@ class TestFileHandlers:
             """Tests loading a directory instead of a file."""
             temp_dir = Path(tmp_path, "test_dir")
             temp_dir.mkdir(exist_ok=True)
-            result = load_json(temp_dir)
+            result = load_json(str(temp_dir))
             assert result is None
 
         def test_load_json_not_a_dict(self, tmp_path: str) -> None:

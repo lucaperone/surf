@@ -124,7 +124,7 @@ class TestInvalidConfig:
     def test_invalid_config_missing_required_field(self, tmp_path: str) -> None:
         """Test loading an invalid configuration with a missing required field."""
         invalid_config = {
-            "importer": {"module": "surf.importers.sonarqube_json.SonarQubeJsonImporter", "config": {}},  # Missing file
+            "importer": {"module": "surf.importers.sonarqube_json.SonarQubeJsonImporter", "config": {}},
         }
         config_file = create_temp_config(invalid_config, tmp_path)
         with pytest.raises(ConfigError):
@@ -155,9 +155,10 @@ class TestInvalidConfig:
 
     # def test_too_many_sorters(self, tmp_path:str) -> None:
     #     invalid_config = {
-    #         "importer":
-    #             {"module": "surf.importers.sonarqube_json.SonarQubeJsonImporter", "config": {"file": "path/to/sonarqube.json"}}
-    #         ,
+    #         "importer": {
+    #            "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
+    #            "config": {"file": "path/to/sonarqube.json"},
+    #        },
     #         "sorter": [
     #             {"module": "surf.sorters.severity.SeveritySorter", "config": {}},
     #             {"module": "surf.sorters.severity.SeveritySorter", "config": {}},

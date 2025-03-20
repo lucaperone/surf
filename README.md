@@ -4,10 +4,10 @@ SURF, aka SAST Universal Report Framework, is a modular framework for processing
 
 ## Features
 
-- **Modular Architecture:** Easily extendable with custom importers, taggers, false-positive mitigation modules, and exporters.
+- **Modular Architecture:** Easily extendable with custom importers, taggers, false-positive mitigation modules, filters, sorters, and exporters.
 - **Configuration-Driven:** Configure the pipeline using a YAML file.
 - **Unified Report Format:** Uses a consistent internal report format (SurfReport) for seamless processing.
-- **False-Positive Mitigation:** Incorporates machine learning and rule-based techniques to reduce false positives.
+- **False-Positive Mitigation:** Easily incorporate techniques to reduce false positives.
 - **Typing:** Uses mypy to enforce static typing for improved code quality.
 
 ## Getting Started
