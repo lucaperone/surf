@@ -5,15 +5,15 @@ from typing import List
 import pytest
 from pydantic import ValidationError
 
-from surf.core.report import SurfReport, Warning, WarningPrediction
+from surf.core.report import SurfReport, SurfWarning, SurfWarningPrediction
 
 
-class TestWarning:
+class TestSurfWarning:
     def test_warning_validation(self) -> None:
-        """Test that the Warning model enforces data type and constraint validation."""
+        """Test that the SurfWarning model enforces data type and constraint validation."""
         with pytest.raises(ValueError):
-            Warning(
-                title="Example Warning",
+            SurfWarning(
+                title="Example SurfWarning",
                 file_path="example.py",
                 line_number="INVALID LINE NUMBER",
                 description="A test warning.",
@@ -21,8 +21,8 @@ class TestWarning:
                 date=datetime.now(),
             )
 
-        warning = Warning(
-            title="Example Warning",
+        warning = SurfWarning(
+            title="Example SurfWarning",
             file_path="example.py",
             line_number=10,
             description="A test warning.",
@@ -32,9 +32,9 @@ class TestWarning:
         assert warning.line_number == 10
 
     def test_warning_id_immutability(self) -> None:
-        """Test that the 'id' attribute of a Warning instance cannot be modified."""
-        warning = Warning(
-            title="Example Warning",
+        """Test that the 'id' attribute of a SurfWarning instance cannot be modified."""
+        warning = SurfWarning(
+            title="Example SurfWarning",
             file_path="example.py",
             line_number=10,
             description="A test warning.",
@@ -49,17 +49,17 @@ class TestWarning:
         assert warning.unique_id == initial_id
 
     def test_warning_unique_id(self) -> None:
-        """Test that each Warning instance has a unique UUID."""
-        warning1 = Warning(
-            title="Example Warning",
+        """Test that each SurfWarning instance has a unique UUID."""
+        warning1 = SurfWarning(
+            title="Example SurfWarning",
             file_path="example.py",
             line_number=10,
             description="A test warning.",
             scanner="TestScanner",
             date=datetime.now(),
         )
-        warning2 = Warning(
-            title="Example Warning",
+        warning2 = SurfWarning(
+            title="Example SurfWarning",
             file_path="example.py",
             line_number=10,
             description="A test warning.",
@@ -71,8 +71,8 @@ class TestWarning:
 
     def test_warning_fpm_score_validation(self) -> None:
         """Test the fpm_score property's validation."""
-        warning = Warning(
-            title="Example Warning",
+        warning = SurfWarning(
+            title="Example SurfWarning",
             file_path="example.py",
             line_number=10,
             description="A test warning.",
@@ -92,15 +92,15 @@ class TestWarning:
 
     def test_warning_fpm_individual_scores(self) -> None:
         """Test the fpm_individual_scores attribute."""
-        warning = Warning(
-            title="Example Warning",
+        warning = SurfWarning(
+            title="Example SurfWarning",
             file_path="example.py",
             line_number=10,
             description="A test warning.",
             scanner="TestScanner",
             date=datetime.now(),
         )
-        scores: List[WarningPrediction] = [
+        scores: List[SurfWarningPrediction] = [
             {"name": "model1", "weight": 0.5, "score": 0.8},
             {"name": "model2", "weight": 0.5, "score": 0.6},
         ]
@@ -111,16 +111,16 @@ class TestWarning:
 class TestReport:
     def test_surf_report_warnings_setter(self) -> None:
         """Test setting warnings in SurfReport."""
-        warning1 = Warning(
-            title="Example Warning 1",
+        warning1 = SurfWarning(
+            title="Example SurfWarning 1",
             file_path="example1.py",
             line_number=1,
             description="A test warning 1.",
             scanner="TestScanner1",
             date=datetime.now(),
         )
-        warning2 = Warning(
-            title="Example Warning 2",
+        warning2 = SurfWarning(
+            title="Example SurfWarning 2",
             file_path="example2.py",
             line_number=2,
             description="A test warning 2.",

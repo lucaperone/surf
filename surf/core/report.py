@@ -14,13 +14,18 @@ class Severity(str, Enum):
     CRITICAL = "Critical"
 
 
-class WarningPrediction(TypedDict):
+class SurfWarningPrediction(TypedDict):
     name: str
     weight: float
     score: float
 
 
-class Warning(BaseModel):
+class CategoryTags(TypedDict):
+    category: str
+    tags: List[str]
+
+
+class SurfWarning(BaseModel):
     """Represents a single warning from a SAST tool, closely aligned with DefectDojo."""
 
     unique_id: uuid.UUID
@@ -33,21 +38,10 @@ class Warning(BaseModel):
     description: str
     scanner: str
     date: Optional[datetime] = None
-    component: Optional[str] = None
-    component_version: Optional[str] = None
-    static_finding: Optional[bool] = True
-    dynamic_finding: Optional[bool] = False
-    active: Optional[bool] = True
-    verified: Optional[bool] = False
-    false_positive: Optional[bool] = False
-    duplicate: Optional[bool] = False
-    out_of_scope: Optional[bool] = False
-    mitigation: Optional[str] = None
-    impact: Optional[str] = None
-    tags: List[str] = []
+    tags: Dict[str, List[str]] = {}
 
     fpm_score: Optional[float] = None
-    fpm_individual_scores: List[WarningPrediction] = []
+    fpm_individual_scores: List[SurfWarningPrediction] = []
 
     extra: Dict[str, Any] = {}
 
@@ -70,14 +64,18 @@ class Warning(BaseModel):
             raise ValueError("fpm_score must be between 0 and 1.")
         return value
 
+    @property
+    def categories(self) -> List[str]:
+        return list(self.tags.keys())
+
 
 class SurfReport(BaseModel):
     """Represents a collection of warnings from one or more SAST tools."""
 
     title: str
-    warnings: List[Warning] = []
+    warnings: List[SurfWarning] = []
 
-    def __init__(self, title: str, warnings: List[Warning] = []) -> None:
+    def __init__(self, title: str, warnings: List[SurfWarning] = []) -> None:
         super().__init__(title=title, warnings=warnings if warnings else [])
 
     def __setattr__(self, name: str, value: Any) -> None:

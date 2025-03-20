@@ -1,5 +1,5 @@
 {
-    "title": "sonarqube_json-2025-03-20T10:11:39.942249",
+    "title": "sonarqube_json-2025-03-20T13:36:03.489184",
     "findings": [
         {
             "title": "Define a constant instead of duplicating this literal \"database-path\" 4 times.",
@@ -14,7 +14,12 @@
             "out_of_scope": false,
             "static_finding": true,
             "dynamic_finding": false,
-            "unique_id_from_tool": "267593bc-fe32-446f-be54-6604d6f69c62"
+            "unique_id_from_tool": "bcda219c-c36b-4137-bad1-c45555b00116",
+            "tags": [
+                {
+                    "filetype": ".rb"
+                }
+            ]
         },
         {
             "title": "Complete the task associated to this TODO comment.",
@@ -29,7 +34,12 @@
             "out_of_scope": false,
             "static_finding": true,
             "dynamic_finding": false,
-            "unique_id_from_tool": "b5e54054-0bce-402c-88c5-6e3701e377a0"
+            "unique_id_from_tool": "daa30c62-2355-48f3-8eab-d9fbad1b8f8c",
+            "tags": [
+                {
+                    "filetype": ".rb"
+                }
+            ]
         }
     ]
 }

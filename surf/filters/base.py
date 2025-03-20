@@ -2,7 +2,7 @@ from abc import abstractmethod
 from typing import Type
 
 from surf.core.module import Module, ProprietaryConfig
-from surf.core.report import SurfReport
+from surf.core.report import SurfReport, SurfWarning
 
 
 class Filter(Module):
@@ -18,5 +18,5 @@ class Filter(Module):
         """Returns the filter's configuration model."""
 
     @abstractmethod
-    def filter(self, report: SurfReport) -> SurfReport:
-        """Filters warnings in a SurfReport and returns the modified report."""
+    def filter_warning(self, warning: SurfWarning, report: SurfReport) -> bool:
+        """Returns True if the warning needs to be filtered."""

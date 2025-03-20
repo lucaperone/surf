@@ -5,11 +5,14 @@ from typing import List, Type
 from surf.core.config import ConfigModel
 from surf.core.report import SurfReport
 from surf.exporters.base import Exporter
+from surf.exporters.surf_json import SurfJsonExporterConfig
+from surf.filters.base import Filter
 from surf.fpm.base import FPM
 from surf.fpm.merge import merge_fpm_scores
 from surf.importers.base import Importer
+from surf.sorters.base import Sorter
 from surf.taggers.base import Tagger
-from surf.utils.typing import ReportPrediction
+from surf.utils.typing import ExporterConfig, ReportPrediction
 
 
 class Pipeline:
@@ -36,17 +39,21 @@ class Pipeline:
             self.logger.warning("No taggers specified in the configuration file, skipping tagging phase.")
             return report
 
-        for index, tagger_config in enumerate(taggers_config):
-            if not tagger_config.module:
-                self.logger.warning(f"Missing tagger class at index {index}, skipping.")
-                continue
-
-            self.logger.info(f"Tagging report with {tagger_config.module}")
+        for tagger_config in taggers_config:
+            self.logger.info(f"    Tagging report with {tagger_config.module}")
             module_name, class_name = tagger_config.module.rsplit(".", 1)
             module = importlib.import_module(module_name)
             tagger_class: Type[Tagger] = getattr(module, class_name)
             tagger = tagger_class(tagger_config.config)
-            report = tagger.tag(report)
+            for warning in report.warnings:
+                for category_tags in tagger.tag_warning(warning, report):
+                    if category_tags["category"] not in warning.tags:
+                        warning.tags[category_tags["category"]] = category_tags["tags"]
+                    else:
+                        self.logger.warning(
+                            f"Tag {category_tags['category']} already exists in warning {warning.unique_id}, skipping."
+                        )
+            return report
 
         return report
 
@@ -81,27 +88,54 @@ class Pipeline:
         return merge_fpm_scores(report, fpm_reports)
 
     def _filter(self, report: SurfReport) -> SurfReport:
+        self.logger.info("Filtering phase")
+        filters_config = self.config.filters
+        if not filters_config or len(filters_config) == 0:
+            self.logger.warning("No filters specified in the configuration file, skipping filtering phase.")
+            return report
+
+        for filter_config in filters_config:
+            self.logger.info(f"    Filtering report with {filter_config.module}")
+            module_name, class_name = filter_config.module.rsplit(".", 1)
+            module = importlib.import_module(module_name)
+            filter_class: Type[Filter] = getattr(module, class_name)
+            filter = filter_class(filter_config.config)
+            warnings_to_remove = []
+            for warning in report.warnings:
+                if filter.filter_warning(warning, report):
+                    warnings_to_remove.append(warning)
+            for warning in warnings_to_remove:
+                report.warnings.remove(warning)
+
         return report
 
     def _sort(self, report: SurfReport) -> SurfReport:
-        return report
+        self.logger.info("Sorting phase")
+        sorter_config = self.config.sorter
+        if not sorter_config:
+            self.logger.warning("No sorters specified in the configuration file, skipping sorting phase.")
+            return report
+
+        self.logger.info(f"    Sorting report with {sorter_config.module}")
+        module_name, class_name = sorter_config.module.rsplit(".", 1)
+        module = importlib.import_module(module_name)
+        sorter_class: Type[Sorter] = getattr(module, class_name)
+        sorter = sorter_class(sorter_config.config)
+        return sorter.sort(report)
 
     def _export(self, report: SurfReport) -> None:
         self.logger.info("Export phase")
         exporters_config = self.config.exporters
         if not exporters_config or len(exporters_config) == 0:
-            # NOTE: Should not be necessary once config model defaults to csv
-            self.logger.warning("No exporters specified in the configuration file, defaulting to csv.")
-            # exporter_class: Type[Exporter] = CsvExporter
-            # exporter = exporter_class()
-            # exporter.export_report(report)
-            return
+            self.logger.warning("No exporters specified in the configuration file, defaulting to SurfJsonExporter.")
+            exporters_config = [
+                ExporterConfig(
+                    module="surf.exporters.surf_json.SurfJsonExporter",
+                    config=SurfJsonExporterConfig(output_file="surf_report.json"),
+                )
+            ]
 
         for exporter_config in exporters_config:
-            if not exporter_config.module:
-                self.logger.warning("Missing exporter class in configuration, skipping.")
-                continue
-
             self.logger.info(f"    Exporting report with {exporter_config.module}")
             module_name, class_name = exporter_config.module.rsplit(".", 1)
             module = importlib.import_module(module_name)
@@ -111,21 +145,28 @@ class Pipeline:
 
     def run(self) -> None:
         """Executes the pipeline and returns the processed SurfReport."""
+        print()
 
         # Import phase
         report = self._import()
+        print()
 
         # Tagging phase
         report = self._tag(report)
+        print()
 
         # False-positive mitigation phase
         report = self._fpm(report)
+        print()
 
         # Filtering phase
         report = self._filter(report)
+        print()
 
         # Sorting phase
         report = self._sort(report)
+        print()
 
         # Export phase
         self._export(report)
+        print()

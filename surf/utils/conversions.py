@@ -14,3 +14,25 @@ def convert_sonar_severity(sonar_severity: str) -> Severity:
     if sev in {"high", "medium", "low"}:
         return Severity[sev.upper()]
     return Severity["INFO"]
+
+
+def convert_severity_int(severity: Severity) -> int:
+    if severity == Severity["CRITICAL"]:
+        return 4
+    if severity == Severity["HIGH"]:
+        return 3
+    if severity == Severity["MEDIUM"]:
+        return 2
+    if severity == Severity["LOW"]:
+        return 1
+    return 0
+
+
+def convert_csv_boolean(value: bool | str | None) -> str | None:
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        return "TRUE" if value else "FALSE"
+    if isinstance(value, str) and (value.lower() == "true" or value.lower() == "false"):
+        return value.upper()
+    return None

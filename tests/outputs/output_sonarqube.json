@@ -1,7 +1,7 @@
 {
   "issues": [
     {
-      "key": "267593bc-fe32-446f-be54-6604d6f69c62",
+      "key": "bcda219c-c36b-4137-bad1-c45555b00116",
       "component": "yavdb:lib/yavdb/cli.rb",
       "project": "yavdb",
       "line": 31,
@@ -66,9 +66,7 @@
       "status": "OPEN",
       "effort": "8min",
       "debt": "8min",
-      "tags": [
-        "design"
-      ],
+      "tags": ["design"],
       "creationDate": "2018-08-19T21:26:51+0000",
       "updateDate": "2024-11-14T06:54:32+0000",
       "scope": "MAIN",
@@ -85,7 +83,7 @@
       "prioritizedRule": false
     },
     {
-      "key": "b5e54054-0bce-402c-88c5-6e3701e377a0",
+      "key": "daa30c62-2355-48f3-8eab-d9fbad1b8f8c",
       "component": "yavdb:lib/yavdb/dtos/advisory.rb",
       "project": "yavdb",
       "line": 18,
@@ -103,9 +101,7 @@
       "status": "OPEN",
       "effort": "0min",
       "debt": "0min",
-      "tags": [
-        "cwe"
-      ],
+      "tags": ["cwe"],
       "creationDate": "2018-08-19T21:26:51+0000",
       "updateDate": "2024-11-14T06:54:32+0000",
       "scope": "MAIN",

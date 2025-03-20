@@ -1,12 +1,12 @@
 import logging
 from datetime import datetime
-from typing import Any, Dict, Tuple, Type
+from typing import Type
 
 from pydantic import Field
 
 from surf.core.exceptions import EmptyReportError
 from surf.core.module import ProprietaryConfig
-from surf.core.report import SurfReport, Warning
+from surf.core.report import SurfReport, SurfWarning
 from surf.importers.base import Importer
 from surf.utils.conversions import convert_sonar_severity
 from surf.utils.file_handlers import get_filename, load_json
@@ -32,7 +32,7 @@ class SonarQubeJsonImporter(Importer):
     def get_config_model() -> Type[ProprietaryConfig]:
         return SonarQubeJsonImporterConfig
 
-    def import_report(self, *args: Tuple[str, Any], **kwargs: Dict[str, Any]) -> SurfReport:
+    def import_report(self) -> SurfReport:
         """Imports a SonarQube JSON report and returns a SurfReport."""
         report_json = load_json(self.config.file)
         filename = get_filename(self.config.file)
@@ -48,7 +48,7 @@ class SonarQubeJsonImporter(Importer):
             title = issue.get("message", "No title provided")  # Use description as title
             file_path = issue.get("component", "No file path")  # Component is file path
 
-            warning = Warning(
+            warning = SurfWarning(
                 title=title,
                 file_path=file_path,
                 line_number=issue.get("line", 0),  # Provide a default line number

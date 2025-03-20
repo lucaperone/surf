@@ -6,6 +6,7 @@ from pydantic import Field
 from surf.core.module import ProprietaryConfig
 from surf.core.report import SurfReport
 from surf.exporters.base import Exporter
+from surf.utils.conversions import convert_csv_boolean
 
 
 class DefectDojoCsvExporterConfig(ProprietaryConfig):
@@ -63,18 +64,12 @@ class DefectDojoCsvExporter(Exporter):
                         "Url": warning.extra.get("url"),
                         "Severity": warning.severity if warning.severity else None,
                         "Description": warning.description,
-                        "Mitigation": warning.mitigation,
-                        "Impact": warning.impact,
+                        "Mitigation": warning.extra.get("mitigation"),
+                        "Impact": warning.extra.get("impact"),
                         "References": warning.extra.get("references"),
-                        "Active": "TRUE" if warning.active else "FALSE" if warning.active is not None else None,
-                        "Verified": "TRUE" if warning.verified else "FALSE" if warning.verified is not None else None,
-                        "FalsePositive": (
-                            "TRUE"
-                            if warning.false_positive
-                            else "FALSE" if warning.false_positive is not None else None
-                        ),
-                        "Duplicate": (
-                            "TRUE" if warning.duplicate else "FALSE" if warning.duplicate is not None else None
-                        ),
+                        "Active": convert_csv_boolean(warning.extra.get("active")),
+                        "Verified": convert_csv_boolean(warning.extra.get("verified")),
+                        "FalsePositive": convert_csv_boolean(warning.extra.get("false_positive")),
+                        "Duplicate": convert_csv_boolean(warning.extra.get("duplicate")),
                     }
                 )

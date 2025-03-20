@@ -1,8 +1,8 @@
 from abc import abstractmethod
-from typing import Type
+from typing import List, Type
 
 from surf.core.module import Module, ProprietaryConfig
-from surf.core.report import SurfReport
+from surf.core.report import CategoryTags, SurfReport, SurfWarning
 
 
 class Tagger(Module):
@@ -18,5 +18,5 @@ class Tagger(Module):
         """Returns the tagger's configuration model."""
 
     @abstractmethod
-    def tag(self, report: SurfReport) -> SurfReport:
-        """Tags warnings in a SurfReport and returns the modified report."""
+    def tag_warning(self, warning: SurfWarning, report: SurfReport) -> List[CategoryTags]:
+        """Return a Tags object for a warning."""

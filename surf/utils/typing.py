@@ -1,3 +1,4 @@
+import logging
 from typing import Optional, TypedDict
 
 from pydantic import Field, field_validator
@@ -5,6 +6,8 @@ from pydantic import Field, field_validator
 from surf.core.exceptions import ConfigError
 from surf.core.module import ModuleConfig
 from surf.core.report import SurfReport
+
+logger = logging.getLogger(__name__)
 
 
 class ReportPrediction(TypedDict):

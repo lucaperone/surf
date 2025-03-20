@@ -40,29 +40,36 @@ class DefectDojoJsonExporter(Exporter):
                 "date": warning.date.strftime(config.date_format) if warning.date else None,
                 "cwe": warning.cwe,
                 "cvssv3": warning.extra.get("cvssv3"),
-                "mitigation": warning.mitigation,
-                "impact": warning.impact,
-                "active": warning.active,
-                "verified": warning.verified,
-                "false_positive": warning.false_positive,
-                "duplicate": warning.duplicate,
+                "mitigation": warning.extra.get("mitigation"),
+                "impact": warning.extra.get("impact"),
+                "active": warning.extra.get("active"),
+                "verified": warning.extra.get("verified"),
+                "false_positive": warning.extra.get("false_positive"),
+                "duplicate": warning.extra.get("duplicate"),
                 "file_path": warning.file_path,
                 "line": warning.line_number,
-                "out_of_scope": warning.out_of_scope,
-                "static_finding": warning.static_finding,
-                "dynamic_finding": warning.dynamic_finding,
+                "out_of_scope": warning.extra.get("out_of_scope"),
+                "static_finding": warning.extra.get("static_finding"),
+                "dynamic_finding": warning.extra.get("dynamic_finding"),
                 "vuln_id_from_tool": warning.extra.get("vuln_id_from_tool"),
                 "unique_id_from_tool": str(warning.unique_id),
-                "tags": warning.tags,
+                "tags": warning.extra.get("tags"),
                 "endpoints": warning.extra.get("endpoints"),
                 "vulnerability_ids": warning.extra.get("vulnerability_ids"),
+                "surf_tags": warning.tags,
+                "surf_fpm_score": warning.fpm_score,
+                "surf_fpm_individual_scores": [
+                    {"name": score["name"], "weight": score["weight"], "score": score["score"]}
+                    for score in warning.fpm_individual_scores
+                ],
+                "scanner": warning.scanner,
             }
 
             # Remove keys with None values and empty lists for cleaner output
             finding = {k: v for k, v in finding.items() if v is not None and v != []}
             findings.append(finding)
 
-        output_data = {"title": report.title, "findings": findings}
+        output_data = {"title": report.title, "type": "SurfReport", "findings": findings}
 
         with open(config.output_file, "w", encoding="utf-8") as f:
             json.dump(output_data, f, indent=4)  # Use indent for readability

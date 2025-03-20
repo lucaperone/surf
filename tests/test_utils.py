@@ -4,7 +4,11 @@ from typing import Any
 from pytest_mock import MockerFixture
 
 from surf.core.report import Severity
-from surf.utils.conversions import convert_sonar_severity
+from surf.utils.conversions import (
+    convert_csv_boolean,
+    convert_severity_int,
+    convert_sonar_severity,
+)
 from surf.utils.file_handlers import get_filename, load_json
 from tests.utils import create_temp_file
 
@@ -20,6 +24,27 @@ class TestConversions:
         assert convert_sonar_severity("LOW") == Severity.LOW
         assert convert_sonar_severity("inFO") == Severity.INFO
         assert convert_sonar_severity("INVALID") == Severity.INFO
+
+    def test_severity_int_conversions(self) -> None:
+        assert convert_severity_int(Severity.CRITICAL) == 4
+        assert convert_severity_int(Severity.HIGH) == 3
+        assert convert_severity_int(Severity.MEDIUM) == 2
+        assert convert_severity_int(Severity.LOW) == 1
+        assert convert_severity_int(Severity.INFO) == 0
+
+    def test_csv_boolean_conversions(self) -> None:
+        assert convert_csv_boolean(True) == "TRUE"
+        assert convert_csv_boolean(False) == "FALSE"
+        assert convert_csv_boolean("true") == "TRUE"
+        assert convert_csv_boolean("false") == "FALSE"
+        assert convert_csv_boolean("TRUE") == "TRUE"
+        assert convert_csv_boolean("FALSE") == "FALSE"
+        assert convert_csv_boolean("True") == "TRUE"
+        assert convert_csv_boolean("False") == "FALSE"
+        assert convert_csv_boolean("trUe") == "TRUE"
+        assert convert_csv_boolean("fAlsE") == "FALSE"
+        assert convert_csv_boolean(None) is None
+        assert convert_csv_boolean("invalid") is None
 
 
 class TestFileHandlers:
