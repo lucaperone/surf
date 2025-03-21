@@ -78,6 +78,7 @@ class SonarQubeJsonImporter(Importer):
                     "issueStatus": issue.get("issueStatus", ""),
                     "prioritizedRule": issue.get("prioritizedRule", ""),
                     "snoarqubeSeverity": issue.get("severity", ""),
+                    "author": issue.get("author", ""),
                 },
             )
 
