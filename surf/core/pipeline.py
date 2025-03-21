@@ -121,7 +121,9 @@ class Pipeline:
         module = importlib.import_module(module_name)
         sorter_class: Type[Sorter] = getattr(module, class_name)
         sorter = sorter_class(sorter_config.config)
-        return sorter.sort(report)
+        report.warnings.sort(key=lambda warning: sorter.sort_key(warning, report))
+
+        return report
 
     def _export(self, report: SurfReport) -> None:
         self.logger.info("Export phase")
