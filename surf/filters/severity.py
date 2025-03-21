@@ -1,5 +1,5 @@
 import logging
-from typing import Literal, Type
+from typing import List, Literal, Type
 
 from surf.core.module import ProprietaryConfig
 from surf.core.report import Severity, SurfReport, SurfWarning
@@ -13,8 +13,9 @@ class SeverityFilterConfig(ProprietaryConfig):
     """Configuration for severity filter."""
 
     threshold: Severity = Severity.MEDIUM
-    keep: Literal["above", "below"] = "above"
+    keep: Literal["above", "below", "matches"] = "above"
     keep_none: bool = False
+    match: List[Severity] = []
 
 
 class SeverityFilter(Filter):
@@ -33,6 +34,9 @@ class SeverityFilter(Filter):
         """Returns True if the warning is above (or below) the threshold (included)."""
         if not warning.severity:
             return not self.config.keep_none
+
+        if self.config.keep == "matches":
+            return warning.severity not in self.config.match
 
         return (
             convert_severity_int(warning.severity) < convert_severity_int(self.config.threshold)
