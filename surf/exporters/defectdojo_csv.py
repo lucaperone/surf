@@ -1,7 +1,6 @@
 import csv
 from typing import Type
 
-from pydantic import Field
 
 from surf.core.module import ProprietaryConfig
 from surf.core.report import SurfReport
@@ -12,8 +11,8 @@ from surf.utils.conversions import convert_csv_boolean
 class DefectDojoCsvExporterConfig(ProprietaryConfig):
     """Configuration for DefectDojo CSV exporter."""
 
-    output_file: str = Field(..., description="Path to the output CSV file.")
-    date_format: str = Field("%m/%d/%Y", description="Date format for the CSV (mm/dd/yyyy).")
+    output_file: str
+    date_format: str = "%m/%d/%Y"
 
 
 class DefectDojoCsvExporter(Exporter):
