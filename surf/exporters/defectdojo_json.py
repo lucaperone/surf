@@ -57,10 +57,10 @@ class DefectDojoJsonExporter(Exporter):
                 "vulnerability_ids": warning.extra.get("vulnerability_ids"),
                 "surf_tags": warning.tags,
                 "surf_fpm_score": warning.fpm_score,
-                "surf_fpm_individual_scores": [
-                    {"name": score["name"], "weight": score["weight"], "score": score["score"]}
-                    for score in warning.fpm_individual_scores
-                ],
+                "surf_fpm_individual_scores": {
+                    name: {"weight": score["weight"], "score": score["score"]}
+                    for name, score in warning.fpm_individual_scores.items()
+                },
                 "scanner": warning.scanner,
             }
 

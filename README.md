@@ -114,7 +114,7 @@ exporters:
 - **Run all:**
 
   ```
-  poetry run tox
+  poetry run tox [--parallel]
   ```
 
 ### Contributing

@@ -1,7 +1,6 @@
 import csv
 from typing import Type
 
-
 from surf.core.module import ProprietaryConfig
 from surf.core.report import SurfReport
 from surf.exporters.base import Exporter

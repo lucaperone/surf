@@ -3,7 +3,7 @@ from datetime import datetime
 from enum import Enum
 from typing import Any, Dict, List, Optional, TypedDict
 
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel
 
 
 class Severity(str, Enum):
@@ -15,7 +15,6 @@ class Severity(str, Enum):
 
 
 class SurfWarningPrediction(TypedDict):
-    name: str
     weight: float
     score: float
 
@@ -41,7 +40,7 @@ class SurfWarning(BaseModel):
     tags: Dict[str, List[str]] = {}
 
     fpm_score: Optional[float] = None
-    fpm_individual_scores: List[SurfWarningPrediction] = []
+    fpm_individual_scores: Dict[str, SurfWarningPrediction] = {}
 
     extra: Dict[str, Any] = {}
 
@@ -57,12 +56,6 @@ class SurfWarning(BaseModel):
         if name == "fpm_score" and value is not None and (value < 0 or value > 1):
             raise ValueError("fpm_score must be between 0 and 1.")
         super().__setattr__(name, value)
-
-    @field_validator("fpm_score")
-    def validate_fpm_score(cls, value: Optional[float]) -> Optional[float]:
-        if value is not None and (value < 0 or value > 1):
-            raise ValueError("fpm_score must be between 0 and 1.")
-        return value
 
     @property
     def categories(self) -> List[str]:

@@ -33,6 +33,7 @@ class ConfigModel(BaseModel):
 class RawBaseConfig(BaseModel):
     module: str
     config: Dict[str, Any] = {}
+    model_config = {"extra": "allow"}
 
 
 class RawConfigModel(BaseModel):
@@ -80,12 +81,14 @@ def process_module(module_config: RawBaseConfig, config_type: Type[T]) -> T:
         module_config_model = module_config_model_class(**config_data)
 
     except ValidationError as e:
-        logger.error(f"Invalid configuration format for {module_name}.")
+        logger.error(f"Invalid configuration format for '{module_name}'.")
         for error in e.errors():
             logger.error(f"    {error['loc']}: {error['msg']}")
         raise e
 
-    return config_type(module=module_config.module, config=module_config_model)
+    args = module_config.model_dump()
+    args.pop("config", None)
+    return config_type(**args, config=module_config_model)
 
 
 def process_modules(module_configs: List[RawBaseConfig], config_type: Type[T]) -> List[T]:

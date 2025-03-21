@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import List
+from typing import Dict
 
 import pytest
 from pydantic import ValidationError
@@ -100,12 +100,26 @@ class TestSurfWarning:
             scanner="TestScanner",
             date=datetime.now(),
         )
-        scores: List[SurfWarningPrediction] = [
-            {"name": "model1", "weight": 0.5, "score": 0.8},
-            {"name": "model2", "weight": 0.5, "score": 0.6},
-        ]
+        scores: Dict[str, SurfWarningPrediction] = {
+            "model1": {"weight": 0.5, "score": 0.8},
+            "model2": {"weight": 0.5, "score": 0.6},
+        }
         warning.fpm_individual_scores = scores
         assert warning.fpm_individual_scores == scores
+
+    def test_setting_invalid_fpm_score(self) -> None:
+        """Test setting an invalid fpm_score."""
+        warning = SurfWarning(
+            title="Example SurfWarning",
+            file_path="example.py",
+            line_number=10,
+            description="A test warning.",
+            scanner="TestScanner",
+            date=datetime.now(),
+        )
+        with pytest.raises(ValueError):
+            warning.fpm_score = 2.0
+        assert warning.fpm_score is None
 
 
 class TestReport:

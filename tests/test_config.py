@@ -133,16 +133,16 @@ class TestInvalidConfig:
 
     def test_invalid_fpm_weight(self, tmp_path: str) -> None:
         invalid_config = {
-            "importer": [
-                {
-                    "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
-                    "config": {"file": "path/to/sonarqube.json"},
-                }
-            ],
-            "fpm": [{"module": "surf.fpm.regex.RegexFpm", "config": {"patterns": []}, "weight": -1.0}],
+            "importer": {
+                "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
+                "config": {"file": "path/to/sonarqube.json"},
+            },
+            "fpm": [{"module": "surf.fpm.random.RandomFpm", "config": {"seed": "Testingiscool"}, "weight": -1.0}],
         }
         config_file = create_temp_config(invalid_config, tmp_path)
-        with pytest.raises(ConfigError):
+        with pytest.raises(
+            ConfigError, match="Invalid weight value '-1.0' for FPM module 'surf.fpm.random.RandomFpm'."
+        ):
             load_config(config_file)
 
     def test_load_config_yaml_error(self, tmp_path: str) -> None:
@@ -153,21 +153,6 @@ class TestInvalidConfig:
 
         with pytest.raises(yaml.YAMLError):
             load_config(str(config_file))
-
-    # def test_too_many_sorters(self, tmp_path:str) -> None:
-    #     invalid_config = {
-    #         "importer": {
-    #            "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
-    #            "config": {"file": "path/to/sonarqube.json"},
-    #        },
-    #         "sorter": [
-    #             {"module": "surf.sorters.severity.SeveritySorter", "config": {}},
-    #             {"module": "surf.sorters.severity.SeveritySorter", "config": {}},
-    #         ],
-    #     }
-    #     config_file = create_temp_config(invalid_config, tmp_path)
-    #     with pytest.raises(ConfigError):
-    #         load_config(config_file)
 
 
 class TestModuleLoading:
@@ -196,9 +181,7 @@ class TestModuleLoading:
             "importer": {"module": "surf.invalid.module.InvalidModule"},
         }
         config_file = create_temp_config(config_data, tmp_path)
-        with pytest.raises(
-            ConfigError, match="ConfigError: Module class 'surf.invalid.module.InvalidModule' not found."
-        ):
+        with pytest.raises(ConfigError, match="Module class 'surf.invalid.module.InvalidModule' not found."):
             load_config(config_file)
 
     def test_module_not_subclass_module(self, tmp_path: str, mocker: MockerFixture) -> None:
@@ -223,9 +206,7 @@ class TestModuleLoading:
 
         with pytest.raises(
             ConfigError,
-            match=(
-                "ConfigError: Module class 'tests.test_config.TestModuleLoading.NotModule' is not a subclass of Module."
-            ),
+            match=("Module class 'tests.test_config.TestModuleLoading.NotModule' is not a subclass of Module."),
         ):
             load_config(config_file)
 
@@ -253,7 +234,7 @@ class TestModuleLoading:
         with pytest.raises(
             ConfigError,
             match=(
-                "ConfigError: Module class 'tests.test_config.TestModuleLoading.MissingGetConfig' does not define the"
+                "Module class 'tests.test_config.TestModuleLoading.MissingGetConfig' does not define the"
                 " 'get_config_model' method."
             ),
         ):
@@ -282,10 +263,7 @@ class TestModuleLoading:
 
         with pytest.raises(
             ConfigError,
-            match=(
-                "ConfigError: Module class 'tests.test_config.TestModuleLoading.NoConfigModel' does not have a config"
-                " model."
-            ),
+            match=("Module class 'tests.test_config.TestModuleLoading.NoConfigModel' does not have a config" " model."),
         ):
             load_config(config_file)
 
@@ -312,7 +290,7 @@ class TestModuleLoading:
         with pytest.raises(
             ConfigError,
             match=(
-                "ConfigError: Proprietary config model for 'tests.test_config.TestModuleLoading.ConfigModelNotSubclass'"
+                "Proprietary config model for 'tests.test_config.TestModuleLoading.ConfigModelNotSubclass'"
                 " is not a subclass of ProprietaryConfig."
             ),
         ):

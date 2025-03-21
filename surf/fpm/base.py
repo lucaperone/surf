@@ -2,15 +2,14 @@ from abc import abstractmethod
 from typing import Type
 
 from surf.core.module import Module, ProprietaryConfig
-from surf.core.report import SurfReport
+from surf.core.report import SurfReport, SurfWarning
 
 
 class FPM(Module):
     """Base class for false-positive mitigation modules."""
 
-    def __init__(self, config: ProprietaryConfig):
-        """Initializes the fpm module with a configuration."""
-        super().__init__(config)
+    name: str
+    weight: float
 
     @staticmethod
     @abstractmethod
@@ -18,5 +17,5 @@ class FPM(Module):
         """Returns the FPM module's configuration model."""
 
     @abstractmethod
-    def predict(self, report: SurfReport) -> SurfReport:
-        """Predicts false positives in a SurfReport and returns the modified report."""
+    def predict(self, warning: SurfWarning, report: SurfReport) -> float:
+        """Predicts a false positive score for a SurfWarning"""
