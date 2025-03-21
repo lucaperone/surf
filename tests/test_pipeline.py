@@ -1,0 +1,149 @@
+import json
+import logging
+import os
+from typing import Any
+
+from pytest import LogCaptureFixture
+from pytest_mock import MockerFixture
+
+from surf.core.config import load_config
+from surf.core.pipeline import Pipeline
+from surf.core.report import Severity, SurfReport
+from surf.exporters.surf_json import SurfJsonExporterConfig
+from tests.utils import create_temp_config
+
+logger = logging.getLogger(__name__)
+
+
+def test_empty_pipeline(tmp_path: str, caplog: LogCaptureFixture, mocker: MockerFixture) -> None:
+    """Test running the pipeline with a default values configuration."""
+    config_data = {
+        "importer": {
+            "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
+            "config": {"file": "tests/inputs/yavdb_sonarQube_os.json"},
+        },
+    }
+    config_file = create_temp_config(config_data, tmp_path)
+    config = load_config(config_file)
+    pipeline = Pipeline(config)
+
+    caplog.set_level(logging.WARNING)
+
+    def mock_init(self: SurfJsonExporterConfig, *args: Any, **kwargs: Any) -> None:
+        original_init(self, *args, **kwargs)
+        self.output_file = f"{tmp_path}/surf_report.json"
+
+    original_init = SurfJsonExporterConfig.__init__
+    mocker.patch.object(SurfJsonExporterConfig, "__init__", mock_init)
+
+    pipeline.run()
+    assert "No taggers specified in the configuration file, skipping tagging phase." in caplog.text
+    assert "No FPM modules specified in the configuration file, skipping FPM phase." in caplog.text
+    assert "No filters specified in the configuration file, skipping filtering phase." in caplog.text
+    assert "No sorters specified in the configuration file, skipping sorting phase." in caplog.text
+    assert "No exporters specified in the configuration file, defaulting to SurfJsonExporter." in caplog.text
+
+    assert os.path.exists(f"{tmp_path}/surf_report.json")
+    with open(f"{tmp_path}/surf_report.json", "r") as f:
+        exported_report = json.loads(f.read())
+        assert exported_report.get("title").startswith("sonarqube_json-")
+        assert exported_report.get("warnings") is not None
+        assert len(exported_report["warnings"]) == 2
+
+
+def test_full_pipeline(tmp_path: str, caplog: LogCaptureFixture) -> None:
+    """Test running the pipeline with a full configuration."""
+    config_data = {
+        "importer": {
+            "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
+            "config": {"file": "tests/inputs/yavdb_sonarQube_os.json"},
+        },
+        "taggers": [
+            {
+                "module": "surf.taggers.filetype.FileTypeTagger",
+            }
+        ],
+        "fpm": [],  # HACK: still need to implement a basic FPM module
+        "filters": [
+            {
+                "module": "surf.filters.severity.SeverityFilter",
+                "config": {"threshold": Severity.HIGH.value, "keep": "above", "keep_none": False},
+            },
+            {
+                "module": "surf.filters.tags.TagsFilter",
+                "config": {
+                    "category": "category",
+                    "tags": ["tag1", "tag2"],
+                    "action": "delete",
+                    "match": "any",
+                    "case_sensitive": False,
+                },
+            },
+        ],
+        "sorter": {
+            "module": "surf.sorters.severity.SeveritySorter",
+            "config": {"order": "asc", "none_position": "last"},
+        },
+        "exporters": [
+            {
+                "module": "surf.exporters.surf_json.SurfJsonExporter",
+                "config": {"output_file": f"{tmp_path}/surf_report.json"},
+            },
+            {
+                "module": "surf.exporters.defectdojo_csv.DefectDojoCsvExporter",
+                "config": {"output_file": f"{tmp_path}/defectdojo_report.csv"},
+            },
+        ],
+    }
+
+    config_file = create_temp_config(config_data, tmp_path)
+    config = load_config(config_file)
+    pipeline = Pipeline(config)
+
+    caplog.set_level(logging.INFO)
+
+    pipeline.run()
+    assert "Importing report with surf.importers.sonarqube_json.SonarQubeJsonImporter" in caplog.text
+    assert "Tagging report with surf.taggers.filetype.FileTypeTagger" in caplog.text
+    # assert "Predicting with surf.fpm.xxx.XxxFPM" in caplog.text # HACK: still need to implement a basic FPM module
+    assert "Filtering report with surf.filters.severity.SeverityFilter" in caplog.text
+    assert "Filtering report with surf.filters.tags.TagsFilter" in caplog.text
+    assert "Sorting report with surf.sorters.severity.SeveritySorter" in caplog.text
+    assert "Exporting report with surf.exporters.surf_json.SurfJsonExporter" in caplog.text
+    assert "Exporting report with surf.exporters.defectdojo_csv.DefectDojoCsvExporter" in caplog.text
+
+    assert os.path.exists(f"{tmp_path}/surf_report.json")
+    assert os.path.exists(f"{tmp_path}/defectdojo_report.csv")
+
+
+def test_tags_categories_collision(tmp_path: str, caplog: LogCaptureFixture, mocker: MockerFixture) -> None:
+    """Test category collision handling in the tagger."""
+    config_data = {
+        "importer": {
+            "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
+            "config": {"file": "tests/inputs/yavdb_sonarQube_os.json"},
+        },
+        "taggers": [
+            {
+                "module": "surf.taggers.filetype.FileTypeTagger",
+            },
+            {
+                "module": "surf.taggers.filetype.FileTypeTagger",
+            },
+        ],
+    }
+
+    config_file = create_temp_config(config_data, tmp_path)
+    config = load_config(config_file)
+    pipeline = Pipeline(config)
+
+    caplog.set_level(logging.WARNING)
+
+    def mock_export(self: Pipeline, report: SurfReport) -> None:
+        pass
+
+    mocker.patch("surf.core.pipeline.Pipeline._export", mock_export)
+
+    pipeline.run()
+
+    assert "Tag category 'filetype' already exists in warning" in caplog.text

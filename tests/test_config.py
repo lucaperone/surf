@@ -5,6 +5,7 @@ from unittest.mock import MagicMock
 
 import pytest
 import yaml
+from pytest_mock import MockerFixture
 
 from surf.core.config import ConfigModel, load_config
 from surf.core.exceptions import ConfigError
@@ -200,7 +201,7 @@ class TestModuleLoading:
         ):
             load_config(config_file)
 
-    def test_module_not_subclass_module(self, tmp_path: str, mocker: Any) -> None:
+    def test_module_not_subclass_module(self, tmp_path: str, mocker: MockerFixture) -> None:
         """Test loading a configuration with a module that is not a subclass of Module."""
         config_data = {
             "importer": {
@@ -228,7 +229,7 @@ class TestModuleLoading:
         ):
             load_config(config_file)
 
-    def test_module_missing_get_config_model(self, tmp_path: str, mocker: Any) -> None:
+    def test_module_missing_get_config_model(self, tmp_path: str, mocker: MockerFixture) -> None:
         """Test loading a configuration with a module that is missing get_config_model."""
         config_data = {
             "importer": {
@@ -258,7 +259,7 @@ class TestModuleLoading:
         ):
             load_config(config_file)
 
-    def test_module_invalid_config_model(self, tmp_path: str, mocker: Any) -> None:
+    def test_module_invalid_config_model(self, tmp_path: str, mocker: MockerFixture) -> None:
         """Test loading a configuration with a module that has an invalid config model."""
         config_data = {
             "importer": {
@@ -288,7 +289,7 @@ class TestModuleLoading:
         ):
             load_config(config_file)
 
-    def test_module_config_not_subclass(self, tmp_path: str, mocker: Any) -> None:
+    def test_module_config_not_subclass(self, tmp_path: str, mocker: MockerFixture) -> None:
         """Test loading a configuration with a module config that is not a subclass of ProprietaryConfig."""
         config_data = {
             "importer": {
@@ -319,7 +320,7 @@ class TestModuleLoading:
 
 
 class TestUnexpectedError:
-    def test_unexpected_error(self, tmp_path: str, mocker: Any) -> None:
+    def test_unexpected_error(self, tmp_path: str, mocker: MockerFixture) -> None:
         """Test loading a configuration with an unexpected error."""
         config_data = {
             "importer": {

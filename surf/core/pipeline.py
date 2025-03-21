@@ -51,9 +51,8 @@ class Pipeline:
                         warning.tags[category_tags["category"]] = category_tags["tags"]
                     else:
                         self.logger.warning(
-                            f"Tag {category_tags['category']} already exists in warning {warning.unique_id}, skipping."
+                            f"Tag category '{category_tags['category']}' already exists in warning {warning.unique_id}, skipping."
                         )
-            return report
 
         return report
 
