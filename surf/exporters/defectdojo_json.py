@@ -1,8 +1,6 @@
 import json
 from typing import Any, Dict, List, Type
 
-from pydantic import Field
-
 from surf.core.module import ProprietaryConfig
 from surf.core.report import SurfReport
 from surf.exporters.base import Exporter
@@ -11,9 +9,9 @@ from surf.exporters.base import Exporter
 class DefectDojoJsonExporterConfig(ProprietaryConfig):
     """Configuration for DefectDojo JSON exporter."""
 
-    type: str = Field("SurfReport", description="DefectDojo custom type.")
-    output_file: str = Field(..., description="Path to the output JSON file.")
-    date_format: str = Field("%Y-%m-%d", description="Date format for the JSON (YYYY-MM-DD).")
+    output_file: str
+    type: str = "SurfReport"
+    date_format: str = "%Y-%m-%d"
 
 
 class DefectDojoJsonExporter(Exporter):
