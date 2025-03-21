@@ -11,6 +11,7 @@ from surf.exporters.base import Exporter
 class DefectDojoJsonExporterConfig(ProprietaryConfig):
     """Configuration for DefectDojo JSON exporter."""
 
+    type: str = Field("SurfReport", description="DefectDojo custom type.")
     output_file: str = Field(..., description="Path to the output JSON file.")
     date_format: str = Field("%Y-%m-%d", description="Date format for the JSON (YYYY-MM-DD).")
 
@@ -69,7 +70,7 @@ class DefectDojoJsonExporter(Exporter):
             finding = {k: v for k, v in finding.items() if v is not None and v != []}
             findings.append(finding)
 
-        output_data = {"title": report.title, "type": "SurfReport", "findings": findings}
+        output_data = {"name": report.title, "type": self.config.type, "findings": findings}
 
         with open(config.output_file, "w", encoding="utf-8") as f:
             json.dump(output_data, f, indent=4)  # Use indent for readability
