@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 class SeveritySorterConfig(ProprietaryConfig):
     """Configuration for severity sorter."""
 
-    order: Literal["asc", "desc"] = "asc"
+    order: Literal["asc", "desc"] = "desc"
     none_position: Literal["first", "last"] = "last"
 
 

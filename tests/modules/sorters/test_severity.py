@@ -48,9 +48,9 @@ def test_default() -> None:
     report = SurfReport(title="test", warnings=warnings)
     report.warnings.sort(key=lambda warning: sorter.sort_key(warning, report))
 
-    assert report.warnings[0].severity == Severity.LOW
+    assert report.warnings[0].severity == Severity.HIGH
     assert report.warnings[1].severity == Severity.MEDIUM
-    assert report.warnings[2].severity == Severity.HIGH
+    assert report.warnings[2].severity == Severity.LOW
     assert report.warnings[3].severity is None
 
 
