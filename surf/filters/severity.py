@@ -33,13 +33,13 @@ class SeverityFilter(Filter):
     def filter_warning(self, warning: SurfWarning, report: SurfReport) -> bool:
         """Returns True if the warning is above (or below) the threshold (included)."""
         if not warning.severity:
-            return not self.config.keep_none
+            return self.config.keep_none
 
         if self.config.keep == "matches":
-            return warning.severity not in self.config.match
+            return warning.severity in self.config.match
 
         return (
-            convert_severity_int(warning.severity) < convert_severity_int(self.config.threshold)
+            convert_severity_int(warning.severity) >= convert_severity_int(self.config.threshold)
             if self.config.keep == "above"
-            else convert_severity_int(warning.severity) > convert_severity_int(self.config.threshold)
+            else convert_severity_int(warning.severity) <= convert_severity_int(self.config.threshold)
         )

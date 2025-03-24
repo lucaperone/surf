@@ -51,22 +51,22 @@ def test_case_sensitive() -> None:
     filter = TagsFilter(config=config)
 
     warning = SurfWarning(**warning_args, tags={"category": ["tag1", "tag2"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
 
     warning = SurfWarning(**warning_args, tags={"category": ["Tag1", "tag2"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
 
     warning = SurfWarning(**warning_args, tags={"category": ["tag1", "Tag2"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
-
-    warning = SurfWarning(**warning_args, tags={"category": ["Tag1", "Tag2"]})
     assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
 
-    warning = SurfWarning(**warning_args, tags={"category": []})
+    warning = SurfWarning(**warning_args, tags={"category": ["Tag1", "Tag2"]})
     assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
 
+    warning = SurfWarning(**warning_args, tags={"category": []})
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+
     warning = SurfWarning(**warning_args, tags={})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
 
     config = TagsFilterConfig(
         category="category", tags=["Tag1", "tag2"], action="delete", match="all", case_sensitive=True
@@ -74,22 +74,22 @@ def test_case_sensitive() -> None:
     filter = TagsFilter(config=config)
 
     warning = SurfWarning(**warning_args, tags={"category": ["tag1", "tag2"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
 
     warning = SurfWarning(**warning_args, tags={"category": ["Tag1", "tag2"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
 
     warning = SurfWarning(**warning_args, tags={"category": ["Tag1", "tag2", "tag3"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
 
     warning = SurfWarning(**warning_args, tags={"category": ["Tag1", "Tag2"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
 
     warning = SurfWarning(**warning_args, tags={"category": []})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
 
     warning = SurfWarning(**warning_args, tags={})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
 
 
 def test_delete_any() -> None:
@@ -98,22 +98,22 @@ def test_delete_any() -> None:
     filter = TagsFilter(config=config)
 
     warning = SurfWarning(**warning_args, tags={"category": ["tag1", "tag3"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
 
     warning = SurfWarning(**warning_args, tags={"category": ["tag3", "tag4"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
 
     warning = SurfWarning(**warning_args, tags={"category": ["tag1", "tag2"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
 
     warning = SurfWarning(**warning_args, tags={"category": ["tag1", "tag2", "tag3"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
 
     warning = SurfWarning(**warning_args, tags={"category": []})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
 
     warning = SurfWarning(**warning_args, tags={})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
 
 
 def test_keep_any() -> None:
@@ -122,22 +122,22 @@ def test_keep_any() -> None:
     filter = TagsFilter(config=config)
 
     warning = SurfWarning(**warning_args, tags={"category": ["tag1", "tag3"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
 
     warning = SurfWarning(**warning_args, tags={"category": ["tag3", "tag4"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
 
     warning = SurfWarning(**warning_args, tags={"category": ["tag1", "tag2"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
 
     warning = SurfWarning(**warning_args, tags={"category": ["tag1", "tag2", "tag3"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
 
     warning = SurfWarning(**warning_args, tags={"category": []})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
 
     warning = SurfWarning(**warning_args, tags={})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
 
 
 def test_delete_all() -> None:
@@ -146,22 +146,22 @@ def test_delete_all() -> None:
     filter = TagsFilter(config=config)
 
     warning = SurfWarning(**warning_args, tags={"category": ["tag1", "tag3"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
 
     warning = SurfWarning(**warning_args, tags={"category": ["tag3", "tag4"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
 
     warning = SurfWarning(**warning_args, tags={"category": ["tag1", "tag2"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
 
     warning = SurfWarning(**warning_args, tags={"category": ["tag1", "tag2", "tag3"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
 
     warning = SurfWarning(**warning_args, tags={"category": []})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
 
     warning = SurfWarning(**warning_args, tags={})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
 
 
 def test_keep_all() -> None:
@@ -170,19 +170,19 @@ def test_keep_all() -> None:
     filter = TagsFilter(config=config)
 
     warning = SurfWarning(**warning_args, tags={"category": ["tag1", "tag3"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
 
     warning = SurfWarning(**warning_args, tags={"category": ["tag3", "tag4"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
 
     warning = SurfWarning(**warning_args, tags={"category": ["tag1", "tag2"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
 
     warning = SurfWarning(**warning_args, tags={"category": ["tag1", "tag2", "tag3"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
 
     warning = SurfWarning(**warning_args, tags={"category": []})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
 
     warning = SurfWarning(**warning_args, tags={})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False

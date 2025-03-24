@@ -38,7 +38,7 @@ class TagsFilter(Filter):
             or self.config.category not in warning.categories
             or warning.tags[self.config.category] == []
         ):
-            return self.config.action != "delete"
+            return self.config.action == "delete"
 
         warning_tags = warning.tags[self.config.category]
 
@@ -48,4 +48,4 @@ class TagsFilter(Filter):
 
         map = [tag in warning_tags for tag in self.config.tags]
         flagged = any(map) if self.config.match == "any" else all(map)
-        return flagged != (self.config.action == "keep")
+        return flagged == (self.config.action == "keep")

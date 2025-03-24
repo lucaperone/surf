@@ -107,7 +107,7 @@ class Pipeline:
             filter = filter_class(filter_config.config)
             warnings_to_remove = []
             for warning in report.warnings:
-                if filter.filter_warning(warning, report):
+                if not filter.filter_warning(warning, report):
                     warnings_to_remove.append(warning)
             for warning in warnings_to_remove:
                 report.warnings.remove(warning)

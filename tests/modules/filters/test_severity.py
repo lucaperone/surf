@@ -42,13 +42,13 @@ def test_keep_none() -> None:
     filter = SeverityFilter(config=config)
 
     warning = SurfWarning(**warning_args, severity=None)
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
-
-    warning = SurfWarning(**warning_args, severity=Severity.LOW)
     assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
 
-    warning = SurfWarning(**warning_args, severity=Severity.HIGH)
+    warning = SurfWarning(**warning_args, severity=Severity.LOW)
     assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+
+    warning = SurfWarning(**warning_args, severity=Severity.HIGH)
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
 
 
 def test_keep_matches() -> None:
@@ -57,25 +57,25 @@ def test_keep_matches() -> None:
     filter = SeverityFilter(config=config)
 
     warning = SurfWarning(**warning_args, severity=None)
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
 
     warning = SurfWarning(**warning_args, severity=Severity.LOW)
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
 
     warning = SurfWarning(**warning_args, severity=Severity.HIGH)
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
 
     warning = SurfWarning(**warning_args, severity=Severity.CRITICAL)
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
 
     config = SeverityFilterConfig(keep="matches", keep_none=True, match=[])
     filter = SeverityFilter(config=config)
 
     warning = SurfWarning(**warning_args, severity=None)
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
 
     warning = SurfWarning(**warning_args, severity=Severity.LOW)
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
 
 
 def test_keep_above() -> None:
@@ -84,22 +84,22 @@ def test_keep_above() -> None:
     filter = SeverityFilter(config=config)
 
     warning = SurfWarning(**warning_args, severity=None)
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
 
     warning = SurfWarning(**warning_args, severity=Severity.INFO)
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
 
     warning = SurfWarning(**warning_args, severity=Severity.LOW)
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
 
     warning = SurfWarning(**warning_args, severity=Severity.MEDIUM)
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
 
     warning = SurfWarning(**warning_args, severity=Severity.HIGH)
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
 
     warning = SurfWarning(**warning_args, severity=Severity.CRITICAL)
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
 
 
 def test_keep_below() -> None:
@@ -108,19 +108,19 @@ def test_keep_below() -> None:
     filter = SeverityFilter(config=config)
 
     warning = SurfWarning(**warning_args, severity=None)
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
 
     warning = SurfWarning(**warning_args, severity=Severity.INFO)
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
 
     warning = SurfWarning(**warning_args, severity=Severity.LOW)
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
 
     warning = SurfWarning(**warning_args, severity=Severity.MEDIUM)
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
 
     warning = SurfWarning(**warning_args, severity=Severity.HIGH)
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
 
     warning = SurfWarning(**warning_args, severity=Severity.CRITICAL)
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
