@@ -1,6 +1,6 @@
 import importlib
 import logging
-from typing import Type
+from typing import List, Type
 
 from surf.core.config import ConfigModel
 from surf.core.report import SurfReport
@@ -62,24 +62,24 @@ class Pipeline:
             self.logger.warning("No FPM modules specified in the configuration file, skipping FPM phase.")
             return report
 
+        fpm_modules: List[FPM] = []
+
         for fpm_config in fpms_config:
             weight = fpm_config.weight
-            self.logger.info(f"    Detected FPM module '{fpm_config.module}' with weight {weight}")
+            self.logger.info(f"    Initializing FPM module '{fpm_config.module}' with weight {weight}")
             if weight is None or weight <= 0:
                 self.logger.warning(f"    Skipping '{fpm_config.module}' because weight is 0 or negative")
+                continue
+
+            module_name, class_name = fpm_config.module.rsplit(".", 1)
+            module = importlib.import_module(module_name)
+            fpm_class: Type[FPM] = getattr(module, class_name)
+            fpm_modules.append(fpm_class(fpm_config.config))
 
         for warning in report.warnings:
             weighted_sum: float = 0.0
             total_weight: float = 0.0
-            for fpm_config in fpms_config:
-                weight = fpm_config.weight
-                if weight is None or weight <= 0:
-                    continue
-
-                module_name, class_name = fpm_config.module.rsplit(".", 1)
-                module = importlib.import_module(module_name)
-                fpm_class: Type[FPM] = getattr(module, class_name)
-                fpm = fpm_class(fpm_config.config)
+            for fpm in fpm_modules:
                 score = fpm.predict(warning, report)
                 if warning.fpm_individual_scores.get(fpm_config.name):
                     self.logger.warning(

@@ -1,45 +1,54 @@
 {
-    "title": "sonarqube_json-2025-03-20T13:36:03.489184",
+    "name": "sonarqube_json-2025-03-24T09:47:22.827575",
+    "type": "SurfReport",
     "findings": [
         {
             "title": "Define a constant instead of duplicating this literal \"database-path\" 4 times.",
             "description": "Define a constant instead of duplicating this literal \"database-path\" 4 times.",
             "severity": "High",
-            "active": true,
-            "verified": false,
-            "false_positive": false,
-            "duplicate": false,
             "file_path": "yavdb:lib/yavdb/cli.rb",
             "line": 31,
-            "out_of_scope": false,
-            "static_finding": true,
-            "dynamic_finding": false,
-            "unique_id_from_tool": "bcda219c-c36b-4137-bad1-c45555b00116",
+            "unique_id_from_tool": "da5670d6-00db-40ca-a196-79bf6e19ae5d",
             "tags": [
-                {
-                    "filetype": ".rb"
+                "design"
+            ],
+            "surf_tags": {
+                "filetype": [
+                    ".rb"
+                ]
+            },
+            "surf_fpm_score": 0.4828128547424819,
+            "surf_fpm_individual_scores": {
+                "surf.fpm.random.RandomFpm": {
+                    "weight": 1.0,
+                    "score": 0.4828128547424819
                 }
-            ]
+            },
+            "scanner": "SonarQube"
         },
         {
             "title": "Complete the task associated to this TODO comment.",
             "description": "Complete the task associated to this TODO comment.",
             "severity": "Info",
-            "active": true,
-            "verified": false,
-            "false_positive": false,
-            "duplicate": false,
             "file_path": "yavdb:lib/yavdb/dtos/advisory.rb",
             "line": 18,
-            "out_of_scope": false,
-            "static_finding": true,
-            "dynamic_finding": false,
-            "unique_id_from_tool": "daa30c62-2355-48f3-8eab-d9fbad1b8f8c",
+            "unique_id_from_tool": "8ead8e2d-e06f-409f-9ba0-2421f9abc9a4",
             "tags": [
-                {
-                    "filetype": ".rb"
+                "cwe"
+            ],
+            "surf_tags": {
+                "filetype": [
+                    ".rb"
+                ]
+            },
+            "surf_fpm_score": 0.5437401955396499,
+            "surf_fpm_individual_scores": {
+                "surf.fpm.random.RandomFpm": {
+                    "weight": 1.0,
+                    "score": 0.5437401955396499
                 }
-            ]
+            },
+            "scanner": "SonarQube"
         }
     ]
 }

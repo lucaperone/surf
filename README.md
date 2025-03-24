@@ -52,21 +52,23 @@ importer:
   module: surf.importers.sonarqube_json.SonarQubeJsonImporter
   config:
     file: tests/inputs/yavdb_sonarQube_os.json
+
 taggers:
-  - class: surf_sast_framework.taggers.severity.SeverityTagger
-  - class: surf_sast_framework.taggers.file_type.FileTypeTagger
+  - module: surf.taggers.filetype.FileTypeTagger
+
 fpm:
-  - class: surf_sast_framework.fpm.regex.RegexFPM
+  - module: surf.fpm.random.RandomFpm
     config:
-      rules:
-        - pattern: "Potential .* injection"
-          score: 0.1
-        - pattern: "Unused variable"
-          score: 0.8
-  - class: surf_sast_framework.fpm.ml_model.MLModelFPM
+      seed: SURFisCool
+
+filters:
+  - module: surf.filters.severity.SeverityFilter
     config:
-      model_path: "path/to/model.pkl"
-      weight: 0.7
+      threshold: Info
+
+sorter:
+  module: surf.sorters.severity.SeveritySorter
+
 exporters:
   - module: surf.exporters.sonarqube_json.SonarQubeJsonExporter
     config:

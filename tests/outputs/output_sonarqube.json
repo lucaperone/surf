@@ -1,7 +1,7 @@
 {
   "issues": [
     {
-      "key": "bcda219c-c36b-4137-bad1-c45555b00116",
+      "key": "da5670d6-00db-40ca-a196-79bf6e19ae5d",
       "component": "yavdb:lib/yavdb/cli.rb",
       "project": "yavdb",
       "line": 31,
@@ -66,9 +66,12 @@
       "status": "OPEN",
       "effort": "8min",
       "debt": "8min",
-      "tags": ["design"],
+      "tags": [
+        "design"
+      ],
       "creationDate": "2018-08-19T21:26:51+0000",
       "updateDate": "2024-11-14T06:54:32+0000",
+      "author": "rtfrodrigo@gmail.com",
       "scope": "MAIN",
       "quickFixAvailable": false,
       "cleanCodeAttribute": "DISTINCT",
@@ -83,7 +86,7 @@
       "prioritizedRule": false
     },
     {
-      "key": "daa30c62-2355-48f3-8eab-d9fbad1b8f8c",
+      "key": "8ead8e2d-e06f-409f-9ba0-2421f9abc9a4",
       "component": "yavdb:lib/yavdb/dtos/advisory.rb",
       "project": "yavdb",
       "line": 18,
@@ -101,9 +104,12 @@
       "status": "OPEN",
       "effort": "0min",
       "debt": "0min",
-      "tags": ["cwe"],
+      "tags": [
+        "cwe"
+      ],
       "creationDate": "2018-08-19T21:26:51+0000",
       "updateDate": "2024-11-14T06:54:32+0000",
+      "author": "rtfrodrigo@gmail.com",
       "scope": "MAIN",
       "quickFixAvailable": false,
       "cleanCodeAttribute": "COMPLETE",
