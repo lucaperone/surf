@@ -18,4 +18,7 @@ class FPM(Module):
 
     @abstractmethod
     def predict(self, warning: SurfWarning, report: SurfReport) -> float:
-        """Predicts a false positive score for a SurfWarning"""
+        """
+        Predicts a false positive score for a SurfWarning,
+        0 is definitely not a false positive, 1 is definitely a false positive.
+        """
