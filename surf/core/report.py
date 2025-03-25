@@ -47,15 +47,22 @@ class SurfWarning(BaseModel):
     def __init__(self, **kwargs: Any) -> None:
         if "unique_id" not in kwargs:
             kwargs["unique_id"] = uuid.uuid4()
+        if "fpm_score" in kwargs:
+            kwargs["fpm_score"] = self.validate_fpm_score(kwargs["fpm_score"])
         super().__init__(**kwargs)
         self._initialized = True
 
     def __setattr__(self, name: str, value: Any) -> None:
         if name == "unique_id" and hasattr(self, "unique_id") and hasattr(self, "_initialized"):
             raise AttributeError("Cannot change the 'unique_id' attribute.")
-        if name == "fpm_score" and value is not None and (value < 0 or value > 1):
-            raise ValueError("fpm_score must be between 0 and 1.")
+        if name == "fpm_score":
+            value = self.validate_fpm_score(value)
         super().__setattr__(name, value)
+
+    def validate_fpm_score(self, value: float) -> float:
+        if value is not None and (value < 0 or value > 1):
+            raise ValueError("fpm_score must be between 0 and 1.")
+        return value
 
     @property
     def categories(self) -> List[str]:

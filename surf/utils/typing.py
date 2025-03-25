@@ -46,6 +46,11 @@ class FpmConfig(SurfModuleConfig):
         self.name = name if name is not None and name != "" else module
         self.weight = self.validate_weight(weight)
 
+    def __setattr__(self, name: str, value: float) -> None:
+        if name == "weight":
+            self.validate_weight(value)
+        super().__setattr__(name, value)
+
     def validate_weight(self, value: float) -> float:
         if value is not None and value < 0.0:
             raise ConfigError(f"Invalid weight value '{value}' for FPM module '{self.module}'.")

@@ -109,6 +109,17 @@ class TestSurfWarning:
 
     def test_setting_invalid_fpm_score(self) -> None:
         """Test setting an invalid fpm_score."""
+        with pytest.raises(ValueError):
+            warning = SurfWarning(
+                title="Example SurfWarning",
+                file_path="example.py",
+                line_number=10,
+                description="A test warning.",
+                scanner="TestScanner",
+                date=datetime.now(),
+                fpm_score=2.0,
+            )
+
         warning = SurfWarning(
             title="Example SurfWarning",
             file_path="example.py",

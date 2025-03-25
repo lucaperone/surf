@@ -1,6 +1,7 @@
 from pathlib import Path
 from typing import Any
 
+import pytest
 from pytest_mock import MockerFixture
 
 from surf.core.report import Severity
@@ -25,12 +26,19 @@ class TestConversions:
         assert convert_sonar_severity("inFO") == Severity.INFO
         assert convert_sonar_severity("INVALID") == Severity.INFO
 
+        with pytest.raises(AttributeError):
+            convert_sonar_severity(42)  # type: ignore
+        with pytest.raises(AttributeError):
+            convert_sonar_severity(None)  # type: ignore
+
     def test_severity_int_conversions(self) -> None:
         assert convert_severity_int(Severity.CRITICAL) == 4
         assert convert_severity_int(Severity.HIGH) == 3
         assert convert_severity_int(Severity.MEDIUM) == 2
         assert convert_severity_int(Severity.LOW) == 1
         assert convert_severity_int(Severity.INFO) == 0
+        assert convert_severity_int(None) == 0  # type: ignore
+        assert convert_severity_int(42) == 0  # type: ignore
 
     def test_csv_boolean_conversions(self) -> None:
         assert convert_csv_boolean(True) == "TRUE"
@@ -45,6 +53,7 @@ class TestConversions:
         assert convert_csv_boolean("fAlsE") == "FALSE"
         assert convert_csv_boolean(None) is None
         assert convert_csv_boolean("invalid") is None
+        assert convert_csv_boolean(42) is None  # type: ignore
 
 
 class TestFileHandlers:

@@ -9,7 +9,8 @@ from pytest_mock import MockerFixture
 
 from surf.core.config import ConfigModel, load_config
 from surf.core.exceptions import ConfigError
-from surf.core.module import SurfModule
+from surf.core.module import ProprietaryConfig, SurfModule
+from surf.utils.typing import FpmConfig
 from tests.utils import create_temp_config
 
 
@@ -144,6 +145,17 @@ class TestInvalidConfig:
             ConfigError, match="Invalid weight value '-1.0' for FPM module 'surf.fpm.random.RandomFpm'."
         ):
             load_config(config_file)
+
+        with pytest.raises(
+            ConfigError, match="Invalid weight value '-1.0' for FPM module 'surf.fpm.random.RandomFpm'."
+        ):
+            FpmConfig(module="surf.fpm.random.RandomFpm", weight=-1.0, config=ProprietaryConfig())
+
+        with pytest.raises(
+            ConfigError, match="Invalid weight value '-1.0' for FPM module 'surf.fpm.random.RandomFpm'."
+        ):
+            config = FpmConfig(module="surf.fpm.random.RandomFpm", weight=0.0, config=ProprietaryConfig())
+            config.weight = -1.0
 
     def test_load_config_yaml_error(self, tmp_path: str) -> None:
         """Test load_config YAML error."""
