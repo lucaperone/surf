@@ -6,7 +6,7 @@ import yaml
 from pydantic import BaseModel, Field, ValidationError
 
 from surf.core.exceptions import ConfigError
-from surf.core.module import Module, ModuleConfig, ProprietaryConfig
+from surf.core.module import ProprietaryConfig, SurfModule, SurfModuleConfig
 from surf.utils.typing import (
     AccessorConfig,
     ExporterConfig,
@@ -48,7 +48,7 @@ class RawConfigModel(BaseModel):
     exporters: Optional[List[RawBaseConfig]] = []
 
 
-T = TypeVar("T", bound=ModuleConfig)
+T = TypeVar("T", bound=SurfModuleConfig)
 
 
 def process_module(module_config: RawBaseConfig, config_type: Type[T]) -> T:
@@ -63,18 +63,18 @@ def process_module(module_config: RawBaseConfig, config_type: Type[T]) -> T:
         module_class_any = getattr(module, class_name)
 
     except (ImportError, AttributeError):
-        raise ConfigError(f"Module class '{module_name}' not found.")
+        raise ConfigError(f"SurfModule class '{module_name}' not found.")
 
-    if not issubclass(module_class_any, Module):
-        raise ConfigError(f"Module class '{module_name}' is not a subclass of Module.")
-    module_class: Type[Module] = module_class_any  # Safe downcast
+    if not issubclass(module_class_any, SurfModule):
+        raise ConfigError(f"SurfModule class '{module_name}' is not a subclass of SurfModule.")
+    module_class: Type[SurfModule] = module_class_any  # Safe downcast
 
     if "get_config_model" not in module_class.__dict__:
-        raise ConfigError(f"Module class '{module_name}' does not define the 'get_config_model' method.")
+        raise ConfigError(f"SurfModule class '{module_name}' does not define the 'get_config_model' method.")
 
     module_config_model_class = module_class.get_config_model()
     if module_config_model_class is None:
-        raise ConfigError(f"Module class '{module_name}' does not have a config model.")
+        raise ConfigError(f"SurfModule class '{module_name}' does not have a config model.")
 
     if not issubclass(module_config_model_class, ProprietaryConfig):
         raise ConfigError(f"Proprietary config model for '{module_name}' is not a subclass of ProprietaryConfig.")

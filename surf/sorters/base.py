@@ -1,11 +1,11 @@
 from abc import abstractmethod
 from typing import Type
 
-from surf.core.module import Module, ProprietaryConfig
+from surf.core.module import ProprietaryConfig, SurfModule
 from surf.core.report import SurfReport, SurfWarning
 
 
-class Sorter(Module):
+class Sorter(SurfModule):
     """Base class for warning sorters."""
 
     def __init__(self, config: ProprietaryConfig):

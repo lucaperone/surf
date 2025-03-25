@@ -8,14 +8,14 @@ class ProprietaryConfig(BaseModel):
     """Specific module configuration. Needs to be inherited to define each module's config."""
 
 
-class ModuleConfig(BaseModel):
+class SurfModuleConfig(BaseModel):
     """Base configuration model for modules."""
 
     module: str = Field(..., description="The name of the module to load.")
     config: ProprietaryConfig = Field(..., description="The specific configuration for the module.")
 
 
-class Module(ABC):
+class SurfModule(ABC):
     """Abstract base class for modules."""
 
     def __init__(self, config: ProprietaryConfig):

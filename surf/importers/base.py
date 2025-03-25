@@ -1,11 +1,11 @@
 from abc import abstractmethod
 from typing import Type
 
-from surf.core.module import Module, ProprietaryConfig
+from surf.core.module import ProprietaryConfig, SurfModule
 from surf.core.report import SurfReport
 
 
-class Importer(Module):
+class Importer(SurfModule):
     """Base class for SAST report importers."""
 
     def __init__(self, config: ProprietaryConfig):

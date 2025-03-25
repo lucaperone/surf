@@ -9,7 +9,7 @@ from pytest_mock import MockerFixture
 
 from surf.core.config import ConfigModel, load_config
 from surf.core.exceptions import ConfigError
-from surf.core.module import Module
+from surf.core.module import SurfModule
 from tests.utils import create_temp_config
 
 
@@ -159,10 +159,10 @@ class TestModuleLoading:
     class NotModule:
         pass
 
-    class MissingGetConfig(Module):
+    class MissingGetConfig(SurfModule):
         pass
 
-    class NoConfigModel(Module):
+    class NoConfigModel(SurfModule):
         @staticmethod
         def get_config_model() -> Any:
             return None
@@ -170,7 +170,7 @@ class TestModuleLoading:
     class NotConfigModel:
         pass
 
-    class ConfigModelNotSubclass(Module):
+    class ConfigModelNotSubclass(SurfModule):
         @staticmethod
         def get_config_model() -> Any:
             return TestModuleLoading.NotConfigModel
@@ -181,11 +181,11 @@ class TestModuleLoading:
             "importer": {"module": "surf.invalid.module.InvalidModule"},
         }
         config_file = create_temp_config(config_data, tmp_path)
-        with pytest.raises(ConfigError, match="Module class 'surf.invalid.module.InvalidModule' not found."):
+        with pytest.raises(ConfigError, match="SurfModule class 'surf.invalid.module.InvalidModule' not found."):
             load_config(config_file)
 
     def test_module_not_subclass_module(self, tmp_path: str, mocker: MockerFixture) -> None:
-        """Test loading a configuration with a module that is not a subclass of Module."""
+        """Test loading a configuration with a module that is not a subclass of SurfModule."""
         config_data = {
             "importer": {
                 "module": "tests.test_config.TestModuleLoading.NotModule",
@@ -206,7 +206,7 @@ class TestModuleLoading:
 
         with pytest.raises(
             ConfigError,
-            match=("Module class 'tests.test_config.TestModuleLoading.NotModule' is not a subclass of Module."),
+            match=("SurfModule class 'tests.test_config.TestModuleLoading.NotModule' is not a subclass of SurfModule."),
         ):
             load_config(config_file)
 
@@ -234,7 +234,7 @@ class TestModuleLoading:
         with pytest.raises(
             ConfigError,
             match=(
-                "Module class 'tests.test_config.TestModuleLoading.MissingGetConfig' does not define the"
+                "SurfModule class 'tests.test_config.TestModuleLoading.MissingGetConfig' does not define the"
                 " 'get_config_model' method."
             ),
         ):
@@ -263,7 +263,9 @@ class TestModuleLoading:
 
         with pytest.raises(
             ConfigError,
-            match=("Module class 'tests.test_config.TestModuleLoading.NoConfigModel' does not have a config" " model."),
+            match=(
+                "SurfModule class 'tests.test_config.TestModuleLoading.NoConfigModel' does not have a config" " model."
+            ),
         ):
             load_config(config_file)
 

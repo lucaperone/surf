@@ -1,10 +1,10 @@
 from abc import abstractmethod
 from typing import Type
 
-from surf.core.module import Module, ProprietaryConfig
+from surf.core.module import ProprietaryConfig, SurfModule
 
 
-class Accessor(Module):
+class Accessor(SurfModule):
     """Base class for source code accessors."""
 
     def __init__(self, config: ProprietaryConfig):

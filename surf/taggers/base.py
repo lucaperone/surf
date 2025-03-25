@@ -1,11 +1,11 @@
 from abc import abstractmethod
 from typing import List, Type
 
-from surf.core.module import Module, ProprietaryConfig
+from surf.core.module import ProprietaryConfig, SurfModule
 from surf.core.report import CategoryTags, SurfReport, SurfWarning
 
 
-class Tagger(Module):
+class Tagger(SurfModule):
     """Base class for warning taggers."""
 
     def __init__(self, config: ProprietaryConfig):

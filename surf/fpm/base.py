@@ -1,11 +1,11 @@
 from abc import abstractmethod
 from typing import Type
 
-from surf.core.module import Module, ProprietaryConfig
+from surf.core.module import ProprietaryConfig, SurfModule
 from surf.core.report import SurfReport, SurfWarning
 
 
-class FPM(Module):
+class FPM(SurfModule):
     """Base class for false-positive mitigation modules."""
 
     name: str
