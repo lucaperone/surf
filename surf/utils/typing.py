@@ -23,6 +23,10 @@ class ReportPrediction(TypedDict):
     report: SurfReport
 
 
+class AccessorConfig(ModuleConfig):
+    pass
+
+
 class ImporterConfig(ModuleConfig):
     pass
 

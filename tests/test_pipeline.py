@@ -54,6 +54,10 @@ def test_empty_pipeline(tmp_path: str, caplog: LogCaptureFixture, mocker: Mocker
 def test_full_pipeline(tmp_path: str, caplog: LogCaptureFixture) -> None:
     """Test running the pipeline with a full configuration."""
     config_data = {
+        "accessor": {
+            "module": "surf.accessors.file_system.FileSystemAccessor",
+            "config": {"root_path": "path/to/root"},
+        },
         "importer": {
             "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
             "config": {"file": "tests/inputs/yavdb_sonarQube_os.json"},

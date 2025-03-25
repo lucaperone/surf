@@ -2,6 +2,7 @@ import importlib
 import logging
 from typing import List, Type
 
+from surf.accessors.base import Accessor
 from surf.core.config import ConfigModel
 from surf.core.report import SurfReport
 from surf.exporters.base import Exporter
@@ -21,6 +22,15 @@ class Pipeline:
         """Initializes the pipeline with the given configuration."""
         self.config = config
         self.logger = logging.getLogger(__name__)
+
+        if self.config.accessor is None:
+            return
+
+        self.logger.info(f"Initializing accessor '{self.config.accessor.module}'")
+        module_name, class_name = self.config.accessor.module.rsplit(".", 1)
+        module = importlib.import_module(module_name)
+        accessor_class: Type[Accessor] = getattr(module, class_name)
+        self.accessor = accessor_class(self.config.accessor.config)
 
     def _import(self) -> SurfReport:
         self.logger.info("Import phase")

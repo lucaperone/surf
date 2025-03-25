@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field, ValidationError
 from surf.core.exceptions import ConfigError
 from surf.core.module import Module, ModuleConfig, ProprietaryConfig
 from surf.utils.typing import (
+    AccessorConfig,
     ExporterConfig,
     FilterConfig,
     FpmConfig,
@@ -22,6 +23,7 @@ logger = logging.getLogger(__name__)
 class ConfigModel(BaseModel):
     """Main configuration model for SURF."""
 
+    accessor: Optional[AccessorConfig] = Field(default=None, description="Accessor configuration.")
     importer: ImporterConfig = Field(..., description="Importer configuration.")
     taggers: Optional[List[TaggerConfig]] = Field(default=[], description="List of tagger configurations.")
     fpm: Optional[List[FpmConfig]] = Field(default=[], description="List of FPM configurations.")
@@ -37,6 +39,7 @@ class RawBaseConfig(BaseModel):
 
 
 class RawConfigModel(BaseModel):
+    accessor: Optional[RawBaseConfig] = None
     importer: RawBaseConfig
     taggers: Optional[List[RawBaseConfig]] = []
     fpm: Optional[List[RawBaseConfig]] = []
@@ -114,6 +117,7 @@ def load_config(config_path: str) -> ConfigModel:
         raw_config_model = RawConfigModel(**data)
 
         config_model = ConfigModel(
+            accessor=process_module(raw_config_model.accessor, AccessorConfig) if raw_config_model.accessor else None,
             importer=process_module(raw_config_model.importer, ImporterConfig),
             taggers=process_modules(raw_config_model.taggers or [], TaggerConfig),
             fpm=process_modules(raw_config_model.fpm or [], FpmConfig),
