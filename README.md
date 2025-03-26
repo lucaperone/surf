@@ -48,6 +48,11 @@ SURF, aka SAST Universal Report Framework, is a modular framework for processing
 The `config.yaml` file defines the pipeline stages and module configurations.
 
 ```yaml
+accessor:
+  module: surf.accessors.file_system.FileSystemAccessor
+  config:
+    root_path: .
+
 importer:
   module: surf.importers.sonarqube_json.SonarQubeJsonImporter
   config:
