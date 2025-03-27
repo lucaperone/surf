@@ -1,12 +1,16 @@
 from surf.core.report import Severity
 
 
+# Inconsistent sources
+# https://github.com/DefectDojo/django-DefectDojo/blob/00773380c60b52d7f86e81612a3bc09f40e8e92e/dojo/tools/sonarqube/sonarqube_restapi_json.py#L236
+# https://github.com/DefectDojo/django-DefectDojo/blob/00773380c60b52d7f86e81612a3bc09f40e8e92e/dojo/tools/api_sonarqube/importer.py#L360
+# https://github.com/DefectDojo/django-DefectDojo/blob/00773380c60b52d7f86e81612a3bc09f40e8e92e/dojo/tools/sonarqube/soprasteria_helper.py#L13
 def convert_sonar_severity(sonar_severity: str) -> Severity:
     sev = sonar_severity.lower()
     if sev == "blocker":
         return Severity["CRITICAL"]
     if sev == "critical":
-        return Severity["HIGH"]
+        return Severity["CRITICAL"]
     if sev == "major":
         return Severity["MEDIUM"]
     if sev == "minor":

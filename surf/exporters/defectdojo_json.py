@@ -31,6 +31,8 @@ class DefectDojoJsonExporter(Exporter):
         config: DefectDojoJsonExporterConfig = self.config
         findings: List[Dict[str, Any]] = []
 
+        # Allowed keys available here:
+        # https://github.com/DefectDojo/django-DefectDojo/blob/master/dojo/tools/generic/json_parser.py
         for warning in report.warnings:
             finding: Dict[str, Any] = {
                 "title": warning.title,
@@ -55,13 +57,13 @@ class DefectDojoJsonExporter(Exporter):
                 "tags": warning.extra.get("tags"),
                 "endpoints": warning.extra.get("endpoints"),
                 "vulnerability_ids": warning.extra.get("vulnerability_ids"),
-                "surf_tags": warning.tags,
-                "surf_fpm_score": warning.fpm_score,
-                "surf_fpm_individual_scores": {
-                    name: {"weight": score["weight"], "score": score["score"]}
-                    for name, score in warning.fpm_individual_scores.items()
-                },
-                "scanner": warning.scanner,
+                # "surf_tags": warning.tags,
+                # "surf_fpm_score": warning.fpm_score,
+                # "surf_fpm_individual_scores": {
+                #     name: {"weight": score["weight"], "score": score["score"]}
+                #     for name, score in warning.fpm_individual_scores.items()
+                # },
+                # "scanner": warning.scanner,
             }
 
             # Remove keys with None values and empty lists for cleaner output

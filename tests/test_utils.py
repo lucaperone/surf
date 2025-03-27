@@ -17,7 +17,7 @@ from tests.utils import create_temp_file
 class TestConversions:
     def test_sonar_severity_conversions(self) -> None:
         assert convert_sonar_severity("BLOCKER") == Severity.CRITICAL
-        assert convert_sonar_severity("CritiCal") == Severity.HIGH
+        assert convert_sonar_severity("CritiCal") == Severity.CRITICAL
         assert convert_sonar_severity("High") == Severity.HIGH
         assert convert_sonar_severity("major") == Severity.MEDIUM
         assert convert_sonar_severity("mediuM") == Severity.MEDIUM
