@@ -1,12 +1,12 @@
 import json
 import logging
 from pathlib import Path
-from typing import IO, Any, Dict, Optional
+from typing import Any, Dict, Optional
 
 logger = logging.getLogger(__name__)
 
 
-def load_json(filepath: str) -> Optional[Dict[str, Any]]:
+def load_json(filepath: str) -> dict[Any, Any] | list[Any] | None:
     """Loads a JSON file and handles errors gracefully."""
     path = Path(filepath)
     if not path.exists():
@@ -22,7 +22,7 @@ def load_json(filepath: str) -> Optional[Dict[str, Any]]:
     try:
         with open(filepath, "r", encoding="utf-8") as f:
             data = json.load(f)
-            return data if isinstance(data, dict) or isinstance(data, list) else None
+            return data if isinstance(data, (dict, list)) else None
     except json.JSONDecodeError as e:
         logger.error(f"Failed to decode JSON in {filepath}: {e}")
         return None

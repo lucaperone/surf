@@ -39,6 +39,8 @@ class SonarQubeJsonImporter(Importer):
         if not report_json:
             raise EmptyReportError(f"Report file '{filename}' is empty or invalid JSON.")
 
+        report_json = report_json if isinstance(report_json, dict) else report_json[0]
+
         if "issues" not in report_json:
             raise EmptyReportError(f"Invalid SonarQube report format: missing 'issues' key.  File: {filename}")
 
