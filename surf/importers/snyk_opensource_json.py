@@ -1,0 +1,103 @@
+import logging
+from datetime import datetime
+from typing import Any, Dict, List, Optional, Type
+
+from pydantic import Field
+
+from surf.core.exceptions import EmptyReportError
+from surf.core.module import ProprietaryConfig
+from surf.core.report import SurfReport, SurfWarning
+from surf.importers.base import Importer
+from surf.utils.conversions import convert_import_severity
+from surf.utils.file_handlers import get_filename, load_json
+
+logger = logging.getLogger(__name__)
+
+
+class SnykOpenSourceJsonImporterConfig(ProprietaryConfig):
+    """Configuration for Snyk JSON importer."""
+
+    file: str = Field(..., description="Path to the Snyk Open-Source JSON report file.")
+
+
+class SnykOpenSourceJsonImporter(Importer):
+    """Importer for Snyk Open-Source JSON reports."""
+
+    config: SnykOpenSourceJsonImporterConfig
+
+    def __init__(self, config: SnykOpenSourceJsonImporterConfig) -> None:
+        super().__init__(config=config)
+
+    @staticmethod
+    def get_config_model() -> Type[ProprietaryConfig]:
+        return SnykOpenSourceJsonImporterConfig
+
+    def import_report(self) -> SurfReport:
+        """Imports a Snyk Open-Source JSON report and returns a SurfReport."""
+
+        report_json = load_json(self.config.file)
+        filename = get_filename(self.config.file)
+        print(f"report_json: {report_json}")
+        if not report_json:
+            raise EmptyReportError(f"Report file '{filename}' is empty or invalid JSON.")
+
+        surf_warnings: List[SurfWarning] = []
+
+        # Handle both single project (object) and multiple projects (array)
+        if isinstance(report_json, list):
+            for project_data in report_json:
+                surf_warnings += self._process_project_data(project_data)
+        elif isinstance(report_json, dict):
+            if "vulnerabilities" not in report_json:
+                raise EmptyReportError(
+                    f"Invalid Snyk Open-Source JSON report format: missing 'vulnerabilities' key.  File: {filename}"
+                )
+            surf_warnings += self._process_project_data(report_json)
+
+        if not surf_warnings:
+            raise EmptyReportError(f"No warnings found in Snyk Open-Source JSON report: {filename}")
+
+        return SurfReport(title=filename, warnings=surf_warnings)
+
+    def _process_project_data(self, project_data: Dict[str, Any]) -> List[SurfWarning]:
+        """Processes the vulnerabilities from a single project's data."""
+
+        surf_warnings: List[SurfWarning] = []
+        vulnerabilities = project_data.get("vulnerabilities", [])
+        for vuln in vulnerabilities:
+            date_str = vuln.get("creationTime")
+            date: Optional[datetime] = datetime.fromisoformat(date_str) if date_str else None
+
+            name = vuln.get("name")
+            version = vuln.get("version")
+
+            extra: Dict[str, Any] = {
+                "vuln_id_from_tool": vuln.get("id"),
+                "cvssv3": vuln.get("CVSSv3"),
+                "language": vuln.get("language"),
+                "name": name,
+                "version": version,
+                "cvss_score": vuln.get("cvssScore"),
+                "is_upgradable": vuln.get("isUpgradable"),
+                "is_patchable": vuln.get("isPatchable"),
+                "project": project_data.get("projectName"),
+            }
+
+            surf_warning = SurfWarning(
+                title=vuln.get("title", "No Title"),
+                file_path=project_data.get("path"),
+                line_number=None,
+                severity=convert_import_severity(vuln.get("severity")),
+                cwe=vuln.get("identifiers", {}).get("CWE", []),
+                cve=vuln.get("identifiers", {}).get("CVE", []),
+                description=vuln.get("description", "No Description"),
+                scanner="Snyk Open-Source",
+                date=date,
+                references=vuln.get("references"),
+                component_name=name,
+                component_version=version,
+                extra=extra,
+            )
+
+            surf_warnings.append(surf_warning)
+        return surf_warnings

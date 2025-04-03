@@ -7,8 +7,8 @@ from pytest_mock import MockerFixture
 from surf.core.report import Severity
 from surf.utils.conversions import (
     convert_csv_boolean,
+    convert_import_severity,
     convert_severity_int,
-    convert_sonar_severity,
 )
 from surf.utils.file_handlers import get_filename, load_json
 from tests.utils import create_temp_file
@@ -16,20 +16,20 @@ from tests.utils import create_temp_file
 
 class TestConversions:
     def test_sonar_severity_conversions(self) -> None:
-        assert convert_sonar_severity("BLOCKER") == Severity.CRITICAL
-        assert convert_sonar_severity("CritiCal") == Severity.CRITICAL
-        assert convert_sonar_severity("High") == Severity.HIGH
-        assert convert_sonar_severity("major") == Severity.MEDIUM
-        assert convert_sonar_severity("mediuM") == Severity.MEDIUM
-        assert convert_sonar_severity("MiNOR") == Severity.LOW
-        assert convert_sonar_severity("LOW") == Severity.LOW
-        assert convert_sonar_severity("inFO") == Severity.INFO
-        assert convert_sonar_severity("INVALID") == Severity.INFO
+        assert convert_import_severity("BLOCKER") == Severity.CRITICAL
+        assert convert_import_severity("CritiCal") == Severity.CRITICAL
+        assert convert_import_severity("High") == Severity.HIGH
+        assert convert_import_severity("major") == Severity.MEDIUM
+        assert convert_import_severity("mediuM") == Severity.MEDIUM
+        assert convert_import_severity("MiNOR") == Severity.LOW
+        assert convert_import_severity("LOW") == Severity.LOW
+        assert convert_import_severity("inFO") == Severity.INFO
+        assert convert_import_severity("INVALID") == Severity.INFO
 
         with pytest.raises(AttributeError):
-            convert_sonar_severity(42)  # type: ignore
+            convert_import_severity(42)  # type: ignore
         with pytest.raises(AttributeError):
-            convert_sonar_severity(None)  # type: ignore
+            convert_import_severity(None)  # type: ignore
 
     def test_severity_int_conversions(self) -> None:
         assert convert_severity_int(Severity.CRITICAL) == 4

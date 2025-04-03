@@ -29,5 +29,7 @@ class FileTypeTagger(Tagger):
 
     def tag_warning(self, warning: SurfWarning, report: SurfReport) -> List[CategoryTags]:
         """Return a Tags object with a filetype tag for a warning."""
+        if not warning.file_path:
+            return [CategoryTags(category=self.config.category, tags=[""])]
         _, file_extension = os.path.splitext(warning.file_path)
         return [CategoryTags(category=self.config.category, tags=[file_extension])]

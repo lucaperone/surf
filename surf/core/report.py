@@ -30,18 +30,20 @@ class SurfWarning(BaseModel):
     unique_id: uuid.UUID
 
     title: str
-    cwe: Optional[int] = None
-    file_path: str
-    line_number: int
+    file_path: Optional[str] = None
+    line_number: Optional[int] = None
     severity: Optional[Severity] = None
+    cwe: List[str] = []
+    cve: List[str] = []
     description: str
     scanner: str
     date: Optional[datetime] = None
     tags: Dict[str, List[str]] = {}
-
     fpm_score: Optional[float] = None
     fpm_individual_scores: Dict[str, SurfWarningPrediction] = {}
-
+    references: Optional[List[Dict[str, str]]] = None
+    component_name: Optional[str] = None
+    component_version: Optional[str] = None
     extra: Dict[str, Any] = {}
 
     def __init__(self, **kwargs: Any) -> None:

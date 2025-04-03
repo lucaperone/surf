@@ -49,14 +49,20 @@ def test_filetype_tagger() -> None:
     assert category_tags[0]["category"] == "filetype"
     assert category_tags[0]["tags"] == [".js"]
 
+    warning = SurfWarning(**warning_args, file_path="test.")
+    report = SurfReport(title="test", warnings=[warning])
+    category_tags = tagger.tag_warning(warning, report)
+    assert category_tags[0]["category"] == "filetype"
+    assert category_tags[0]["tags"] == ["."]
+
     warning = SurfWarning(**warning_args, file_path="test")
     report = SurfReport(title="test", warnings=[warning])
     category_tags = tagger.tag_warning(warning, report)
     assert category_tags[0]["category"] == "filetype"
     assert category_tags[0]["tags"] == [""]
 
-    warning = SurfWarning(**warning_args, file_path="test.")
+    warning = SurfWarning(**warning_args, file_path=None)
     report = SurfReport(title="test", warnings=[warning])
     category_tags = tagger.tag_warning(warning, report)
     assert category_tags[0]["category"] == "filetype"
-    assert category_tags[0]["tags"] == ["."]
+    assert category_tags[0]["tags"] == [""]

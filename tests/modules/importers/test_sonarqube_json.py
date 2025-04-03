@@ -39,10 +39,10 @@ def test_empty_report() -> None:
 
 
 def test_no_issues() -> None:
-    config = SonarQubeJsonImporterConfig(file="tests/inputs/no_issues.json")
+    config = SonarQubeJsonImporterConfig(file="tests/inputs/no_argument.json")
     importer = SonarQubeJsonImporter(config=config)
     with pytest.raises(
-        EmptyReportError, match="Invalid SonarQube report format: missing 'issues' key.  File: no_issues.json"
+        EmptyReportError, match="Invalid SonarQube report format: missing 'issues' key.  File: no_argument.json"
     ):
         importer.import_report()
 

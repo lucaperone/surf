@@ -8,7 +8,7 @@ from surf.core.exceptions import EmptyReportError
 from surf.core.module import ProprietaryConfig
 from surf.core.report import SurfReport, SurfWarning
 from surf.importers.base import Importer
-from surf.utils.conversions import convert_sonar_severity
+from surf.utils.conversions import convert_import_severity
 from surf.utils.file_handlers import get_filename, load_json
 
 logger = logging.getLogger(__name__)
@@ -83,7 +83,7 @@ class SonarQubeJsonImporter(Importer):
             )
 
             if "severity" in issue:
-                warning.severity = convert_sonar_severity(issue["severity"])
+                warning.severity = convert_import_severity(issue["severity"])
             if "textRange" in issue:
                 warning.extra["textRange"] = issue["textRange"]
             if "flows" in issue:

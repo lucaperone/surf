@@ -1,0 +1,718 @@
+[
+  {
+    "vulnerabilities": [
+      {
+        "id": "SNYK-RUBY-NETIMAP-8708041",
+        "title": "Denial of Service (DoS)",
+        "CVSSv3": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:N/A:H",
+        "credit": ["manunio"],
+        "semver": {
+          "vulnerable": [
+            ">=0.3.2, <0.3.8",
+            ">=0.4.0, <0.4.19",
+            ">=0.5.0, <0.5.6"
+          ]
+        },
+        "exploit": "Not Defined",
+        "fixedIn": ["0.3.8", "0.4.19", "0.5.6"],
+        "patches": [],
+        "insights": {
+          "triageAdvice": null
+        },
+        "language": "ruby",
+        "severity": "high",
+        "cvssScore": 7.1,
+        "functions": [],
+        "malicious": false,
+        "isDisputed": false,
+        "moduleName": "net-imap",
+        "references": [
+          {
+            "url": "https://github.com/ruby/net-imap/commit/70e3ddd071a94e450b3238570af482c296380b35",
+            "title": "GitHub Commit"
+          },
+          {
+            "url": "https://github.com/ruby/net-imap/commit/c8c5a643739d2669f0c9a6bb9770d0c045fd74a3",
+            "title": "GitHub Commit"
+          },
+          {
+            "url": "https://github.com/ruby/net-imap/commit/cb92191b1ddce2d978d01b56a0883b6ecf0b1022",
+            "title": "GitHub Commit"
+          }
+        ],
+        "cvssDetails": [
+          {
+            "assigner": "Red Hat",
+            "severity": "medium",
+            "cvssV3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:N/A:H",
+            "cvssV3BaseScore": 6.5,
+            "modificationTime": "2025-02-12T13:57:54.586205Z"
+          }
+        ],
+        "cvssSources": [
+          {
+            "type": "primary",
+            "vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N",
+            "assigner": "Snyk",
+            "severity": "high",
+            "baseScore": 7.1,
+            "cvssVersion": "4.0",
+            "modificationTime": "2025-02-11T12:35:45.316076Z"
+          },
+          {
+            "type": "secondary",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:N/A:H",
+            "assigner": "Snyk",
+            "severity": "medium",
+            "baseScore": 6.5,
+            "cvssVersion": "3.1",
+            "modificationTime": "2025-02-11T12:35:45.316076Z"
+          },
+          {
+            "type": "secondary",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:N/A:H",
+            "assigner": "Red Hat",
+            "severity": "medium",
+            "baseScore": 6.5,
+            "cvssVersion": "3.1",
+            "modificationTime": "2025-02-12T13:57:54.586205Z"
+          }
+        ],
+        "description": "## Overview\n\nAffected versions of this package are vulnerable to Denial of Service (DoS) through the `response parser` which uses `Range#to_a` to convert the `uid-set` data into arrays of integers, without limitations on the expanded size of the ranges.\n\n## Details\n\nDenial of Service (DoS) describes a family of attacks, all aimed at making a system inaccessible to its intended and legitimate users.\n\nUnlike other vulnerabilities, DoS attacks usually do not aim at breaching security. Rather, they are focused on making websites and services unavailable to genuine users resulting in downtime.\n\nOne popular Denial of Service vulnerability is DDoS (a Distributed Denial of Service), an attack that attempts to clog network pipes to the system by generating a large volume of traffic from many machines.\n\nWhen it comes to open source libraries, DoS vulnerabilities allow attackers to trigger such a crash or crippling of the service by using a flaw either in the application code or from the use of open source libraries.\n\nTwo common types of DoS vulnerabilities:\n\n* High CPU/Memory Consumption- An attacker sending crafted requests that could cause the system to take a disproportionate amount of time to process. For example, [commons-fileupload:commons-fileupload](https://security.snyk.io/vuln/SNYK-JAVA-COMMONSFILEUPLOAD-30082).\n\n* Crash - An attacker sending crafted requests that could cause the system to crash. For Example,  [npm `ws` package](https://snyk.io/vuln/npm:ws:20171108)\n\n## Remediation\nUpgrade `net-imap` to version 0.3.8, 0.4.19, 0.5.6 or higher.\n## References\n- [GitHub Commit](https://github.com/ruby/net-imap/commit/70e3ddd071a94e450b3238570af482c296380b35)\n- [GitHub Commit](https://github.com/ruby/net-imap/commit/c8c5a643739d2669f0c9a6bb9770d0c045fd74a3)\n- [GitHub Commit](https://github.com/ruby/net-imap/commit/cb92191b1ddce2d978d01b56a0883b6ecf0b1022)\n",
+        "epssDetails": {
+          "percentile": "0.20113",
+          "probability": "0.00046",
+          "modelVersion": "v2023.03.01"
+        },
+        "identifiers": {
+          "CVE": ["CVE-2025-25186"],
+          "CWE": ["CWE-400"],
+          "GHSA": ["GHSA-7fc5-f82f-cx69"]
+        },
+        "packageName": "net-imap",
+        "proprietary": false,
+        "creationTime": "2025-02-11T12:35:44.843567Z",
+        "functions_new": [],
+        "alternativeIds": [],
+        "disclosureTime": "2025-02-10T16:41:18.433000Z",
+        "exploitDetails": {
+          "sources": [],
+          "maturityLevels": [
+            {
+              "type": "secondary",
+              "level": "Not Defined",
+              "format": "CVSSv3"
+            },
+            {
+              "type": "primary",
+              "level": "Not Defined",
+              "format": "CVSSv4"
+            }
+          ]
+        },
+        "packageManager": "rubygems",
+        "publicationTime": "2025-02-11T12:35:45.275791Z",
+        "severityBasedOn": "CVSS",
+        "modificationTime": "2025-02-12T13:57:54.586205Z",
+        "socialTrendAlert": false,
+        "severityWithCritical": "high",
+        "from": [
+          "jmb@*",
+          "rails@7.0.4.1",
+          "actionmailbox@7.0.4.1",
+          "net-imap@0.3.4"
+        ],
+        "upgradePath": [false, "rails@7.2.0", "actionmailbox@7.2.0"],
+        "isUpgradable": true,
+        "isPatchable": false,
+        "name": "net-imap",
+        "version": "0.3.4"
+      },
+      {
+        "id": "SNYK-RUBY-ACTIONCABLE-20338",
+        "title": "Information Exposure",
+        "CVSSv3": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
+        "credit": ["Anurag Jain"],
+        "semver": {
+          "vulnerable": [">=5.0.0.beta1, <7.1.0"]
+        },
+        "exploit": "Not Defined",
+        "fixedIn": ["7.1.0"],
+        "patches": [],
+        "insights": {
+          "triageAdvice": null
+        },
+        "language": "ruby",
+        "severity": "medium",
+        "cvssScore": 5.3,
+        "functions": [],
+        "malicious": false,
+        "isDisputed": false,
+        "moduleName": "actioncable",
+        "references": [
+          {
+            "url": "https://github.com/rails/rails/commit/c6dbb4eb16150ead891a50b5c3feb33e1ac181f2",
+            "title": "GitHub Commit"
+          },
+          {
+            "url": "https://github.com/rails/rails/pull/25090/commits/cd7b733561c5ddcdc3896b7a955c53a244a6f05d",
+            "title": "GitHub Commit - Closed"
+          },
+          {
+            "url": "https://github.com/rails/rails/issues/25088",
+            "title": "GitHub Issue"
+          },
+          {
+            "url": "https://github.com/rails/rails/pull/25090",
+            "title": "GitHub PR"
+          }
+        ],
+        "cvssDetails": [],
+        "cvssSources": [
+          {
+            "type": "primary",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
+            "assigner": "Snyk",
+            "severity": "medium",
+            "baseScore": 5.3,
+            "cvssVersion": "3.1",
+            "modificationTime": "2024-05-10T08:56:10.202820Z"
+          }
+        ],
+        "description": "This is a description",
+        "epssDetails": null,
+        "identifiers": {
+          "CVE": [],
+          "CWE": ["CWE-200"]
+        },
+        "packageName": "actioncable",
+        "proprietary": false,
+        "creationTime": "2017-03-05T14:07:18.574000Z",
+        "functions_new": [],
+        "alternativeIds": [],
+        "disclosureTime": "2016-05-19T21:00:00Z",
+        "exploitDetails": {
+          "sources": [],
+          "maturityLevels": [
+            {
+              "type": "secondary",
+              "level": "Not Defined",
+              "format": "CVSSv3"
+            },
+            {
+              "type": "primary",
+              "level": "Not Defined",
+              "format": "CVSSv4"
+            }
+          ]
+        },
+        "packageManager": "rubygems",
+        "publicationTime": "2017-06-04T13:58:29.898000Z",
+        "severityBasedOn": "CVSS",
+        "modificationTime": "2024-05-10T08:56:10.202820Z",
+        "socialTrendAlert": false,
+        "severityWithCritical": "medium",
+        "from": ["jmb@*", "rails@7.0.4.1", "actioncable@7.0.4.1"],
+        "upgradePath": [false, "rails@7.1.0", "actioncable@7.1.0"],
+        "isUpgradable": true,
+        "isPatchable": false,
+        "name": "actioncable",
+        "version": "7.0.4.1"
+      }
+    ],
+    "ok": false,
+    "dependencyCount": 114,
+    "org": "owt",
+    "policy": "# Snyk (https://snyk.io) policy file, patches or ignores known vulnerabilities.\nversion: v1.25.1\nignore: {}\npatch: {}\n",
+    "isPrivate": true,
+    "licensesPolicy": {
+      "severities": {},
+      "orgLicenseRules": {
+        "AGPL-1.0": {
+          "licenseType": "AGPL-1.0",
+          "severity": "high",
+          "instructions": ""
+        },
+        "AGPL-3.0": {
+          "licenseType": "AGPL-3.0",
+          "severity": "high",
+          "instructions": ""
+        },
+        "Artistic-1.0": {
+          "licenseType": "Artistic-1.0",
+          "severity": "medium",
+          "instructions": ""
+        },
+        "Artistic-2.0": {
+          "licenseType": "Artistic-2.0",
+          "severity": "medium",
+          "instructions": ""
+        },
+        "CDDL-1.0": {
+          "licenseType": "CDDL-1.0",
+          "severity": "medium",
+          "instructions": ""
+        },
+        "CPOL-1.02": {
+          "licenseType": "CPOL-1.02",
+          "severity": "high",
+          "instructions": ""
+        },
+        "EPL-1.0": {
+          "licenseType": "EPL-1.0",
+          "severity": "medium",
+          "instructions": ""
+        },
+        "GPL-2.0": {
+          "licenseType": "GPL-2.0",
+          "severity": "high",
+          "instructions": ""
+        },
+        "GPL-3.0": {
+          "licenseType": "GPL-3.0",
+          "severity": "high",
+          "instructions": ""
+        },
+        "LGPL-2.0": {
+          "licenseType": "LGPL-2.0",
+          "severity": "medium",
+          "instructions": ""
+        },
+        "LGPL-2.1": {
+          "licenseType": "LGPL-2.1",
+          "severity": "medium",
+          "instructions": ""
+        },
+        "LGPL-3.0": {
+          "licenseType": "LGPL-3.0",
+          "severity": "medium",
+          "instructions": ""
+        },
+        "MPL-1.1": {
+          "licenseType": "MPL-1.1",
+          "severity": "medium",
+          "instructions": ""
+        },
+        "MPL-2.0": {
+          "licenseType": "MPL-2.0",
+          "severity": "medium",
+          "instructions": ""
+        },
+        "MS-RL": {
+          "licenseType": "MS-RL",
+          "severity": "medium",
+          "instructions": ""
+        },
+        "SimPL-2.0": {
+          "licenseType": "SimPL-2.0",
+          "severity": "high",
+          "instructions": ""
+        }
+      }
+    },
+    "packageManager": "rubygems",
+    "ignoreSettings": {
+      "adminOnly": false,
+      "reasonRequired": false,
+      "disregardFilesystemIgnores": false,
+      "autoApproveIgnores": false
+    },
+    "summary": "2971 vulnerable dependency paths",
+    "remediation": {
+      "unresolved": [],
+      "upgrade": {
+        "rails@7.0.4.1": {
+          "upgradeTo": "rails@7.1.0",
+          "upgrades": [
+            "actioncable@7.0.4.1",
+            "actionpack@7.0.4.1",
+            "actionmailer@7.0.4.1",
+            "actionpack@7.0.4.1",
+            "actionpack@7.0.4.1",
+            "actiontext@7.0.4.1",
+            "actionpack@7.0.4.1",
+            "actiontext@7.0.4.1",
+            "actionpack@7.0.4.1",
+            "actionpack@7.0.4.1",
+            "railties@7.0.4.1",
+            "actionpack@7.0.4.1",
+            "rails@7.0.4.1"
+          ],
+          "vulns": ["SNYK-RUBY-ACTIONCABLE-20338"]
+        }
+      },
+      "patch": {},
+      "ignore": {},
+      "pin": {}
+    },
+    "filesystemPolicy": false,
+    "filtered": {
+      "ignore": [],
+      "patch": []
+    },
+    "uniqueCount": 2,
+    "projectName": "jmb",
+    "foundProjectCount": 2,
+    "displayTargetFile": "Gemfile",
+    "hasUnknownVersions": false,
+    "path": "C:\\dev\\jmb"
+  },
+  {
+    "vulnerabilities": [
+      {
+        "id": "SNYK-RUBY-NETIMAP-8708041",
+        "title": "Denial of Service (DoS)",
+        "CVSSv3": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:N/A:H",
+        "credit": ["manunio"],
+        "semver": {
+          "vulnerable": [
+            ">=0.3.2, <0.3.8",
+            ">=0.4.0, <0.4.19",
+            ">=0.5.0, <0.5.6"
+          ]
+        },
+        "exploit": "Not Defined",
+        "fixedIn": ["0.3.8", "0.4.19", "0.5.6"],
+        "patches": [],
+        "insights": {
+          "triageAdvice": null
+        },
+        "language": "ruby",
+        "severity": "high",
+        "cvssScore": 7.1,
+        "functions": [],
+        "malicious": false,
+        "isDisputed": false,
+        "moduleName": "net-imap",
+        "references": [
+          {
+            "url": "https://github.com/ruby/net-imap/commit/70e3ddd071a94e450b3238570af482c296380b35",
+            "title": "GitHub Commit"
+          },
+          {
+            "url": "https://github.com/ruby/net-imap/commit/c8c5a643739d2669f0c9a6bb9770d0c045fd74a3",
+            "title": "GitHub Commit"
+          },
+          {
+            "url": "https://github.com/ruby/net-imap/commit/cb92191b1ddce2d978d01b56a0883b6ecf0b1022",
+            "title": "GitHub Commit"
+          }
+        ],
+        "cvssDetails": [
+          {
+            "assigner": "Red Hat",
+            "severity": "medium",
+            "cvssV3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:N/A:H",
+            "cvssV3BaseScore": 6.5,
+            "modificationTime": "2025-02-12T13:57:54.586205Z"
+          }
+        ],
+        "cvssSources": [
+          {
+            "type": "primary",
+            "vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:P/VC:N/VI:N/VA:H/SC:N/SI:N/SA:N",
+            "assigner": "Snyk",
+            "severity": "high",
+            "baseScore": 7.1,
+            "cvssVersion": "4.0",
+            "modificationTime": "2025-02-11T12:35:45.316076Z"
+          },
+          {
+            "type": "secondary",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:N/A:H",
+            "assigner": "Snyk",
+            "severity": "medium",
+            "baseScore": 6.5,
+            "cvssVersion": "3.1",
+            "modificationTime": "2025-02-11T12:35:45.316076Z"
+          },
+          {
+            "type": "secondary",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:N/I:N/A:H",
+            "assigner": "Red Hat",
+            "severity": "medium",
+            "baseScore": 6.5,
+            "cvssVersion": "3.1",
+            "modificationTime": "2025-02-12T13:57:54.586205Z"
+          }
+        ],
+        "description": "## Overview\n\nAffected versions of this package are vulnerable to Denial of Service (DoS) through the `response parser` which uses `Range#to_a` to convert the `uid-set` data into arrays of integers, without limitations on the expanded size of the ranges.\n\n## Details\n\nDenial of Service (DoS) describes a family of attacks, all aimed at making a system inaccessible to its intended and legitimate users.\n\nUnlike other vulnerabilities, DoS attacks usually do not aim at breaching security. Rather, they are focused on making websites and services unavailable to genuine users resulting in downtime.\n\nOne popular Denial of Service vulnerability is DDoS (a Distributed Denial of Service), an attack that attempts to clog network pipes to the system by generating a large volume of traffic from many machines.\n\nWhen it comes to open source libraries, DoS vulnerabilities allow attackers to trigger such a crash or crippling of the service by using a flaw either in the application code or from the use of open source libraries.\n\nTwo common types of DoS vulnerabilities:\n\n* High CPU/Memory Consumption- An attacker sending crafted requests that could cause the system to take a disproportionate amount of time to process. For example, [commons-fileupload:commons-fileupload](https://security.snyk.io/vuln/SNYK-JAVA-COMMONSFILEUPLOAD-30082).\n\n* Crash - An attacker sending crafted requests that could cause the system to crash. For Example,  [npm `ws` package](https://snyk.io/vuln/npm:ws:20171108)\n\n## Remediation\nUpgrade `net-imap` to version 0.3.8, 0.4.19, 0.5.6 or higher.\n## References\n- [GitHub Commit](https://github.com/ruby/net-imap/commit/70e3ddd071a94e450b3238570af482c296380b35)\n- [GitHub Commit](https://github.com/ruby/net-imap/commit/c8c5a643739d2669f0c9a6bb9770d0c045fd74a3)\n- [GitHub Commit](https://github.com/ruby/net-imap/commit/cb92191b1ddce2d978d01b56a0883b6ecf0b1022)\n",
+        "epssDetails": {
+          "percentile": "0.20113",
+          "probability": "0.00046",
+          "modelVersion": "v2023.03.01"
+        },
+        "identifiers": {
+          "CVE": ["CVE-2025-25186"],
+          "CWE": ["CWE-400"],
+          "GHSA": ["GHSA-7fc5-f82f-cx69"]
+        },
+        "packageName": "net-imap",
+        "proprietary": false,
+        "creationTime": "2025-02-11T12:35:44.843567Z",
+        "functions_new": [],
+        "alternativeIds": [],
+        "disclosureTime": "2025-02-10T16:41:18.433000Z",
+        "exploitDetails": {
+          "sources": [],
+          "maturityLevels": [
+            {
+              "type": "secondary",
+              "level": "Not Defined",
+              "format": "CVSSv3"
+            },
+            {
+              "type": "primary",
+              "level": "Not Defined",
+              "format": "CVSSv4"
+            }
+          ]
+        },
+        "packageManager": "rubygems",
+        "publicationTime": "2025-02-11T12:35:45.275791Z",
+        "severityBasedOn": "CVSS",
+        "modificationTime": "2025-02-12T13:57:54.586205Z",
+        "socialTrendAlert": false,
+        "severityWithCritical": "high",
+        "from": [
+          "jmb@*",
+          "rails@7.0.4.1",
+          "actionmailbox@7.0.4.1",
+          "net-imap@0.3.4"
+        ],
+        "upgradePath": [false, "rails@7.2.0", "actionmailbox@7.2.0"],
+        "isUpgradable": true,
+        "isPatchable": false,
+        "name": "net-imap",
+        "version": "0.3.4"
+      },
+      {
+        "id": "SNYK-RUBY-ACTIONCABLE-20338",
+        "title": "Information Exposure",
+        "CVSSv3": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
+        "credit": ["Anurag Jain"],
+        "semver": {
+          "vulnerable": [">=5.0.0.beta1, <7.1.0"]
+        },
+        "exploit": "Not Defined",
+        "fixedIn": ["7.1.0"],
+        "patches": [],
+        "insights": {
+          "triageAdvice": null
+        },
+        "language": "ruby",
+        "severity": "medium",
+        "cvssScore": 5.3,
+        "functions": [],
+        "malicious": false,
+        "isDisputed": false,
+        "moduleName": "actioncable",
+        "references": [
+          {
+            "url": "https://github.com/rails/rails/commit/c6dbb4eb16150ead891a50b5c3feb33e1ac181f2",
+            "title": "GitHub Commit"
+          },
+          {
+            "url": "https://github.com/rails/rails/pull/25090/commits/cd7b733561c5ddcdc3896b7a955c53a244a6f05d",
+            "title": "GitHub Commit - Closed"
+          },
+          {
+            "url": "https://github.com/rails/rails/issues/25088",
+            "title": "GitHub Issue"
+          },
+          {
+            "url": "https://github.com/rails/rails/pull/25090",
+            "title": "GitHub PR"
+          }
+        ],
+        "cvssDetails": [],
+        "cvssSources": [
+          {
+            "type": "primary",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
+            "assigner": "Snyk",
+            "severity": "medium",
+            "baseScore": 5.3,
+            "cvssVersion": "3.1",
+            "modificationTime": "2024-05-10T08:56:10.202820Z"
+          }
+        ],
+        "description": "This is a description",
+        "epssDetails": null,
+        "identifiers": {
+          "CVE": [],
+          "CWE": ["CWE-200"]
+        },
+        "packageName": "actioncable",
+        "proprietary": false,
+        "creationTime": "2017-03-05T14:07:18.574000Z",
+        "functions_new": [],
+        "alternativeIds": [],
+        "disclosureTime": "2016-05-19T21:00:00Z",
+        "exploitDetails": {
+          "sources": [],
+          "maturityLevels": [
+            {
+              "type": "secondary",
+              "level": "Not Defined",
+              "format": "CVSSv3"
+            },
+            {
+              "type": "primary",
+              "level": "Not Defined",
+              "format": "CVSSv4"
+            }
+          ]
+        },
+        "packageManager": "rubygems",
+        "publicationTime": "2017-06-04T13:58:29.898000Z",
+        "severityBasedOn": "CVSS",
+        "modificationTime": "2024-05-10T08:56:10.202820Z",
+        "socialTrendAlert": false,
+        "severityWithCritical": "medium",
+        "from": ["jmb@*", "rails@7.0.4.1", "actioncable@7.0.4.1"],
+        "upgradePath": [false, "rails@7.1.0", "actioncable@7.1.0"],
+        "isUpgradable": true,
+        "isPatchable": false,
+        "name": "actioncable",
+        "version": "7.0.4.1"
+      }
+    ],
+    "ok": false,
+    "dependencyCount": 114,
+    "org": "owt",
+    "policy": "# Snyk (https://snyk.io) policy file, patches or ignores known vulnerabilities.\nversion: v1.25.1\nignore: {}\npatch: {}\n",
+    "isPrivate": true,
+    "licensesPolicy": {
+      "severities": {},
+      "orgLicenseRules": {
+        "AGPL-1.0": {
+          "licenseType": "AGPL-1.0",
+          "severity": "high",
+          "instructions": ""
+        },
+        "AGPL-3.0": {
+          "licenseType": "AGPL-3.0",
+          "severity": "high",
+          "instructions": ""
+        },
+        "Artistic-1.0": {
+          "licenseType": "Artistic-1.0",
+          "severity": "medium",
+          "instructions": ""
+        },
+        "Artistic-2.0": {
+          "licenseType": "Artistic-2.0",
+          "severity": "medium",
+          "instructions": ""
+        },
+        "CDDL-1.0": {
+          "licenseType": "CDDL-1.0",
+          "severity": "medium",
+          "instructions": ""
+        },
+        "CPOL-1.02": {
+          "licenseType": "CPOL-1.02",
+          "severity": "high",
+          "instructions": ""
+        },
+        "EPL-1.0": {
+          "licenseType": "EPL-1.0",
+          "severity": "medium",
+          "instructions": ""
+        },
+        "GPL-2.0": {
+          "licenseType": "GPL-2.0",
+          "severity": "high",
+          "instructions": ""
+        },
+        "GPL-3.0": {
+          "licenseType": "GPL-3.0",
+          "severity": "high",
+          "instructions": ""
+        },
+        "LGPL-2.0": {
+          "licenseType": "LGPL-2.0",
+          "severity": "medium",
+          "instructions": ""
+        },
+        "LGPL-2.1": {
+          "licenseType": "LGPL-2.1",
+          "severity": "medium",
+          "instructions": ""
+        },
+        "LGPL-3.0": {
+          "licenseType": "LGPL-3.0",
+          "severity": "medium",
+          "instructions": ""
+        },
+        "MPL-1.1": {
+          "licenseType": "MPL-1.1",
+          "severity": "medium",
+          "instructions": ""
+        },
+        "MPL-2.0": {
+          "licenseType": "MPL-2.0",
+          "severity": "medium",
+          "instructions": ""
+        },
+        "MS-RL": {
+          "licenseType": "MS-RL",
+          "severity": "medium",
+          "instructions": ""
+        },
+        "SimPL-2.0": {
+          "licenseType": "SimPL-2.0",
+          "severity": "high",
+          "instructions": ""
+        }
+      }
+    },
+    "packageManager": "rubygems",
+    "ignoreSettings": {
+      "adminOnly": false,
+      "reasonRequired": false,
+      "disregardFilesystemIgnores": false,
+      "autoApproveIgnores": false
+    },
+    "summary": "2971 vulnerable dependency paths",
+    "remediation": {
+      "unresolved": [],
+      "upgrade": {
+        "rails@7.0.4.1": {
+          "upgradeTo": "rails@7.1.0",
+          "upgrades": [
+            "actioncable@7.0.4.1",
+            "actionpack@7.0.4.1",
+            "actionmailer@7.0.4.1",
+            "actionpack@7.0.4.1",
+            "actionpack@7.0.4.1",
+            "actiontext@7.0.4.1",
+            "actionpack@7.0.4.1",
+            "actiontext@7.0.4.1",
+            "actionpack@7.0.4.1",
+            "actionpack@7.0.4.1",
+            "railties@7.0.4.1",
+            "actionpack@7.0.4.1",
+            "rails@7.0.4.1"
+          ],
+          "vulns": ["SNYK-RUBY-ACTIONCABLE-20338"]
+        }
+      },
+      "patch": {},
+      "ignore": {},
+      "pin": {}
+    },
+    "filesystemPolicy": false,
+    "filtered": {
+      "ignore": [],
+      "patch": []
+    },
+    "uniqueCount": 2,
+    "projectName": "jmb",
+    "foundProjectCount": 2,
+    "displayTargetFile": "Gemfile",
+    "hasUnknownVersions": false,
+    "path": "C:\\dev\\jmb"
+  }
+]
