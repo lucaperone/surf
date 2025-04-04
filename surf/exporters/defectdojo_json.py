@@ -73,4 +73,4 @@ class DefectDojoJsonExporter(Exporter):
         output_data = {"name": report.title, "type": self.config.type, "findings": findings}
 
         with open(config.output_file, "w", encoding="utf-8") as f:
-            json.dump(output_data, f, indent=4)  # Use indent for readability
+            json.dump(output_data, f, indent=2)

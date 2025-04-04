@@ -37,7 +37,6 @@ class SnykOpenSourceJsonImporter(Importer):
 
         report_json = load_json(self.config.file)
         filename = get_filename(self.config.file)
-        print(f"report_json: {report_json}")
         if not report_json:
             raise EmptyReportError(f"Report file '{filename}' is empty or invalid JSON.")
 
@@ -57,7 +56,7 @@ class SnykOpenSourceJsonImporter(Importer):
         if not surf_warnings:
             raise EmptyReportError(f"No warnings found in Snyk Open-Source JSON report: {filename}")
 
-        return SurfReport(title=filename, warnings=surf_warnings)
+        return SurfReport(title=f"snyk_opensource_json-{datetime.now().isoformat()}", warnings=surf_warnings)
 
     def _process_project_data(self, project_data: Dict[str, Any]) -> List[SurfWarning]:
         """Processes the vulnerabilities from a single project's data."""

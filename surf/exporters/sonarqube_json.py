@@ -87,4 +87,4 @@ class SonarQubeJsonExporter(Exporter):
         output_data = {"issues": issues}  # "total", "p", "ps", "paging" are not needed.
 
         with open(self.config.output_file, "w", encoding="utf-8") as f:
-            json.dump(output_data, f, indent=2)  # More readable
+            json.dump(output_data, f, indent=2)
