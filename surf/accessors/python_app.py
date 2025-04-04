@@ -1,6 +1,7 @@
 import logging
 from typing import Optional, Type
 
+from colorlog import ColoredFormatter
 from pydantic import Field
 
 from surf.accessors.base import Accessor
@@ -20,7 +21,7 @@ class PythonAppAccessorConfig(ProprietaryConfig):
     root_path: str = Field(..., description="Path to the source code's root.")
     target_app_path: str = Field(..., description="Path to the target application.")
     target_python_path: str = Field(..., description="Path to the Python executable.")
-    test_command: str = Field(..., description="Command to run the tests.")
+    pytest_arguments: str = Field(..., description="Arguments for pytest.")
     output_trace_file: Optional[str] = Field("./trace.json", description="Path to the output trace file (JSON).")
 
 
@@ -93,12 +94,12 @@ class PythonAppAccessor(Accessor):
             cmd_args = [
                 target_python_executable,
                 str(script_path),  # The path to trace_runner_template.py
-                "--test-command",
-                self.config.test_command,
+                f"--pytest-arguments={pytest_arguments}",
                 "--output-file",
                 str(self.config.output_trace_file),
-                # Add optional arguments like --filter-prefixes here if needed
-                # "--filter-prefixes", "requests", "django"
+                "--filter-prefixes",
+                "django.",
+                # "yaml",
             ]
 
             logger.debug(f"Executing trace command array: {cmd_args}")  # More accurate representation
@@ -118,18 +119,20 @@ class PythonAppAccessor(Accessor):
             logger.debug(f"Trace runner script finished with exit code: {result.returncode}")
             # Always print stderr from the tracer script, as it contains logs/errors
             if result.stderr:
-                logger.error("--- Trace Runner STDERR ---")
-                logger.error(result.stderr)
-                logger.error("--- End Trace Runner STDERR ---")
+                logger.info("--- Trace Runner STDERR ---\n")
+                print(result.stderr)
+                logger.info("--- End Trace Runner STDERR ---")
             # Optionally print stdout if needed (can be verbose)
-            # if result.stdout:
-            #    print("--- Trace Runner STDOUT ---")
-            #    print(result.stdout)
-            #    print("--- End Trace Runner STDOUT ---")
+            if result.stdout:
+                logger.debug("--- Trace Runner STDOUT ---")
+                logger.debug(result.stdout)
+                logger.debug("--- End Trace Runner STDOUT ---")
+            else:
+                logger.warning("Trace Runner STDOUT is empty. Did the test produce any output?")
 
             # --- Verify Success ---
             # Primary success condition: Did the output file get created?
-            output_file_path = Path(self.config.output_trace_file)
+            output_file_path = Path(self.config.target_app_path, self.config.output_trace_file)
             if not output_file_path.is_file():
                 logger.error(
                     f"Error: Trace runner completed, but the expected output file was not found: {self.config.output_trace_file}",
@@ -158,24 +161,45 @@ class PythonAppAccessor(Accessor):
 
 
 if __name__ == "__main__":
-    app_path = "C:\\dev\\SURF\\surf"
-    test_cmd = "pytest -v"
-    trace_output = ".\\trace.json"
+    app_path = "C:\\dev\\SURF\\dummy"
+    pytest_arguments = "-v"
+    trace_output = ".\\dummy-trace-without.json"
+    target_python_path = "C:\\Users\\Luca Perone\\AppData\\Local\\pypoetry\\Cache\\virtualenvs\\dummy-q7OTruZE-py3.13\\Scripts\\python.exe"
     accessor = PythonAppAccessor(
         PythonAppAccessorConfig(
             root_path=app_path,
             target_app_path=app_path,
-            target_python_path=sys.executable,
-            test_command=test_cmd,
+            target_python_path=target_python_path,
+            pytest_arguments=pytest_arguments,
             output_trace_file=trace_output,
         )
     )
 
-    logger.setLevel(logging.DEBUG)
+    formatter = ColoredFormatter(
+        "%(asctime)s - %(log_color)s%(levelname)s%(reset)s - %(message)s",
+        datefmt=None,
+        reset=True,
+        log_colors={
+            "DEBUG": "cyan",
+            "INFO": "green",
+            "WARNING": "yellow",
+            "ERROR": "red",
+            "CRITICAL": "red,bg_white",
+        },
+    )
+    handler = logging.StreamHandler(sys.stdout)
+    handler.setFormatter(formatter)
+    logging.basicConfig(level=logging.DEBUG, handlers=[handler])
+
+    logger.debug("Starting test trace...")
+    logger.debug(f"Using Python executable: {sys.executable}")
+    logger.debug(f"Using pytest arguments: {pytest_arguments}")
+    logger.debug(f"Using trace output file: {trace_output}")
+    logger.debug(f"Using target application path: {app_path}")
 
     success = accessor.run_tests_with_trace()
 
     if success:
-        print(f"\nTrace run successful. Results in {trace_output}")
+        logger.info(f"\nTrace run successful. Results in {trace_output}")
     else:
-        print("\nTrace run failed. Check logs above.")
+        logger.error("\nTrace run failed. Check logs above.")
