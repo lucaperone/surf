@@ -7,13 +7,13 @@ from surf.core.module import ProprietaryConfig
 
 
 class FileSystemAccessorConfig(ProprietaryConfig):
-    """Configuration for SonarQube accessor."""
+    """Configuration for filesystem accessor."""
 
     root_path: str = Field(..., description="Path to the source code's root.")
 
 
 class FileSystemAccessor(Accessor):
-    """Accessor for SonarQube JSON reports."""
+    """Useless example accessor class."""
 
     config: FileSystemAccessorConfig
 

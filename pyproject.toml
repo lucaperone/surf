@@ -35,6 +35,9 @@ build-backend = "poetry.core.masonry.api"
 [tool.mypy]
 strict = true
 ignore_missing_imports = true
+exclude = [
+  '^surf/accessors/templates/*',
+]
 
 [tool.black]
 line-length = 120
@@ -52,4 +55,7 @@ addopts = "--cov --cov-report=term-missing"
 
 [tool.coverage.run]
 source = ["surf"]
-omit = ["__init__.py"]
+omit = [
+  "__init__.py",
+  "accessors/templates/*",
+]
