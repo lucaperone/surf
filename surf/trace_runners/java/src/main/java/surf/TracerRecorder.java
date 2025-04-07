@@ -1,4 +1,4 @@
-package surf.trace_runners.java;
+package surf;
 
 import java.io.BufferedWriter;
 import java.io.IOException;
@@ -7,11 +7,9 @@ import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
-import java.util.Collections;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.stream.Collectors;
 
 /**
  * Static class responsible for recording method calls and writing the trace file.

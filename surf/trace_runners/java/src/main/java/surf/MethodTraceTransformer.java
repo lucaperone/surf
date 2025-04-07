@@ -1,4 +1,4 @@
-package surf.trace_runners.java;
+package surf;
 
 import net.bytebuddy.agent.builder.AgentBuilder;
 import net.bytebuddy.asm.Advice;
@@ -7,8 +7,6 @@ import net.bytebuddy.dynamic.DynamicType;
 import net.bytebuddy.matcher.ElementMatchers;
 import net.bytebuddy.utility.JavaModule;
 
-import java.lang.instrument.ClassFileTransformer;
-import java.lang.instrument.IllegalClassFormatException;
 import java.security.ProtectionDomain;
 
 /**
@@ -17,6 +15,7 @@ import java.security.ProtectionDomain;
  */
 public class MethodTraceTransformer implements AgentBuilder.Transformer {
 
+    @SuppressWarnings("unused")
     private final AgentConfig config;
 
     public MethodTraceTransformer(AgentConfig config) {

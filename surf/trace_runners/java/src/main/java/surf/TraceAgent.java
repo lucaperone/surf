@@ -1,4 +1,4 @@
-package surf.trace_runners.java;
+package surf;
 
 import net.bytebuddy.agent.builder.AgentBuilder;
 import net.bytebuddy.description.type.TypeDescription;

@@ -1,4 +1,4 @@
-package surf.trace_runners.java;
+package surf;
 
 import net.bytebuddy.asm.Advice;
 import java.lang.reflect.Method;

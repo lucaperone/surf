@@ -1,8 +1,7 @@
-package surf.trace_runners.java;
+package surf;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 
 /**
  * Simple configuration holder for the TraceAgent.
