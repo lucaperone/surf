@@ -98,7 +98,7 @@ class PythonAppAccessor(Accessor):
                 "--output-file",
                 str(self.config.output_trace_file),
                 "--filter-prefixes",
-                "django.",
+                "jinja2.",
                 # "yaml",
             ]
 
@@ -161,10 +161,10 @@ class PythonAppAccessor(Accessor):
 
 
 if __name__ == "__main__":
-    app_path = "C:\\dev\\SURF\\dummy"
+    app_path = "C:\\dev\\SURF\\jrnl"
     pytest_arguments = "-v"
-    trace_output = ".\\dummy-trace-without.json"
-    target_python_path = "C:\\Users\\Luca Perone\\AppData\\Local\\pypoetry\\Cache\\virtualenvs\\dummy-q7OTruZE-py3.13\\Scripts\\python.exe"
+    trace_output = "..\\jrnl-trace.json"
+    target_python_path = "C:\\Users\\Luca Perone\\AppData\\Local\\pypoetry\\Cache\\virtualenvs\\jrnl-rISWMuJu-py3.13\\Scripts\\python.exe"
     accessor = PythonAppAccessor(
         PythonAppAccessorConfig(
             root_path=app_path,
