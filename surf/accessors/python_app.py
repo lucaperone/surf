@@ -1,4 +1,8 @@
+import importlib.resources as resources
 import logging
+import subprocess
+import sys
+from pathlib import Path
 from typing import Optional, Type
 
 from colorlog import ColoredFormatter
@@ -6,11 +10,6 @@ from pydantic import Field
 
 from surf.accessors.base import Accessor
 from surf.core.module import ProprietaryConfig
-
-import subprocess
-import sys
-from pathlib import Path
-import importlib.resources as resources
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +45,7 @@ class PythonAppAccessor(Accessor):
         """
         try:
             template_ref = resources.files("surf.trace_runners").joinpath("pytest.py")
-            script_path = Path(template_ref)
+            script_path = Path(str(template_ref))
             if not script_path.exists():
                 logger.warning(
                     f"Resolved tracer script path {script_path} does not seem to exist. Execution might fail.",
@@ -132,10 +131,11 @@ class PythonAppAccessor(Accessor):
 
             # --- Verify Success ---
             # Primary success condition: Did the output file get created?
-            output_file_path = Path(self.config.target_app_path, self.config.output_trace_file)
+            output_file_path = Path(self.config.target_app_path, self.config.output_trace_file or "trace.json")
             if not output_file_path.is_file():
                 logger.error(
-                    f"Error: Trace runner completed, but the expected output file was not found: {self.config.output_trace_file}",
+                    f"Error: Trace runner completed, but the expected output file was not found: "
+                    f"{self.config.output_trace_file}",
                 )
                 # Check tracer's stderr above for clues.
                 return False
@@ -143,7 +143,8 @@ class PythonAppAccessor(Accessor):
             # Optional: Check the tracer script's exit code (though 0 doesn't guarantee useful trace data)
             if result.returncode != 0:
                 logger.error(
-                    f"Warning: Trace runner script exited with non-zero code ({result.returncode}). Output file might be incomplete or missing.",
+                    f"Warning: Trace runner script exited with non-zero code ({result.returncode})."
+                    f"Output file might be incomplete or missing.",
                 )
                 # Decide if this constitutes failure based on your needs
 
@@ -164,7 +165,7 @@ if __name__ == "__main__":
     app_path = "C:\\dev\\SURF\\jrnl"
     pytest_arguments = "-v"
     trace_output = "..\\jrnl-trace.json"
-    target_python_path = "C:\\Users\\Luca Perone\\AppData\\Local\\pypoetry\\Cache\\virtualenvs\\jrnl-rISWMuJu-py3.13\\Scripts\\python.exe"
+    target_python_path = "C:\\Users\\Luca Perone\\AppData\\Local\\pypoetry\\Cache\\virtualenvs\\jrnl-rISWMuJu-py3.13\\Scripts\\python.exe"  # noqa: E501
     accessor = PythonAppAccessor(
         PythonAppAccessorConfig(
             root_path=app_path,

@@ -1,19 +1,17 @@
 import logging
 import subprocess
 import sys
-import os
 from pathlib import Path
-from typing import List, Literal, Optional, Type, Dict
+from typing import Dict, List, Literal, Optional, Type
 
-from pydantic import Field, validator, root_validator
+from colorlog import ColoredFormatter
+from pydantic import Field, field_validator
 
 from surf.accessors.base import Accessor
 from surf.core.module import ProprietaryConfig
 
 logger = logging.getLogger(__name__)
 
-# Default JVM argument property names for common build tools
-# Users can override this in config if needed
 DEFAULT_JVM_ARG_PROPERTIES: Dict[str, str] = {
     "maven": "argLine",  # Used by Surefire/Failsafe plugins
     "gradle": "org.gradle.jvmargs",  # Standard Gradle test JVM args property
@@ -25,7 +23,6 @@ class JavaAppAccessorConfig(ProprietaryConfig):
     """Configuration for the Java Application Accessor."""
 
     target_app_path: str = Field(..., description="Absolute path to the root of the target Java application.")
-    # Making test_command a list allows for more complex commands if needed
     test_command: List[str] = Field(
         ..., description="Command list to run the tests (e.g., ['mvn', 'test'], ['./gradlew', 'test'])."
     )
@@ -35,28 +32,38 @@ class JavaAppAccessorConfig(ProprietaryConfig):
     )
     build_system_type: Literal["maven"] | Literal["gradle"] = Field(
         ...,
-        description="Specify build system ('maven', 'gradle') to use default JVM arg property. Overrides auto-detection.",
+        description="Specify build system ('maven', 'gradle') to use default JVM arg property."
+        "Overrides auto-detection.",
         examples=["maven", "gradle"],
     )
     jvm_arg_property: str = Field(
         ...,
-        description="Explicitly specify the system property name used to pass JVM args to the test process (e.g., 'argLine', 'org.gradle.jvmargs'). Overrides build_system_type and auto-detection.",
+        description="Explicitly specify the system property name used to pass JVM args to the test process"
+        "(e.g., 'argLine', 'org.gradle.jvmargs'). Overrides build_system_type and auto-detection.",
     )
     agent_filter_prefixes: Optional[List[str]] = Field(
         None,
-        description="Optional list of package/class prefixes for the Java agent to trace (e.g., ['com.mycompany', 'org.example.utils']).",
+        description="Optional list of package/class prefixes for the Java agent to trace"
+        "(e.g., ['com.mycompany', 'org.example.utils']).",
     )
 
-    @validator("target_app_path", "agent_jar_path", "output_trace_file")
-    def resolve_paths(cls, v):
-        # Ensure paths are absolute for clarity and consistency
-        return str(Path(v).resolve())
+    # --- Updated Pydantic V2 Validators ---
 
-    @validator("build_system_type")
-    def check_build_system_type(cls, v):
-        if v and v.lower() not in ["maven", "gradle"]:
-            raise ValueError("build_system_type must be 'maven' or 'gradle' if specified")
-        return v.lower() if v else None
+    # Use @field_validator with mode='before' to modify the input string before standard validation
+    @field_validator("target_app_path", "agent_jar_path", "output_trace_file", mode="before")
+    @classmethod
+    def resolve_paths(cls, v: str) -> str:
+        """Ensures specified paths are resolved to absolute paths."""
+        if isinstance(v, str):  # Check if it's a string before processing
+            try:
+                # Resolve the path and convert back to string
+                return str(Path(v).resolve())
+            except Exception as e:
+                # Handle potential errors during path resolution if needed
+                logger.error(f"Error resolving path '{v}': {e}")
+                # Re-raise or handle as appropriate for your error strategy
+                raise ValueError(f"Invalid path provided: {v}") from e
+        return v  # Return original value if not a string (or handle error)
 
 
 class JavaAppAccessor(Accessor):
@@ -137,7 +144,8 @@ class JavaAppAccessor(Accessor):
                 final_executable_path = resolved_wrapper_path
             else:
                 logger.warning(
-                    f"Configured to use '{executable_name}' but wrapper '{wrapper_to_find}' not found in {self.target_path}. Falling back to command as configured."
+                    f"Configured to use '{executable_name}' but wrapper '{wrapper_to_find}' "
+                    f"not found in {self.target_path}. Falling back to command as configured."
                 )
                 # Keep original final_executable_path from base_command[0]
 
@@ -216,7 +224,21 @@ class JavaAppAccessor(Accessor):
 
 # Example usage / testing block
 if __name__ == "__main__":
-    logging.basicConfig(level=logging.DEBUG, format="%(asctime)s - %(levelname)s - %(message)s")
+    formatter = ColoredFormatter(
+        "%(asctime)s - %(log_color)s%(levelname)s%(reset)s - %(message)s",
+        datefmt=None,
+        reset=True,
+        log_colors={
+            "DEBUG": "cyan",
+            "INFO": "green",
+            "WARNING": "yellow",
+            "ERROR": "red",
+            "CRITICAL": "red,bg_white",
+        },
+    )
+    handler = logging.StreamHandler(sys.stdout)
+    handler.setFormatter(formatter)
+    logging.basicConfig(level=logging.DEBUG, handlers=[handler])
 
     OUTPUT = "../trace-maven.json"
     try:

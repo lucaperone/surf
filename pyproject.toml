@@ -37,6 +37,7 @@ strict = true
 ignore_missing_imports = true
 exclude = [
   '^surf/accessors/templates/*',
+  '^surf/trace_runners/*',
 ]
 
 [tool.black]
@@ -57,5 +58,5 @@ addopts = "--cov --cov-report=term-missing"
 source = ["surf"]
 omit = [
   "__init__.py",
-  "accessors/templates/*",
+  "trace_runners/*",
 ]
