@@ -42,10 +42,10 @@ class PythonAppAccessor(Accessor):
         Gets the filesystem path to the trace_runner_template.py script reliably.
 
         Assumes the template file is located within the package at:
-        surf/accessors/templates/trace_runner_template.py
+        surf/trace_runners/pytest.py
         """
         try:
-            template_ref = resources.files("surf.accessors.templates").joinpath("trace_runner_template.py")
+            template_ref = resources.files("surf.trace_runners").joinpath("pytest.py")
             script_path = Path(template_ref)
             if not script_path.exists():
                 logger.warning(
