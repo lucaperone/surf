@@ -249,7 +249,7 @@ if __name__ == "__main__":
             # test_command=["mvn", "test"],
             agent_jar_path="C:/dev/SURF/surf/surf/trace_runners/java/target/TraceAgent-1.0-SNAPSHOT.jar",
             output_trace_file=OUTPUT,
-            agent_filter_prefixes=["demo.couchbaseOfflineApp"],
+            # agent_filter_prefixes=["demo.couchbaseOfflineApp"],
             build_system_type="gradle",
             # agent_filter_prefixes=["com.example"],
             # build_system_type="maven",
