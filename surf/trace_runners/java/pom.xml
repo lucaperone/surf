@@ -46,6 +46,7 @@
                   implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
                   <manifestEntries>
                     <Premain-Class>surf.TraceAgent</Premain-Class>
+                    <Boot-Class-Path>${project.build.finalName}.jar</Boot-Class-Path>
                     <Can-Redefine-Classes>true</Can-Redefine-Classes>
                     <Can-Retransform-Classes>true</Can-Retransform-Classes>
                   </manifestEntries>

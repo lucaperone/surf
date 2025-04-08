@@ -240,16 +240,21 @@ if __name__ == "__main__":
     handler.setFormatter(formatter)
     logging.basicConfig(level=logging.DEBUG, handlers=[handler])
 
-    OUTPUT = "../trace-maven.json"
+    OUTPUT = "../trace-gradle-new.json"
     try:
         config = JavaAppAccessorConfig(
-            target_app_path="C:/dev/SURF/dummy-maven",
-            test_command=["mvn", "test"],
+            target_app_path="C:/dev/SURF/beach-7859-couchbase-offline-app/backend",
+            # target_app_path="C:/dev/SURF/dummy-maven",
+            test_command=["gradle", "--no-daemon", "clean", "test"],
+            # test_command=["mvn", "test"],
             agent_jar_path="C:/dev/SURF/surf/surf/trace_runners/java/target/TraceAgent-1.0-SNAPSHOT.jar",
             output_trace_file=OUTPUT,
-            agent_filter_prefixes=["com.example"],
-            build_system_type="maven",
-            jvm_arg_property="argLine",
+            agent_filter_prefixes=["demo.couchbaseOfflineApp"],
+            build_system_type="gradle",
+            # agent_filter_prefixes=["com.example"],
+            # build_system_type="maven",
+            jvm_arg_property="org.gradle.jvmargs",
+            # jvm_arg_property="argLine",
         )
 
         accessor = JavaAppAccessor(config=config)
