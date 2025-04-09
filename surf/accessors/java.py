@@ -240,22 +240,34 @@ if __name__ == "__main__":
     handler.setFormatter(formatter)
     logging.basicConfig(level=logging.DEBUG, handlers=[handler])
 
-    OUTPUT = "../trace-gradle-new.json"
+    GRADLE = True
+    OUTPUT = "../trace-dummy-gradle.json" if GRADLE else "../trace-dummy-maven.json"
+    OUTPUT = "../trace-beach.json"
     try:
-        config = JavaAppAccessorConfig(
-            target_app_path="C:/dev/SURF/beach-7859-couchbase-offline-app/backend",
-            # target_app_path="C:/dev/SURF/dummy-maven",
-            test_command=["gradle", "--no-daemon", "clean", "test"],
-            # test_command=["mvn", "test"],
-            agent_jar_path="C:/dev/SURF/surf/surf/trace_runners/java/target/TraceAgent-1.0-SNAPSHOT.jar",
-            output_trace_file=OUTPUT,
-            # agent_filter_prefixes=["demo.couchbaseOfflineApp"],
-            build_system_type="gradle",
-            # agent_filter_prefixes=["com.example"],
-            # build_system_type="maven",
-            jvm_arg_property="org.gradle.jvmargs",
-            # jvm_arg_property="argLine",
-        )
+        config = None
+        if GRADLE:
+            config = JavaAppAccessorConfig(
+                target_app_path="C:/dev/SURF/dummy-gradle",
+                test_command=["gradle", "--no-daemon", "clean", "test"],
+                agent_jar_path="C:/dev/SURF/surf/surf/trace_runners/java/target/TraceAgent-1.0-SNAPSHOT.jar",
+                output_trace_file=OUTPUT,
+                agent_filter_prefixes=["com.example", "org.springframework"],
+                build_system_type="gradle",
+                jvm_arg_property="surf.javaagent.string",
+            )
+        else:
+            config = JavaAppAccessorConfig(
+                target_app_path="C:/dev/SURF/dummy-maven",
+                test_command=["mvn", "test"],
+                agent_jar_path="C:/dev/SURF/surf/surf/trace_runners/java/target/TraceAgent-1.0-SNAPSHOT.jar",
+                output_trace_file=OUTPUT,
+                agent_filter_prefixes=["com.example", "org.springframework"],
+                build_system_type="maven",
+                jvm_arg_property="argLine",
+            )
+
+        config.target_app_path = "C:/dev/SURF/beach-7859-couchbase-offline-app/backend"
+        config.agent_filter_prefixes = ["demo.couchbaseOfflineApp"]
 
         accessor = JavaAppAccessor(config=config)
 

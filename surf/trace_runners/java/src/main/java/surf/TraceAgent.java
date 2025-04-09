@@ -1,5 +1,6 @@
 package surf;
 
+import net.bytebuddy.ClassFileVersion;
 import net.bytebuddy.agent.builder.AgentBuilder;
 import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.utility.JavaModule;
@@ -62,12 +63,23 @@ public class TraceAgent {
                 String className = typeDescription.getName();
 
                 // Basic exclusions: Never instrument agent's own classes or Byte Buddy classes
-                if (className.startsWith("surf.traceagent.") || className.startsWith("net.bytebuddy.")) {
+                if (className.startsWith("surf.") || className.startsWith("net.bytebuddy.")) {
                     return false;
                 }
 
+                // Get the class file version from the type description
+                ClassFileVersion classFileVersion = typeDescription.getClassFileVersion();
+
+                // Check if the version is known and less than Java 7 (version 51)
+                if (classFileVersion != null && classFileVersion.isLessThan(ClassFileVersion.JAVA_V7)) {
+                    // Log a warning and skip instrumentation for this class
+                    System.err.println(
+                            "[TraceAgent] WARNING: Skipping instrumentation for class compiled with Java version < 7 ("
+                                    + classFileVersion.getMajorVersion() + "): " + className);
+                    return false; // Do not match/instrument this class
+                }
+
                 // Exclude common noisy JDK packages unless explicitly requested by a filter
-                // This list might need refinement
                 boolean isJdkClass = className.startsWith("java.") ||
                         className.startsWith("javax.") ||
                         className.startsWith("sun.") ||
@@ -76,6 +88,8 @@ public class TraceAgent {
 
                 if (isJdkClass) {
                     // Only include JDK class if it specifically matches a filter prefix
+                    // (Note: This might still hit the Java version check above if a filter matches
+                    // an old JDK class)
                     return config.hasFilters() && config.getFilterPrefixes().stream().anyMatch(className::startsWith);
                 }
 
@@ -84,12 +98,9 @@ public class TraceAgent {
                     return config.getFilterPrefixes().stream().anyMatch(className::startsWith);
                 }
 
-                // If no filters are provided, instrument non-JDK/non-Agent classes?
-                // Let's stick to the logic in AgentConfig: only instrument if filters match.
-                return !isJdkClass; // Uncomment to instrument all non-JDK if no filters
+                boolean RETURN_ALL = false;
 
-                // Default: If no filters provided, don't instrument anything else
-                // return false;
+                return RETURN_ALL && !isJdkClass;
             }
         };
     }

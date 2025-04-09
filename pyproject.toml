@@ -58,5 +58,5 @@ addopts = "--cov --cov-report=term-missing"
 source = ["surf"]
 omit = [
   "__init__.py",
-  "trace_runners/*",
+  "surf/trace_runners/*.py",
 ]
