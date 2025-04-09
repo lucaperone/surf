@@ -140,6 +140,10 @@ cython_debug/
 # VSCode
 .vscode/
 
+# SURF
+surf/fpm/models
+surf/fpm/caches
+
 # Personnal
 notes.md
 prompt.md
