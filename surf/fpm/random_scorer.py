@@ -6,25 +6,25 @@ from surf.core.report import SurfReport, SurfWarning
 from surf.fpm.base import FPM
 
 
-class RandomFpmConfig(ProprietaryConfig):
+class RandomScorerFpmConfig(ProprietaryConfig):
     """Configuration for Random FPM."""
 
     seed: str = "SURFisCool"
 
 
-class RandomFpm(FPM):
+class RandomScorerFpm(FPM):
     """Randomly scores warnings."""
 
-    config: RandomFpmConfig
+    config: RandomScorerFpmConfig
     rng: Random
 
-    def __init__(self, config: RandomFpmConfig) -> None:
+    def __init__(self, config: RandomScorerFpmConfig) -> None:
         super().__init__(config=config)
         self.rng = Random(config.seed)
 
     @staticmethod
     def get_config_model() -> Type[ProprietaryConfig]:
-        return RandomFpmConfig
+        return RandomScorerFpmConfig
 
     def predict(self, warning: SurfWarning, report: SurfReport) -> float:
         return self.rng.random()

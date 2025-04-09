@@ -1,54 +1,46 @@
 {
-    "name": "sonarqube_json-2025-03-24T09:47:22.827575",
-    "type": "SurfReport",
-    "findings": [
-        {
-            "title": "Define a constant instead of duplicating this literal \"database-path\" 4 times.",
-            "description": "Define a constant instead of duplicating this literal \"database-path\" 4 times.",
-            "severity": "High",
-            "file_path": "yavdb:lib/yavdb/cli.rb",
-            "line": 31,
-            "unique_id_from_tool": "da5670d6-00db-40ca-a196-79bf6e19ae5d",
-            "tags": [
-                "design"
-            ],
-            "surf_tags": {
-                "filetype": [
-                    ".rb"
-                ]
-            },
-            "surf_fpm_score": 0.4828128547424819,
-            "surf_fpm_individual_scores": {
-                "surf.fpm.random.RandomFpm": {
-                    "weight": 1.0,
-                    "score": 0.4828128547424819
-                }
-            },
-            "scanner": "SonarQube"
-        },
-        {
-            "title": "Complete the task associated to this TODO comment.",
-            "description": "Complete the task associated to this TODO comment.",
-            "severity": "Info",
-            "file_path": "yavdb:lib/yavdb/dtos/advisory.rb",
-            "line": 18,
-            "unique_id_from_tool": "8ead8e2d-e06f-409f-9ba0-2421f9abc9a4",
-            "tags": [
-                "cwe"
-            ],
-            "surf_tags": {
-                "filetype": [
-                    ".rb"
-                ]
-            },
-            "surf_fpm_score": 0.5437401955396499,
-            "surf_fpm_individual_scores": {
-                "surf.fpm.random.RandomFpm": {
-                    "weight": 1.0,
-                    "score": 0.5437401955396499
-                }
-            },
-            "scanner": "SonarQube"
+  "name": "sonarqube_json-2025-03-24T09:47:22.827575",
+  "type": "SurfReport",
+  "findings": [
+    {
+      "title": "Define a constant instead of duplicating this literal \"database-path\" 4 times.",
+      "description": "Define a constant instead of duplicating this literal \"database-path\" 4 times.",
+      "severity": "High",
+      "file_path": "yavdb:lib/yavdb/cli.rb",
+      "line": 31,
+      "unique_id_from_tool": "da5670d6-00db-40ca-a196-79bf6e19ae5d",
+      "tags": ["design"],
+      "surf_tags": {
+        "filetype": [".rb"]
+      },
+      "surf_fpm_score": 0.4828128547424819,
+      "surf_fpm_individual_scores": {
+        "surf.fpm.random_scorer.RandomScorerFpm": {
+          "weight": 1.0,
+          "score": 0.4828128547424819
         }
-    ]
+      },
+      "scanner": "SonarQube"
+    },
+    {
+      "title": "Complete the task associated to this TODO comment.",
+      "description": "Complete the task associated to this TODO comment.",
+      "severity": "Info",
+      "file_path": "yavdb:lib/yavdb/dtos/advisory.rb",
+      "line": 18,
+      "unique_id_from_tool": "8ead8e2d-e06f-409f-9ba0-2421f9abc9a4",
+      "tags": ["cwe"],
+      "surf_tags": {
+        "filetype": [".rb"]
+      },
+      "surf_fpm_score": 0.5437401955396499,
+      "surf_fpm_individual_scores": {
+        "surf.fpm.random_scorer.RandomScorerFpm": {
+          "weight": 1.0,
+          "score": 0.5437401955396499
+        }
+      },
+      "scanner": "SonarQube"
+    }
+  ]
 }

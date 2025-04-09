@@ -62,7 +62,7 @@ taggers:
   - module: surf.taggers.filetype.FileTypeTagger
 
 fpm:
-  - module: surf.fpm.random.RandomFpm
+  - module: surf.fpm.random_scorer.RandomScorerFpm
     config:
       seed: SURFisCool
 

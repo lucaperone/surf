@@ -138,23 +138,29 @@ class TestInvalidConfig:
                 "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
                 "config": {"file": "path/to/sonarqube.json"},
             },
-            "fpm": [{"module": "surf.fpm.random.RandomFpm", "config": {"seed": "Testingiscool"}, "weight": -1.0}],
+            "fpm": [
+                {
+                    "module": "surf.fpm.random_scorer.RandomScorerFpm",
+                    "config": {"seed": "Testingiscool"},
+                    "weight": -1.0,
+                }
+            ],
         }
         config_file = create_temp_config(invalid_config, tmp_path)
         with pytest.raises(
-            ConfigError, match="Invalid weight value '-1.0' for FPM module 'surf.fpm.random.RandomFpm'."
+            ConfigError, match="Invalid weight value '-1.0' for FPM module 'surf.fpm.random_scorer.RandomScorerFpm'."
         ):
             load_config(config_file)
 
         with pytest.raises(
-            ConfigError, match="Invalid weight value '-1.0' for FPM module 'surf.fpm.random.RandomFpm'."
+            ConfigError, match="Invalid weight value '-1.0' for FPM module 'surf.fpm.random_scorer.RandomScorerFpm'."
         ):
-            FpmConfig(module="surf.fpm.random.RandomFpm", weight=-1.0, config=ProprietaryConfig())
+            FpmConfig(module="surf.fpm.random_scorer.RandomScorerFpm", weight=-1.0, config=ProprietaryConfig())
 
         with pytest.raises(
-            ConfigError, match="Invalid weight value '-1.0' for FPM module 'surf.fpm.random.RandomFpm'."
+            ConfigError, match="Invalid weight value '-1.0' for FPM module 'surf.fpm.random_scorer.RandomScorerFpm'."
         ):
-            config = FpmConfig(module="surf.fpm.random.RandomFpm", weight=0.0, config=ProprietaryConfig())
+            config = FpmConfig(module="surf.fpm.random_scorer.RandomScorerFpm", weight=0.0, config=ProprietaryConfig())
             config.weight = -1.0
 
     def test_load_config_yaml_error(self, tmp_path: str) -> None:

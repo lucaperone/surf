@@ -69,7 +69,7 @@ def test_full_pipeline(tmp_path: str, caplog: LogCaptureFixture) -> None:
         ],
         "fpm": [
             {
-                "module": "surf.fpm.random.RandomFpm",
+                "module": "surf.fpm.random_scorer.RandomScorerFpm",
                 "config": {"seed": "Testingiscool"},
             }
         ],
@@ -114,7 +114,7 @@ def test_full_pipeline(tmp_path: str, caplog: LogCaptureFixture) -> None:
     pipeline.run()
     assert "Importing report with 'surf.importers.sonarqube_json.SonarQubeJsonImporter'" in caplog.text
     assert "Tagging report with 'surf.taggers.filetype.FileTypeTagger'" in caplog.text
-    assert "Initializing FPM module 'surf.fpm.random.RandomFpm' with weight 1.0" in caplog.text
+    assert "Initializing FPM module 'surf.fpm.random_scorer.RandomScorerFpm' with weight 1.0" in caplog.text
     assert "Filtering report with 'surf.filters.severity.SeverityFilter'" in caplog.text
     assert "Filtering report with 'surf.filters.tags.TagsFilter'" in caplog.text
     assert "Sorting report with 'surf.sorters.severity.SeveritySorter'" in caplog.text
@@ -167,11 +167,11 @@ def test_fpm_name_collision(tmp_path: str, caplog: LogCaptureFixture, mocker: Mo
         },
         "fpm": [
             {
-                "module": "surf.fpm.random.RandomFpm",
+                "module": "surf.fpm.random_scorer.RandomScorerFpm",
                 "config": {"seed": "Testingiscool"},
             },
             {
-                "module": "surf.fpm.random.RandomFpm",
+                "module": "surf.fpm.random_scorer.RandomScorerFpm",
                 "config": {"seed": "Testingiscool"},
             },
         ],
@@ -190,7 +190,9 @@ def test_fpm_name_collision(tmp_path: str, caplog: LogCaptureFixture, mocker: Mo
 
     pipeline.run()
 
-    assert "already has an FPM score for module name 'surf.fpm.random.RandomFpm', overwriting." in caplog.text
+    assert (
+        "already has an FPM score for module name 'surf.fpm.random_scorer.RandomScorerFpm', overwriting." in caplog.text
+    )
 
 
 def test_fpm_zero_weight(tmp_path: str, caplog: LogCaptureFixture, mocker: MockerFixture) -> None:
@@ -202,7 +204,7 @@ def test_fpm_zero_weight(tmp_path: str, caplog: LogCaptureFixture, mocker: Mocke
         },
         "fpm": [
             {
-                "module": "surf.fpm.random.RandomFpm",
+                "module": "surf.fpm.random_scorer.RandomScorerFpm",
                 "config": {"seed": "Testingiscool"},
                 "weight": 0.0,
             },
@@ -222,4 +224,4 @@ def test_fpm_zero_weight(tmp_path: str, caplog: LogCaptureFixture, mocker: Mocke
 
     pipeline.run()
 
-    assert "Skipping 'surf.fpm.random.RandomFpm' because weight is 0 or negative" in caplog.text
+    assert "Skipping 'surf.fpm.random_scorer.RandomScorerFpm' because weight is 0 or negative" in caplog.text

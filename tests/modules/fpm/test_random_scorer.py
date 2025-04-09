@@ -1,6 +1,6 @@
 from surf.core.config import load_config
 from surf.core.report import SurfReport, SurfWarning
-from surf.fpm.random import RandomFpm, RandomFpmConfig
+from surf.fpm.random_scorer import RandomScorerFpm, RandomScorerFpmConfig
 from tests.utils import create_temp_config
 
 warning_args = {
@@ -21,7 +21,7 @@ def test_random_fpm_config(tmp_path: str) -> None:
         },
         "fpm": [
             {
-                "module": "surf.fpm.random.RandomFpm",
+                "module": "surf.fpm.random_scorer.RandomScorerFpm",
                 "config": {"seed": "Testingiscool"},
             }
         ],
@@ -30,14 +30,14 @@ def test_random_fpm_config(tmp_path: str) -> None:
     config = load_config(config_file)
     assert config.fpm is not None
     assert len(config.fpm) == 1
-    assert isinstance(config.fpm[0].config, RandomFpmConfig)
-    assert config.fpm[0].module == "surf.fpm.random.RandomFpm"
+    assert isinstance(config.fpm[0].config, RandomScorerFpmConfig)
+    assert config.fpm[0].module == "surf.fpm.random_scorer.RandomScorerFpm"
     assert config.fpm[0].config.seed == "Testingiscool"
 
 
 def test_predicting_fpm_score(tmp_path: str) -> None:
     """Tests that the model can predict a valid score."""
 
-    fpm = RandomFpm(RandomFpmConfig(seed="Testingiscool"))
+    fpm = RandomScorerFpm(RandomScorerFpmConfig(seed="Testingiscool"))
     assert fpm.predict(SurfWarning(**warning_args), SurfReport(title="Testing")) >= 0.0
     assert fpm.predict(SurfWarning(**warning_args), SurfReport(title="Testing")) <= 1.0
