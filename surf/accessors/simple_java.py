@@ -30,7 +30,7 @@ class JavaAppAccessorConfig(ProprietaryConfig):
     output_trace_file: str = Field(
         "./java_trace.json", description="Absolute path for the generated trace file (JSON)."
     )
-    build_system_type: Literal["maven"] | Literal["gradle"] = Field(
+    build_system_type: Literal["maven", "gradle"] = Field(
         ...,
         description="Specify build system ('maven', 'gradle') to use default JVM arg property."
         "Overrides auto-detection.",
