@@ -56,6 +56,7 @@ class SonarQubeJsonImporter(Importer):
                 line_number=issue.get("line", 0),  # Provide a default line number
                 scanner="SonarQube",  # Hard-code the scanner name.
                 description=issue.get("message", ""),  # Description and message seem to be the same
+                severity=convert_import_severity(issue.get("severity", "INFO")),  # Default to INFO
                 # Store all SonarQube specific attributes in extra.
                 extra={
                     "key": issue.get("key", ""),
@@ -81,15 +82,10 @@ class SonarQubeJsonImporter(Importer):
                     "prioritizedRule": issue.get("prioritizedRule", ""),
                     "snoarqubeSeverity": issue.get("severity", ""),
                     "author": issue.get("author", ""),
+                    "textRange": issue.get("textRange"),
+                    "flows": issue.get("flows"),
                 },
             )
-
-            if "severity" in issue:
-                warning.severity = convert_import_severity(issue["severity"])
-            if "textRange" in issue:
-                warning.extra["textRange"] = issue["textRange"]
-            if "flows" in issue:
-                warning.extra["flows"] = issue["flows"]
 
             warnings.append(warning)
 

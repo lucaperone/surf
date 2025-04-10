@@ -1,9 +1,12 @@
+import logging
 import uuid
 from datetime import datetime
 from enum import Enum
 from typing import Any, Dict, List, Optional, TypedDict
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
+
+logger = logging.getLogger(__name__)
 
 
 class Severity(str, Enum):
@@ -25,6 +28,7 @@ class CategoryTags(TypedDict):
 
 
 class SurfWarning(BaseModel):
+    model_config = ConfigDict(frozen=True)
     """Represents a single warning from a SAST tool, closely aligned with DefectDojo."""
 
     unique_id: uuid.UUID
@@ -51,15 +55,16 @@ class SurfWarning(BaseModel):
             kwargs["unique_id"] = uuid.uuid4()
         if "fpm_score" in kwargs:
             kwargs["fpm_score"] = self.validate_fpm_score(kwargs["fpm_score"])
+        if "fpm_individual_scores" in kwargs:
+            for name, score in kwargs["fpm_individual_scores"].items():
+                if "weight" not in score or "score" not in score:
+                    raise ValueError(f"Invalid fpm_individual_scores entry for '{name}'.")
+                kwargs["fpm_individual_scores"][name] = {
+                    "weight": score["weight"],
+                    "score": self.validate_fpm_score(score["score"]),
+                }
         super().__init__(**kwargs)
         self._initialized = True
-
-    def __setattr__(self, name: str, value: Any) -> None:
-        if name == "unique_id" and hasattr(self, "unique_id") and hasattr(self, "_initialized"):
-            raise AttributeError("Cannot change the 'unique_id' attribute.")
-        if name == "fpm_score":
-            value = self.validate_fpm_score(value)
-        super().__setattr__(name, value)
 
     def validate_fpm_score(self, value: float) -> float:
         if value is not None and (value < 0 or value > 1):
@@ -70,8 +75,47 @@ class SurfWarning(BaseModel):
     def categories(self) -> List[str]:
         return list(self.tags.keys())
 
+    def tag(self, categories_tags: List[CategoryTags]) -> None:
+        for category_tags in categories_tags:
+            if category_tags["category"] in self.tags:
+                logger.warning(
+                    f"Tag category '{category_tags['category']}' already exists in warning {self.unique_id}, skipping."
+                )
+                continue
+            self.tags[category_tags["category"]] = category_tags["tags"]
+
+    def score(self, name: str, weight: float, score: float) -> None:
+        if weight <= 0:
+            logger.warning(f"Skipping '{name}' because weight is 0 or negative")
+            return
+
+        if self.fpm_individual_scores.get(name):
+            logger.warning(
+                f"Warning '{self.unique_id}' already has an FPM score for module name '{name}', overwriting."
+            )
+        self.fpm_individual_scores[name] = {"weight": weight, "score": score}
+
+    def compute_fpm_score(self) -> None:
+        if not self.fpm_individual_scores:
+            logger.warning(f"Warning '{self.unique_id}' has no FPM scores to compute.")
+            return
+
+        weighted_sum: float = 0.0
+        total_weight: float = 0.0
+        for score in self.fpm_individual_scores.values():
+            weighted_sum += score["weight"] * score["score"]
+            total_weight += score["weight"]
+
+        if total_weight > 0:
+            self.model_config["frozen"] = False
+            self.fpm_score = self.validate_fpm_score(weighted_sum / total_weight)
+            self.model_config["frozen"] = True
+        else:
+            logger.warning(f"Warning '{self.unique_id}' has no valid weights to compute FPM score.")
+
 
 class SurfReport(BaseModel):
+    model_config = ConfigDict(frozen=True)
     """Represents a collection of warnings from one or more SAST tools."""
 
     title: str
@@ -80,7 +124,8 @@ class SurfReport(BaseModel):
     def __init__(self, title: str, warnings: List[SurfWarning] = []) -> None:
         super().__init__(title=title, warnings=warnings if warnings else [])
 
-    def __setattr__(self, name: str, value: Any) -> None:
-        if name == "warnings" and hasattr(self, "warnings"):
-            raise AttributeError("Cannot change the 'warnings' attribute.")
-        super().__setattr__(name, value)
+    def remove_warnings(self, warnings_to_remove: List[SurfWarning]) -> None:
+        """Removes warnings from the report."""
+        self.model_config["frozen"] = False
+        self.warnings = [warning for warning in self.warnings if warning not in warnings_to_remove]
+        self.model_config["frozen"] = True

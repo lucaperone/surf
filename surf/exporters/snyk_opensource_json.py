@@ -41,7 +41,7 @@ class SnykOpenSourceJsonExporter(Exporter):
 
         if "snyk" not in report.title:
             logger.error(
-                "    The report doesn't seem to have been imported from Snyk, defaulting to the SURF JSON exporter."
+                "The report doesn't seem to have been imported from Snyk, defaulting to the SURF JSON exporter."
             )
             SurfJsonExporter(config=SurfJsonExporterConfig(output_file=self.config.output_file)).export_report(report)
             return

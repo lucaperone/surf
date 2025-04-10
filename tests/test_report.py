@@ -1,11 +1,16 @@
+import logging
 import uuid
 from datetime import datetime
 from typing import Dict
 
 import pytest
+from pytest import LogCaptureFixture
 from pydantic import ValidationError
 
 from surf.core.report import SurfReport, SurfWarning, SurfWarningPrediction
+
+
+logger = logging.getLogger(__name__)
 
 
 class TestSurfWarning:
@@ -20,18 +25,39 @@ class TestSurfWarning:
                 scanner="TestScanner",
                 date=datetime.now(),
             )
+        with pytest.raises(ValueError):
+            SurfWarning(
+                title="Example SurfWarning",
+                file_path="example.py",
+                description="A test warning.",
+                scanner="TestScanner",
+                date=datetime.now(),
+                fpm_score=1.5,
+            )
+        with pytest.raises(ValueError):
+            SurfWarning(
+                title="Example SurfWarning",
+                file_path="example.py",
+                description="A test warning.",
+                scanner="TestScanner",
+                date=datetime.now(),
+                fpm_individual_scores={
+                    "model1": {"weight": 0.5, "score": 1.2},
+                },
+            )
+        with pytest.raises(ValueError):
+            SurfWarning(
+                title="Example SurfWarning",
+                file_path="example.py",
+                description="A test warning.",
+                scanner="TestScanner",
+                date=datetime.now(),
+                fpm_individual_scores={
+                    "model1": {"weight": 0.5},
+                },
+            )
 
-        warning = SurfWarning(
-            title="Example SurfWarning",
-            file_path="example.py",
-            line_number=10,
-            description="A test warning.",
-            scanner="TestScanner",
-            date=datetime.now(),
-        )
-        assert warning.line_number == 10
-
-    def test_warning_id_immutability(self) -> None:
+    def test_warning_immutable_id(self) -> None:
         """Test that the 'id' attribute of a SurfWarning instance cannot be modified."""
         warning = SurfWarning(
             title="Example SurfWarning",
@@ -43,7 +69,7 @@ class TestSurfWarning:
         )
         initial_id = warning.unique_id
 
-        with pytest.raises(AttributeError, match="Cannot change the 'unique_id' attribute."):
+        with pytest.raises(ValidationError, match="unique_id\n  Instance is frozen"):
             warning.unique_id = uuid.uuid4()
 
         assert warning.unique_id == initial_id
@@ -69,27 +95,6 @@ class TestSurfWarning:
         assert warning1.unique_id != warning2.unique_id
         assert isinstance(warning1.unique_id, uuid.UUID)
 
-    def test_warning_fpm_score_validation(self) -> None:
-        """Test the fpm_score property's validation."""
-        warning = SurfWarning(
-            title="Example SurfWarning",
-            file_path="example.py",
-            line_number=10,
-            description="A test warning.",
-            scanner="TestScanner",
-            date=datetime.now(),
-            fpm_score=0.0,
-        )
-
-        warning.fpm_score = 0.5
-        assert warning.fpm_score == 0.5
-
-        with pytest.raises(ValueError):
-            warning.fpm_score = 1.5
-
-        with pytest.raises(ValueError):
-            warning.fpm_score = -0.5
-
     def test_warning_fpm_individual_scores(self) -> None:
         """Test the fpm_individual_scores attribute."""
         warning = SurfWarning(
@@ -104,22 +109,12 @@ class TestSurfWarning:
             "model1": {"weight": 0.5, "score": 0.8},
             "model2": {"weight": 0.5, "score": 0.6},
         }
-        warning.fpm_individual_scores = scores
+        for name, score in scores.items():
+            warning.score(name, score["weight"], score["score"])
         assert warning.fpm_individual_scores == scores
 
-    def test_setting_invalid_fpm_score(self) -> None:
-        """Test setting an invalid fpm_score."""
-        with pytest.raises(ValueError):
-            warning = SurfWarning(
-                title="Example SurfWarning",
-                file_path="example.py",
-                line_number=10,
-                description="A test warning.",
-                scanner="TestScanner",
-                date=datetime.now(),
-                fpm_score=2.0,
-            )
-
+    def test_warning_skip_weightless_fpm(self, caplog: LogCaptureFixture) -> None:
+        """Test that the fpm_individual_scores attribute can be skipped if weight is not provided."""
         warning = SurfWarning(
             title="Example SurfWarning",
             file_path="example.py",
@@ -128,12 +123,59 @@ class TestSurfWarning:
             scanner="TestScanner",
             date=datetime.now(),
         )
-        with pytest.raises(ValueError):
-            warning.fpm_score = 2.0
+        scores: Dict[str, SurfWarningPrediction] = {
+            "model1": {"weight": 0.5, "score": 0.8},
+            "model2": {"weight": 0.5, "score": 0.6},
+            "model3": {"weight": 0, "score": 0.1},
+        }
+
+        caplog.set_level(logging.WARNING)
+        for name, score in scores.items():
+            warning.score(name, score["weight"], score["score"])
+
+        assert "Skipping 'model3' because weight is 0 or negative" in caplog.text
+        assert warning.fpm_individual_scores == {
+            "model1": {"weight": 0.5, "score": 0.8},
+            "model2": {"weight": 0.5, "score": 0.6},
+        }
+
+    def test_warning_compute_fpm_score(self, caplog: LogCaptureFixture) -> None:
+        """Test the compute_fpm_score method."""
+        warning = SurfWarning(
+            title="Example SurfWarning",
+            file_path="example.py",
+            line_number=10,
+            description="A test warning.",
+            scanner="TestScanner",
+            date=datetime.now(),
+        )
+
+        caplog.set_level(logging.WARNING)
+
+        warning.compute_fpm_score()
         assert warning.fpm_score is None
+        assert f"Warning '{warning.unique_id}' has no FPM scores to compute." in caplog.text
+
+        scores: Dict[str, SurfWarningPrediction] = {
+            "model1": {"weight": 0.5, "score": 0.8},
+            "model2": {"weight": 0.5, "score": 0.6},
+        }
+
+        for name, score in scores.items():
+            warning.score(name, score["weight"], score["score"])
+        warning.compute_fpm_score()
+
+        assert warning.fpm_score == 0.7
+
+        warning.fpm_individual_scores["model1"]["weight"] = 0.0
+        warning.fpm_individual_scores["model2"]["weight"] = -2.0
+        warning.compute_fpm_score()
+
+        assert warning.fpm_score == 0.7
+        assert f"Warning '{warning.unique_id}' has no valid weights to compute FPM score." in caplog.text
 
 
-class TestReport:
+class TestSurfReport:
     def test_surf_report_warnings_setter(self) -> None:
         """Test setting warnings in SurfReport."""
         warning1 = SurfWarning(
@@ -153,7 +195,6 @@ class TestReport:
             date=datetime.now(),
         )
         report = SurfReport(title="Title", warnings=[warning1, warning2])
-        report.title = "New title"
 
         assert len(report.warnings) == 2
         assert report.warnings[0] == warning1
@@ -164,11 +205,12 @@ class TestReport:
         report = SurfReport(title="Empty report")
         assert len(report.warnings) == 0
 
-    def test_surf_report_invalid_setter(self) -> None:
-        """Test SurfReport warnings setter with invalid input."""
-        report = SurfReport(title="Empty report")
-        with pytest.raises(AttributeError):
-            report.warnings = []
+    def test_surf_report_immutable_title(self) -> None:
+        """Test that the 'title' attribute of a SurfReport instance cannot be modified."""
+        report = SurfReport(title="Initial Title")
+        initial_title = report.title
 
-        with pytest.raises(ValidationError):
-            SurfReport({"invalid": "input"})  # type: ignore
+        with pytest.raises(ValidationError, match="title\n  Instance is frozen"):
+            report.title = "New Title"
+
+        assert report.title == initial_title

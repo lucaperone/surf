@@ -34,7 +34,7 @@ class Pipeline:
 
     def _import(self) -> SurfReport:
         self.logger.info("Import phase")
-        self.logger.info(f"    Importing report with '{self.config.importer.module}'")
+        self.logger.info(f"Importing report with '{self.config.importer.module}'")
         module_name, class_name = self.config.importer.module.rsplit(".", 1)
         module = importlib.import_module(module_name)
         importer_class: Type[Importer] = getattr(module, class_name)
@@ -49,19 +49,13 @@ class Pipeline:
             return report
 
         for tagger_config in taggers_config:
-            self.logger.info(f"    Tagging report with '{tagger_config.module}'")
+            self.logger.info(f"Tagging report with '{tagger_config.module}'")
             module_name, class_name = tagger_config.module.rsplit(".", 1)
             module = importlib.import_module(module_name)
             tagger_class: Type[Tagger] = getattr(module, class_name)
             tagger = tagger_class(tagger_config.config)
             for warning in report.warnings:
-                for category_tags in tagger.tag_warning(warning, report):
-                    if category_tags["category"] in warning.tags:
-                        self.logger.warning(
-                            f"Tag category '{category_tags['category']}' already exists in warning {warning.unique_id}, skipping."  # noqa: E501
-                        )
-                        continue
-                    warning.tags[category_tags["category"]] = category_tags["tags"]
+                warning.tag(tagger.tag_warning(warning, report))
 
         return report
 
@@ -76,9 +70,9 @@ class Pipeline:
 
         for fpm_config in fpms_config:
             weight = fpm_config.weight
-            self.logger.info(f"    Initializing FPM module '{fpm_config.module}' with weight {weight}")
+            self.logger.info(f"Initializing FPM module '{fpm_config.module}' with weight {weight}")
             if weight is None or weight <= 0:
-                self.logger.warning(f"    Skipping '{fpm_config.module}' because weight is 0 or negative")
+                self.logger.warning(f"Skipping '{fpm_config.module}' because weight is 0 or negative")
                 continue
 
             module_name, class_name = fpm_config.module.rsplit(".", 1)
@@ -87,18 +81,10 @@ class Pipeline:
             fpm_modules.append(fpm_class(fpm_config.config))
 
         for warning in report.warnings:
-            weighted_sum: float = 0.0
-            total_weight: float = 0.0
             for fpm in fpm_modules:
                 score = fpm.predict(warning, report)
-                if warning.fpm_individual_scores.get(fpm_config.name):
-                    self.logger.warning(
-                        f"    Warning '{warning.unique_id}' already has an FPM score for module name '{fpm_config.name}', overwriting."  # noqa: E501
-                    )
-                warning.fpm_individual_scores[fpm_config.name] = {"weight": weight, "score": score}
-                weighted_sum += weight * score
-                total_weight += weight
-            warning.fpm_score = weighted_sum / total_weight if total_weight > 0.0 else 0.0
+                warning.score(fpm_config.name, fpm_config.weight, score)
+            warning.compute_fpm_score()
 
         return report
 
@@ -110,7 +96,7 @@ class Pipeline:
             return report
 
         for filter_config in filters_config:
-            self.logger.info(f"    Filtering report with '{filter_config.module}'")
+            self.logger.info(f"Filtering report with '{filter_config.module}'")
             module_name, class_name = filter_config.module.rsplit(".", 1)
             module = importlib.import_module(module_name)
             filter_class: Type[Filter] = getattr(module, class_name)
@@ -121,6 +107,7 @@ class Pipeline:
                     warnings_to_remove.append(warning)
             for warning in warnings_to_remove:
                 report.warnings.remove(warning)
+            report.remove_warnings(warnings_to_remove)
 
         return report
 
@@ -131,7 +118,7 @@ class Pipeline:
             self.logger.warning("No sorters specified in the configuration file, skipping sorting phase.")
             return report
 
-        self.logger.info(f"    Sorting report with '{sorter_config.module}'")
+        self.logger.info(f"Sorting report with '{sorter_config.module}'")
         module_name, class_name = sorter_config.module.rsplit(".", 1)
         module = importlib.import_module(module_name)
         sorter_class: Type[Sorter] = getattr(module, class_name)
@@ -153,7 +140,7 @@ class Pipeline:
             ]
 
         for exporter_config in exporters_config:
-            self.logger.info(f"    Exporting report with '{exporter_config.module}'")
+            self.logger.info(f"Exporting report with '{exporter_config.module}'")
             module_name, class_name = exporter_config.module.rsplit(".", 1)
             module = importlib.import_module(module_name)
             exporter_class: Type[Exporter] = getattr(module, class_name)
