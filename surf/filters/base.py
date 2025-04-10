@@ -1,6 +1,7 @@
 from abc import abstractmethod
-from typing import Type
+from typing import Optional, Type
 
+from surf.accessors.base import Accessor
 from surf.core.module import ProprietaryConfig, SurfModule
 from surf.core.report import SurfReport, SurfWarning
 
@@ -18,5 +19,5 @@ class Filter(SurfModule):
         """Returns the filter's configuration model."""
 
     @abstractmethod
-    def filter_warning(self, warning: SurfWarning, report: SurfReport) -> bool:
+    def filter_warning(self, warning: SurfWarning, report: SurfReport, accessor: Optional[Accessor] = None) -> bool:
         """Returns True if the warning needs to be filtered."""

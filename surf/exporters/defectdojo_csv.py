@@ -1,6 +1,7 @@
 import csv
-from typing import Type
+from typing import Optional, Type
 
+from surf.accessors.base import Accessor
 from surf.core.module import ProprietaryConfig
 from surf.core.report import SurfReport
 from surf.exporters.base import Exporter
@@ -27,7 +28,7 @@ class DefectDojoCsvExporter(Exporter):
     def get_config_model() -> Type[ProprietaryConfig]:
         return DefectDojoCsvExporterConfig
 
-    def export_report(self, report: SurfReport) -> None:
+    def export_report(self, report: SurfReport, accessor: Optional[Accessor] = None) -> None:
         config: DefectDojoCsvExporterConfig = self.config
         with open(config.output_file, "w", newline="", encoding="utf-8") as csvfile:
             fieldnames = [

@@ -24,6 +24,7 @@ class Pipeline:
         self.logger = logging.getLogger(__name__)
 
         if self.config.accessor is None:
+            self.accessor = None
             return
 
         self.logger.info(f"Initializing accessor '{self.config.accessor.module}'")
@@ -39,7 +40,7 @@ class Pipeline:
         module = importlib.import_module(module_name)
         importer_class: Type[Importer] = getattr(module, class_name)
         importer = importer_class(self.config.importer.config)
-        return importer.import_report()
+        return importer.import_report(self.accessor)
 
     def _tag(self, report: SurfReport) -> SurfReport:
         self.logger.info("Tagging phase")
@@ -55,7 +56,7 @@ class Pipeline:
             tagger_class: Type[Tagger] = getattr(module, class_name)
             tagger = tagger_class(tagger_config.config)
             for warning in report.warnings:
-                warning.tag(tagger.tag_warning(warning, report))
+                warning.tag(tagger.tag_warning(warning, report, self.accessor))
 
         return report
 
@@ -82,7 +83,7 @@ class Pipeline:
 
         for warning in report.warnings:
             for fpm in fpm_modules:
-                score = fpm.predict(warning, report)
+                score = fpm.predict(warning, report, self.accessor)
                 warning.score(fpm_config.name, fpm_config.weight, score)
             warning.compute_fpm_score()
 
@@ -103,7 +104,7 @@ class Pipeline:
             filter = filter_class(filter_config.config)
             warnings_to_remove = []
             for warning in report.warnings:
-                if not filter.filter_warning(warning, report):
+                if not filter.filter_warning(warning, report, self.accessor):
                     warnings_to_remove.append(warning)
             for warning in warnings_to_remove:
                 report.warnings.remove(warning)
@@ -123,7 +124,7 @@ class Pipeline:
         module = importlib.import_module(module_name)
         sorter_class: Type[Sorter] = getattr(module, class_name)
         sorter = sorter_class(sorter_config.config)
-        report.warnings.sort(key=lambda warning: sorter.sort_key(warning, report))
+        report.warnings.sort(key=lambda warning: sorter.sort_key(warning, report, self.accessor))
 
         return report
 
@@ -145,7 +146,7 @@ class Pipeline:
             module = importlib.import_module(module_name)
             exporter_class: Type[Exporter] = getattr(module, class_name)
             exporter = exporter_class(exporter_config.config)
-            exporter.export_report(report)
+            exporter.export_report(report, self.accessor)
 
     def run(self) -> None:
         """Executes the pipeline and returns the processed SurfReport."""

@@ -1,9 +1,10 @@
 import json
 import logging
-from typing import Any, Dict, List, Type
+from typing import Any, Dict, List, Optional, Type
 
 from pydantic import Field
 
+from surf.accessors.base import Accessor
 from surf.core.exceptions import EmptyReportError
 from surf.core.module import ProprietaryConfig
 from surf.core.report import SurfReport
@@ -33,7 +34,7 @@ class SnykOpenSourceJsonExporter(Exporter):
     def get_config_model() -> Type[ProprietaryConfig]:
         return SnykOpenSourceJsonExporterConfig
 
-    def export_report(self, report: SurfReport) -> None:
+    def export_report(self, report: SurfReport, accessor: Optional[Accessor] = None) -> None:
         # TODO: Filter vulnerabilities in the original report according to the warnings still present in SurfReport
         # Also according to their FPM score if needed
         # The merging/grouping strategy could be implemented here.

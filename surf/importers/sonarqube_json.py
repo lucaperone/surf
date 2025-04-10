@@ -1,9 +1,10 @@
 import logging
 from datetime import datetime
-from typing import Type
+from typing import Optional, Type
 
 from pydantic import Field
 
+from surf.accessors.base import Accessor
 from surf.core.exceptions import EmptyReportError
 from surf.core.module import ProprietaryConfig
 from surf.core.report import SurfReport, SurfWarning
@@ -32,7 +33,7 @@ class SonarQubeJsonImporter(Importer):
     def get_config_model() -> Type[ProprietaryConfig]:
         return SonarQubeJsonImporterConfig
 
-    def import_report(self) -> SurfReport:
+    def import_report(self, accessor: Optional[Accessor] = None) -> SurfReport:
         """Imports a SonarQube JSON report and returns a SurfReport."""
         report_json = load_json(self.config.file)
         filename = get_filename(self.config.file)

@@ -1,6 +1,7 @@
 from abc import abstractmethod
-from typing import Type
+from typing import Optional, Type
 
+from surf.accessors.base import Accessor
 from surf.core.module import ProprietaryConfig, SurfModule
 from surf.core.report import SurfReport
 
@@ -18,5 +19,5 @@ class Exporter(SurfModule):
         """Returns the exporter's configuration model."""
 
     @abstractmethod
-    def export_report(self, report: SurfReport) -> None:
+    def export_report(self, report: SurfReport, accessor: Optional[Accessor] = None) -> None:
         """Exports a SurfReport to a specific format."""

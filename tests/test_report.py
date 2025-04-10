@@ -4,11 +4,10 @@ from datetime import datetime
 from typing import Dict
 
 import pytest
-from pytest import LogCaptureFixture
 from pydantic import ValidationError
+from pytest import LogCaptureFixture
 
 from surf.core.report import SurfReport, SurfWarning, SurfWarningPrediction
-
 
 logger = logging.getLogger(__name__)
 

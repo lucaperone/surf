@@ -8,6 +8,7 @@ from llama_cpp import (
     Llama,
 )
 
+from surf.accessors.base import Accessor
 from surf.core.exceptions import ConfigError
 from surf.core.module import ProprietaryConfig
 from surf.core.report import SurfReport, SurfWarning
@@ -146,6 +147,9 @@ class SnykTestTrace(FPM):
     def get_config_model() -> Type[ProprietaryConfig]:
         return SnykTestTraceConfig
 
+    def predict(self, warning: SurfWarning, report: SurfReport, accessor: Optional[Accessor] = None) -> float:
+        return 0.0
+
     def _return_invalid_answer(self, id: str) -> Literal["<INVALID_ANSWER>"]:
         """Returns the invalid answer constant and caches it."""
         if self.config.cache_invalid:
@@ -214,9 +218,6 @@ class SnykTestTrace(FPM):
                 return self._return_invalid_answer(id)
         except json.JSONDecodeError:
             return self._return_invalid_answer(id)
-
-    def predict(self, warning: SurfWarning, report: SurfReport) -> float:
-        return 0.0
 
 
 if __name__ == "__main__":

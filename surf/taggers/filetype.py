@@ -1,7 +1,8 @@
 import logging
 import os
-from typing import List, Type
+from typing import List, Optional, Type
 
+from surf.accessors.base import Accessor
 from surf.core.module import ProprietaryConfig
 from surf.core.report import CategoryTags, SurfReport, SurfWarning
 from surf.taggers.base import Tagger
@@ -27,7 +28,9 @@ class FileTypeTagger(Tagger):
     def get_config_model() -> Type[ProprietaryConfig]:
         return FileTypeTaggerConfig
 
-    def tag_warning(self, warning: SurfWarning, report: SurfReport) -> List[CategoryTags]:
+    def tag_warning(
+        self, warning: SurfWarning, report: SurfReport, accessor: Optional[Accessor] = None
+    ) -> List[CategoryTags]:
         """Return a Tags object with a filetype tag for a warning."""
         if not warning.file_path:
             return [CategoryTags(category=self.config.category, tags=[""])]

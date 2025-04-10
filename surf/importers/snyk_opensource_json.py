@@ -4,6 +4,7 @@ from typing import Any, Dict, List, Optional, Type
 
 from pydantic import Field
 
+from surf.accessors.base import Accessor
 from surf.core.exceptions import EmptyReportError
 from surf.core.module import ProprietaryConfig
 from surf.core.report import SurfReport, SurfWarning
@@ -32,7 +33,7 @@ class SnykOpenSourceJsonImporter(Importer):
     def get_config_model() -> Type[ProprietaryConfig]:
         return SnykOpenSourceJsonImporterConfig
 
-    def import_report(self) -> SurfReport:
+    def import_report(self, accessor: Optional[Accessor] = None) -> SurfReport:
         """Imports a Snyk Open-Source JSON report and returns a SurfReport."""
 
         report_json = load_json(self.config.file)

@@ -107,9 +107,11 @@ def test_full_pipeline(tmp_path: str, caplog: LogCaptureFixture) -> None:
 
     config_file = create_temp_config(config_data, tmp_path)
     config = load_config(config_file)
-    pipeline = Pipeline(config)
 
     caplog.set_level(logging.INFO)
+
+    pipeline = Pipeline(config)
+    assert "Initializing accessor 'surf.accessors.file_system.FileSystemAccessor'" in caplog.text
 
     pipeline.run()
     assert "Importing report with 'surf.importers.sonarqube_json.SonarQubeJsonImporter'" in caplog.text

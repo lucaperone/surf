@@ -1,6 +1,7 @@
 import logging
-from typing import List, Literal, Type
+from typing import List, Literal, Optional, Type
 
+from surf.accessors.base import Accessor
 from surf.core.module import ProprietaryConfig
 from surf.core.report import Severity, SurfReport, SurfWarning
 from surf.filters.base import Filter
@@ -30,7 +31,7 @@ class SeverityFilter(Filter):
     def get_config_model() -> Type[ProprietaryConfig]:
         return SeverityFilterConfig
 
-    def filter_warning(self, warning: SurfWarning, report: SurfReport) -> bool:
+    def filter_warning(self, warning: SurfWarning, report: SurfReport, accessor: Optional[Accessor] = None) -> bool:
         """Returns True if the warning is above (or below) the threshold (included)."""
         if not warning.severity:
             return self.config.keep_none

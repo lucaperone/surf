@@ -1,6 +1,7 @@
 from abc import abstractmethod
-from typing import Type
+from typing import Optional, Type
 
+from surf.accessors.base import Accessor
 from surf.core.module import ProprietaryConfig, SurfModule
 from surf.core.report import SurfReport, SurfWarning
 
@@ -18,5 +19,5 @@ class Sorter(SurfModule):
         """Returns the sorter's configuration model."""
 
     @abstractmethod
-    def sort_key(self, warning: SurfWarning, report: SurfReport) -> int:
+    def sort_key(self, warning: SurfWarning, report: SurfReport, accessor: Optional[Accessor] = None) -> int:
         """Returns a key to sort warnings in a SurfReport."""

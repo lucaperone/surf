@@ -1,6 +1,7 @@
 from random import Random
-from typing import Type
+from typing import Optional, Type
 
+from surf.accessors.base import Accessor
 from surf.core.module import ProprietaryConfig
 from surf.core.report import SurfReport, SurfWarning
 from surf.fpm.base import FPM
@@ -26,5 +27,5 @@ class RandomScorerFpm(FPM):
     def get_config_model() -> Type[ProprietaryConfig]:
         return RandomScorerFpmConfig
 
-    def predict(self, warning: SurfWarning, report: SurfReport) -> float:
+    def predict(self, warning: SurfWarning, report: SurfReport, accessor: Optional[Accessor] = None) -> float:
         return self.rng.random()

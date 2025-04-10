@@ -1,8 +1,9 @@
 import json
-from typing import Any, Dict, List, Type
+from typing import Any, Dict, List, Optional, Type
 
 from pydantic import Field
 
+from surf.accessors.base import Accessor
 from surf.core.module import ProprietaryConfig
 from surf.core.report import SurfReport
 from surf.exporters.base import Exporter
@@ -26,7 +27,7 @@ class SonarQubeJsonExporter(Exporter):
     def get_config_model() -> Type[ProprietaryConfig]:
         return SonarQubeJsonExporterConfig
 
-    def export_report(self, report: SurfReport) -> None:
+    def export_report(self, report: SurfReport, accessor: Optional[Accessor] = None) -> None:
         issues: List[Dict[str, Any]] = []
         for warning in report.warnings:
             issue: Dict[str, Any] = {

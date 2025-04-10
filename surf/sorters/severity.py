@@ -1,6 +1,7 @@
 import logging
-from typing import Literal, Type
+from typing import Literal, Optional, Type
 
+from surf.accessors.base import Accessor
 from surf.core.module import ProprietaryConfig
 from surf.core.report import SurfReport, SurfWarning
 from surf.sorters.base import Sorter
@@ -28,7 +29,7 @@ class SeveritySorter(Sorter):
     def get_config_model() -> Type[ProprietaryConfig]:
         return SeveritySorterConfig
 
-    def sort_key(self, warning: SurfWarning, report: SurfReport) -> int:
+    def sort_key(self, warning: SurfWarning, report: SurfReport, accessor: Optional[Accessor] = None) -> int:
         """Returns True if the warning is above (or below) the threshold (included)."""
         if not warning.severity:
             return -100 if self.config.none_position == "first" else 100

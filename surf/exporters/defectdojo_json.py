@@ -1,6 +1,7 @@
 import json
-from typing import Any, Dict, List, Type
+from typing import Any, Dict, List, Optional, Type
 
+from surf.accessors.base import Accessor
 from surf.core.module import ProprietaryConfig
 from surf.core.report import SurfReport
 from surf.exporters.base import Exporter
@@ -27,7 +28,7 @@ class DefectDojoJsonExporter(Exporter):
     def get_config_model() -> Type[ProprietaryConfig]:
         return DefectDojoJsonExporterConfig
 
-    def export_report(self, report: SurfReport) -> None:
+    def export_report(self, report: SurfReport, accessor: Optional[Accessor] = None) -> None:
         config: DefectDojoJsonExporterConfig = self.config
         findings: List[Dict[str, Any]] = []
 
