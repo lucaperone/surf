@@ -1,17 +1,18 @@
 from abc import abstractmethod
-from typing import List, Optional, Type
+from typing import List, Type
 
-from surf.accessors.base import Accessor
-from surf.core.module import ProprietaryConfig, SurfModule
-from surf.core.report import CategoryTags, SurfReport, SurfWarning
+from surf.core.module import SurfModule
+from surf.core.pipeline_proxy import PipelineProxy
+from surf.core.report import CategoryTags, SurfWarning
+from surf.utils.typing import ProprietaryConfig
 
 
 class Tagger(SurfModule):
     """Base class for warning taggers."""
 
-    def __init__(self, config: ProprietaryConfig):
+    def __init__(self, pipeline: PipelineProxy, config: ProprietaryConfig):
         """Initializes the tagger with a configuration."""
-        super().__init__(config)
+        super().__init__(pipeline=pipeline, config=config)
 
     @staticmethod
     @abstractmethod
@@ -19,7 +20,5 @@ class Tagger(SurfModule):
         """Returns the tagger's configuration model."""
 
     @abstractmethod
-    def tag_warning(
-        self, warning: SurfWarning, report: SurfReport, accessor: Optional[Accessor] = None
-    ) -> List[CategoryTags]:
+    def tag_warning(self, warning: SurfWarning) -> List[CategoryTags]:
         """Return a Tags object for a warning."""

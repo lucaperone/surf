@@ -1,26 +1,17 @@
 from abc import ABC, abstractmethod
 from typing import Type
 
-from pydantic import BaseModel, Field
-
-
-class ProprietaryConfig(BaseModel):
-    """Specific module configuration. Needs to be inherited to define each module's config."""
-
-
-class SurfModuleConfig(BaseModel):
-    """Base configuration model for modules."""
-
-    module: str = Field(..., description="The name of the module to load.")
-    config: ProprietaryConfig = Field(..., description="The specific configuration for the module.")
+from surf.core.pipeline_proxy import PipelineProxy
+from surf.utils.typing import ProprietaryConfig
 
 
 class SurfModule(ABC):
     """Abstract base class for modules."""
 
-    def __init__(self, config: ProprietaryConfig):
-        """Initializes the module with a configuration."""
+    def __init__(self, pipeline: PipelineProxy, config: ProprietaryConfig) -> None:
+        """Initializes the module with a configuration and pipeline."""
         self.config = config
+        self.pipeline = pipeline
 
     @staticmethod
     @abstractmethod

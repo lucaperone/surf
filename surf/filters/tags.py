@@ -1,10 +1,10 @@
 import logging
-from typing import Literal, Optional, Type
+from typing import Literal, Type
 
-from surf.accessors.base import Accessor
-from surf.core.module import ProprietaryConfig
-from surf.core.report import SurfReport, SurfWarning
+from surf.core.pipeline_proxy import PipelineProxy
+from surf.core.report import SurfWarning
 from surf.filters.base import Filter
+from surf.utils.typing import ProprietaryConfig
 
 logger = logging.getLogger(__name__)
 
@@ -24,14 +24,14 @@ class TagsFilter(Filter):
 
     config: TagsFilterConfig
 
-    def __init__(self, config: TagsFilterConfig) -> None:
-        super().__init__(config=config)
+    def __init__(self, pipeline: PipelineProxy, config: TagsFilterConfig) -> None:
+        super().__init__(pipeline=pipeline, config=config)
 
     @staticmethod
     def get_config_model() -> Type[ProprietaryConfig]:
         return TagsFilterConfig
 
-    def filter_warning(self, warning: SurfWarning, report: SurfReport, accessor: Optional[Accessor] = None) -> bool:
+    def filter_warning(self, warning: SurfWarning) -> bool:
         """Returns True if the warning contains (or not) any (or all) the tags."""
         if (
             not warning.tags

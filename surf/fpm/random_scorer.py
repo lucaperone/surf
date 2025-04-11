@@ -1,10 +1,10 @@
 from random import Random
-from typing import Optional, Type
+from typing import Type
 
-from surf.accessors.base import Accessor
-from surf.core.module import ProprietaryConfig
-from surf.core.report import SurfReport, SurfWarning
+from surf.core.pipeline_proxy import PipelineProxy
+from surf.core.report import SurfWarning
 from surf.fpm.base import FPM
+from surf.utils.typing import ProprietaryConfig
 
 
 class RandomScorerFpmConfig(ProprietaryConfig):
@@ -19,13 +19,13 @@ class RandomScorerFpm(FPM):
     config: RandomScorerFpmConfig
     rng: Random
 
-    def __init__(self, config: RandomScorerFpmConfig) -> None:
-        super().__init__(config=config)
+    def __init__(self, pipeline: PipelineProxy, config: RandomScorerFpmConfig) -> None:
+        super().__init__(pipeline=pipeline, config=config)
         self.rng = Random(config.seed)
 
     @staticmethod
     def get_config_model() -> Type[ProprietaryConfig]:
         return RandomScorerFpmConfig
 
-    def predict(self, warning: SurfWarning, report: SurfReport, accessor: Optional[Accessor] = None) -> float:
+    def predict(self, warning: SurfWarning) -> float:
         return self.rng.random()

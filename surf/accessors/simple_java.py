@@ -8,7 +8,8 @@ from colorlog import ColoredFormatter
 from pydantic import Field, field_validator
 
 from surf.accessors.base import Accessor
-from surf.core.module import ProprietaryConfig
+from surf.core.pipeline_proxy import FakePipelineProxy, PipelineProxy
+from surf.utils.typing import ProprietaryConfig
 
 logger = logging.getLogger(__name__)
 
@@ -79,8 +80,8 @@ class JavaAppAccessor(Accessor):
 
     config: JavaAppAccessorConfig
 
-    def __init__(self, config: JavaAppAccessorConfig) -> None:
-        super().__init__(config=config)
+    def __init__(self, pipeline: PipelineProxy, config: JavaAppAccessorConfig) -> None:
+        super().__init__(pipeline=pipeline, config=config)
         self.target_path = Path(self.config.target_app_path)
         self.agent_path = Path(self.config.agent_jar_path)
         self.output_path = Path(self.config.output_trace_file)
@@ -242,7 +243,7 @@ if __name__ == "__main__":
 
     GRADLE = False
     OUTPUT = "../trace-dummy-gradle.json" if GRADLE else "../trace-dummy-maven.json"
-    # OUTPUT = "../trace-openmrs.json"
+    OUTPUT = "../trace-openmrs.json"
     try:
         config = None
         if GRADLE:
@@ -266,10 +267,10 @@ if __name__ == "__main__":
                 jvm_arg_property="argLine",
             )
 
-        # config.target_app_path = "C:/dev/SURF/openmrs-core"
-        # config.agent_filters = ["demo.couchbaseOfflineApp"]
+        config.target_app_path = "C:/dev/SURF/openmrs-core"
+        config.agent_filters = ["demo.couchbaseOfflineApp"]
 
-        accessor = JavaAppAccessor(config=config)
+        accessor = JavaAppAccessor(pipeline=FakePipelineProxy(), config=config)
 
         logger.info("--- Starting Accessor Run ---")
         success = accessor.run_tests_with_trace()

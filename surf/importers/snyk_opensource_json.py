@@ -6,11 +6,12 @@ from pydantic import Field
 
 from surf.accessors.base import Accessor
 from surf.core.exceptions import EmptyReportError
-from surf.core.module import ProprietaryConfig
+from surf.core.pipeline_proxy import PipelineProxy
 from surf.core.report import SurfReport, SurfWarning
 from surf.importers.base import Importer
 from surf.utils.conversions import convert_import_severity
 from surf.utils.file_handlers import get_filename, load_json
+from surf.utils.typing import ProprietaryConfig
 
 logger = logging.getLogger(__name__)
 
@@ -26,8 +27,8 @@ class SnykOpenSourceJsonImporter(Importer):
 
     config: SnykOpenSourceJsonImporterConfig
 
-    def __init__(self, config: SnykOpenSourceJsonImporterConfig) -> None:
-        super().__init__(config=config)
+    def __init__(self, pipeline: PipelineProxy, config: SnykOpenSourceJsonImporterConfig) -> None:
+        super().__init__(pipeline=pipeline, config=config)
 
     @staticmethod
     def get_config_model() -> Type[ProprietaryConfig]:
@@ -80,6 +81,7 @@ class SnykOpenSourceJsonImporter(Importer):
                 "cvss_score": vuln.get("cvssScore"),
                 "is_upgradable": vuln.get("isUpgradable"),
                 "is_patchable": vuln.get("isPatchable"),
+                "packageName": vuln.get("packageName"),
                 "project": project_data.get("projectName"),
             }
 
@@ -90,7 +92,7 @@ class SnykOpenSourceJsonImporter(Importer):
                 severity=convert_import_severity(vuln.get("severity")),
                 cwe=vuln.get("identifiers", {}).get("CWE", []),
                 cve=vuln.get("identifiers", {}).get("CVE", []),
-                description=vuln.get("description", "No Description"),
+                description=vuln.get("description", ""),
                 scanner="Snyk Open-Source",
                 date=date,
                 references=vuln.get("references"),

@@ -1,10 +1,9 @@
 import json
-from typing import Any, Dict, List, Optional, Type
+from typing import Any, Dict, List, Type
 
-from surf.accessors.base import Accessor
-from surf.core.module import ProprietaryConfig
-from surf.core.report import SurfReport
+from surf.core.pipeline_proxy import PipelineProxy
 from surf.exporters.base import Exporter
+from surf.utils.typing import ProprietaryConfig
 
 
 class DefectDojoJsonExporterConfig(ProprietaryConfig):
@@ -20,21 +19,21 @@ class DefectDojoJsonExporter(Exporter):
 
     config: DefectDojoJsonExporterConfig
 
-    def __init__(self, config: DefectDojoJsonExporterConfig):
+    def __init__(self, pipeline: PipelineProxy, config: DefectDojoJsonExporterConfig):
         """Initializes the exporter with a configuration."""
-        super().__init__(config)
+        super().__init__(pipeline=pipeline, config=config)
 
     @staticmethod
     def get_config_model() -> Type[ProprietaryConfig]:
         return DefectDojoJsonExporterConfig
 
-    def export_report(self, report: SurfReport, accessor: Optional[Accessor] = None) -> None:
+    def export_report(self) -> None:
         config: DefectDojoJsonExporterConfig = self.config
         findings: List[Dict[str, Any]] = []
 
         # Allowed keys available here:
         # https://github.com/DefectDojo/django-DefectDojo/blob/master/dojo/tools/generic/json_parser.py
-        for warning in report.warnings:
+        for warning in self.pipeline.report.warnings:
             finding: Dict[str, Any] = {
                 "title": warning.title,
                 "description": warning.description,
@@ -71,7 +70,7 @@ class DefectDojoJsonExporter(Exporter):
             finding = {k: v for k, v in finding.items() if v is not None and v != []}
             findings.append(finding)
 
-        output_data = {"name": report.title, "type": self.config.type, "findings": findings}
+        output_data = {"name": self.pipeline.report.title, "type": self.config.type, "findings": findings}
 
         with open(config.output_file, "w", encoding="utf-8") as f:
             json.dump(output_data, f, indent=2)

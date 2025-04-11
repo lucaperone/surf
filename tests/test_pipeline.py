@@ -8,7 +8,7 @@ from pytest_mock import MockerFixture
 
 from surf.core.config import load_config
 from surf.core.pipeline import Pipeline
-from surf.core.report import Severity, SurfReport
+from surf.core.report import Severity
 from surf.exporters.surf_json import SurfJsonExporterConfig
 from tests.utils import create_temp_config
 
@@ -150,7 +150,7 @@ def test_tags_categories_collision(tmp_path: str, caplog: LogCaptureFixture, moc
 
     caplog.set_level(logging.WARNING)
 
-    def mock_export(self: Pipeline, report: SurfReport) -> None:
+    def mock_export(self: Pipeline) -> None:
         pass
 
     mocker.patch("surf.core.pipeline.Pipeline._export", mock_export)
@@ -185,7 +185,7 @@ def test_fpm_name_collision(tmp_path: str, caplog: LogCaptureFixture, mocker: Mo
 
     caplog.set_level(logging.WARNING)
 
-    def mock_export(self: Pipeline, report: SurfReport) -> None:
+    def mock_export(self: Pipeline) -> None:
         pass
 
     mocker.patch("surf.core.pipeline.Pipeline._export", mock_export)
@@ -219,7 +219,7 @@ def test_fpm_zero_weight(tmp_path: str, caplog: LogCaptureFixture, mocker: Mocke
 
     caplog.set_level(logging.WARNING)
 
-    def mock_export(self: Pipeline, report: SurfReport) -> None:
+    def mock_export(self: Pipeline) -> None:
         pass
 
     mocker.patch("surf.core.pipeline.Pipeline._export", mock_export)

@@ -1,5 +1,6 @@
 from surf.core.config import load_config
-from surf.core.report import SurfReport, SurfWarning
+from surf.core.pipeline_proxy import FakePipelineProxy
+from surf.core.report import SurfWarning
 from surf.filters.tags import TagsFilter, TagsFilterConfig
 from tests.utils import create_temp_config
 
@@ -48,141 +49,141 @@ def test_case_sensitive() -> None:
     config = TagsFilterConfig(
         category="category", tags=["Tag1", "tag2"], action="delete", match="any", case_sensitive=True
     )
-    filter = TagsFilter(config=config)
+    filter = TagsFilter(pipeline=FakePipelineProxy(), config=config)
 
     warning = SurfWarning(**warning_args, tags={"category": ["tag1", "tag2"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning) is False
 
     warning = SurfWarning(**warning_args, tags={"category": ["Tag1", "tag2"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning) is False
 
     warning = SurfWarning(**warning_args, tags={"category": ["tag1", "Tag2"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning) is True
 
     warning = SurfWarning(**warning_args, tags={"category": ["Tag1", "Tag2"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning) is False
 
     warning = SurfWarning(**warning_args, tags={"category": []})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning) is True
 
     warning = SurfWarning(**warning_args, tags={})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning) is True
 
     config = TagsFilterConfig(
         category="category", tags=["Tag1", "tag2"], action="delete", match="all", case_sensitive=True
     )
-    filter = TagsFilter(config=config)
+    filter = TagsFilter(pipeline=FakePipelineProxy(), config=config)
 
     warning = SurfWarning(**warning_args, tags={"category": ["tag1", "tag2"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning) is True
 
     warning = SurfWarning(**warning_args, tags={"category": ["Tag1", "tag2"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning) is False
 
     warning = SurfWarning(**warning_args, tags={"category": ["Tag1", "tag2", "tag3"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning) is False
 
     warning = SurfWarning(**warning_args, tags={"category": ["Tag1", "Tag2"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning) is True
 
     warning = SurfWarning(**warning_args, tags={"category": []})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning) is True
 
     warning = SurfWarning(**warning_args, tags={})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning) is True
 
 
 def test_delete_any() -> None:
     """Tests filtering warnings with delete action and any match."""
     config = TagsFilterConfig(category="category", tags=["tag1", "tag2"], action="delete", match="any")
-    filter = TagsFilter(config=config)
+    filter = TagsFilter(pipeline=FakePipelineProxy(), config=config)
 
     warning = SurfWarning(**warning_args, tags={"category": ["tag1", "tag3"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning) is False
 
     warning = SurfWarning(**warning_args, tags={"category": ["tag3", "tag4"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning) is True
 
     warning = SurfWarning(**warning_args, tags={"category": ["tag1", "tag2"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning) is False
 
     warning = SurfWarning(**warning_args, tags={"category": ["tag1", "tag2", "tag3"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning) is False
 
     warning = SurfWarning(**warning_args, tags={"category": []})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning) is True
 
     warning = SurfWarning(**warning_args, tags={})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning) is True
 
 
 def test_keep_any() -> None:
     """Tests filtering warnings with keep action and any match."""
     config = TagsFilterConfig(category="category", tags=["tag1", "tag2"], action="keep", match="any")
-    filter = TagsFilter(config=config)
+    filter = TagsFilter(pipeline=FakePipelineProxy(), config=config)
 
     warning = SurfWarning(**warning_args, tags={"category": ["tag1", "tag3"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning) is True
 
     warning = SurfWarning(**warning_args, tags={"category": ["tag3", "tag4"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning) is False
 
     warning = SurfWarning(**warning_args, tags={"category": ["tag1", "tag2"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning) is True
 
     warning = SurfWarning(**warning_args, tags={"category": ["tag1", "tag2", "tag3"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning) is True
 
     warning = SurfWarning(**warning_args, tags={"category": []})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning) is False
 
     warning = SurfWarning(**warning_args, tags={})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning) is False
 
 
 def test_delete_all() -> None:
     """Tests filtering warnings with delete action and all match."""
     config = TagsFilterConfig(category="category", tags=["tag1", "tag2"], action="delete", match="all")
-    filter = TagsFilter(config=config)
+    filter = TagsFilter(pipeline=FakePipelineProxy(), config=config)
 
     warning = SurfWarning(**warning_args, tags={"category": ["tag1", "tag3"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning) is True
 
     warning = SurfWarning(**warning_args, tags={"category": ["tag3", "tag4"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning) is True
 
     warning = SurfWarning(**warning_args, tags={"category": ["tag1", "tag2"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning) is False
 
     warning = SurfWarning(**warning_args, tags={"category": ["tag1", "tag2", "tag3"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning) is False
 
     warning = SurfWarning(**warning_args, tags={"category": []})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning) is True
 
     warning = SurfWarning(**warning_args, tags={})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning) is True
 
 
 def test_keep_all() -> None:
     """Tests filtering warnings with keep action and all match."""
     config = TagsFilterConfig(category="category", tags=["tag1", "tag2"], action="keep", match="all")
-    filter = TagsFilter(config=config)
+    filter = TagsFilter(pipeline=FakePipelineProxy(), config=config)
 
     warning = SurfWarning(**warning_args, tags={"category": ["tag1", "tag3"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning) is False
 
     warning = SurfWarning(**warning_args, tags={"category": ["tag3", "tag4"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning) is False
 
     warning = SurfWarning(**warning_args, tags={"category": ["tag1", "tag2"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning) is True
 
     warning = SurfWarning(**warning_args, tags={"category": ["tag1", "tag2", "tag3"]})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is True
+    assert filter.filter_warning(warning) is True
 
     warning = SurfWarning(**warning_args, tags={"category": []})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning) is False
 
     warning = SurfWarning(**warning_args, tags={})
-    assert filter.filter_warning(warning, SurfReport(title="test", warnings=[warning])) is False
+    assert filter.filter_warning(warning) is False

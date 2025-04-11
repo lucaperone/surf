@@ -1,17 +1,17 @@
 from abc import abstractmethod
-from typing import Optional, Type
+from typing import Type
 
-from surf.accessors.base import Accessor
-from surf.core.module import ProprietaryConfig, SurfModule
-from surf.core.report import SurfReport
+from surf.core.module import SurfModule
+from surf.core.pipeline_proxy import PipelineProxy
+from surf.utils.typing import ProprietaryConfig
 
 
 class Exporter(SurfModule):
     """Base class for SAST report exporters."""
 
-    def __init__(self, config: ProprietaryConfig):
+    def __init__(self, pipeline: PipelineProxy, config: ProprietaryConfig):
         """Initializes the exporter with a configuration."""
-        super().__init__(config)
+        super().__init__(pipeline=pipeline, config=config)
 
     @staticmethod
     @abstractmethod
@@ -19,5 +19,5 @@ class Exporter(SurfModule):
         """Returns the exporter's configuration model."""
 
     @abstractmethod
-    def export_report(self, report: SurfReport, accessor: Optional[Accessor] = None) -> None:
+    def export_report(self) -> None:
         """Exports a SurfReport to a specific format."""

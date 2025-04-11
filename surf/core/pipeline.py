@@ -1,27 +1,30 @@
 import importlib
 import logging
-from typing import List, Type
+from typing import TYPE_CHECKING, List, Type
 
-from surf.accessors.base import Accessor
-from surf.core.config import ConfigModel
+from surf.core.pipeline_proxy import PipelineProxy
 from surf.core.report import SurfReport
-from surf.exporters.base import Exporter
-from surf.exporters.surf_json import SurfJsonExporterConfig
-from surf.filters.base import Filter
-from surf.fpm.base import FPM
-from surf.importers.base import Importer
-from surf.sorters.base import Sorter
-from surf.taggers.base import Tagger
-from surf.utils.typing import ExporterConfig
+
+if TYPE_CHECKING:
+    from surf.accessors.base import Accessor
+    from surf.core.config import ConfigModel
+    from surf.exporters.base import Exporter
+    from surf.filters.base import Filter
+    from surf.fpm.base import FPM
+    from surf.importers.base import Importer
+    from surf.sorters.base import Sorter
+    from surf.taggers.base import Tagger
 
 
 class Pipeline:
     """Orchestrates the SAST report processing pipeline."""
 
-    def __init__(self, config: ConfigModel) -> None:
+    def __init__(self, config: "ConfigModel") -> None:
         """Initializes the pipeline with the given configuration."""
-        self.config = config
-        self.logger = logging.getLogger(__name__)
+        self.config: "ConfigModel" = config
+        self.logger: logging.Logger = logging.getLogger(__name__)
+        self.report: SurfReport = SurfReport("temp", [])
+        self.proxy: PipelineProxy = PipelineProxy(self)
 
         if self.config.accessor is None:
             self.accessor = None
@@ -31,7 +34,7 @@ class Pipeline:
         module_name, class_name = self.config.accessor.module.rsplit(".", 1)
         module = importlib.import_module(module_name)
         accessor_class: Type[Accessor] = getattr(module, class_name)
-        self.accessor = accessor_class(self.config.accessor.config)
+        self.accessor = accessor_class(self.proxy, self.config.accessor.config)
 
     def _import(self) -> SurfReport:
         self.logger.info("Import phase")
@@ -39,8 +42,8 @@ class Pipeline:
         module_name, class_name = self.config.importer.module.rsplit(".", 1)
         module = importlib.import_module(module_name)
         importer_class: Type[Importer] = getattr(module, class_name)
-        importer = importer_class(self.config.importer.config)
-        return importer.import_report(self.accessor)
+        importer = importer_class(self.proxy, self.config.importer.config)
+        return importer.import_report()
 
     def _tag(self, report: SurfReport) -> SurfReport:
         self.logger.info("Tagging phase")
@@ -54,9 +57,9 @@ class Pipeline:
             module_name, class_name = tagger_config.module.rsplit(".", 1)
             module = importlib.import_module(module_name)
             tagger_class: Type[Tagger] = getattr(module, class_name)
-            tagger = tagger_class(tagger_config.config)
+            tagger = tagger_class(self.proxy, tagger_config.config)
             for warning in report.warnings:
-                warning.tag(tagger.tag_warning(warning, report, self.accessor))
+                warning.tag(tagger.tag_warning(warning))
 
         return report
 
@@ -79,11 +82,11 @@ class Pipeline:
             module_name, class_name = fpm_config.module.rsplit(".", 1)
             module = importlib.import_module(module_name)
             fpm_class: Type[FPM] = getattr(module, class_name)
-            fpm_modules.append(fpm_class(fpm_config.config))
+            fpm_modules.append(fpm_class(self.proxy, fpm_config.config))
 
         for warning in report.warnings:
             for fpm in fpm_modules:
-                score = fpm.predict(warning, report, self.accessor)
+                score = fpm.predict(warning)
                 warning.score(fpm_config.name, fpm_config.weight, score)
             warning.compute_fpm_score()
 
@@ -101,10 +104,10 @@ class Pipeline:
             module_name, class_name = filter_config.module.rsplit(".", 1)
             module = importlib.import_module(module_name)
             filter_class: Type[Filter] = getattr(module, class_name)
-            filter = filter_class(filter_config.config)
+            filter = filter_class(self.proxy, filter_config.config)
             warnings_to_remove = []
             for warning in report.warnings:
-                if not filter.filter_warning(warning, report, self.accessor):
+                if not filter.filter_warning(warning):
                     warnings_to_remove.append(warning)
             for warning in warnings_to_remove:
                 report.warnings.remove(warning)
@@ -123,55 +126,60 @@ class Pipeline:
         module_name, class_name = sorter_config.module.rsplit(".", 1)
         module = importlib.import_module(module_name)
         sorter_class: Type[Sorter] = getattr(module, class_name)
-        sorter = sorter_class(sorter_config.config)
-        report.warnings.sort(key=lambda warning: sorter.sort_key(warning, report, self.accessor))
+        sorter = sorter_class(self.proxy, sorter_config.config)
+        report.warnings.sort(key=lambda warning: sorter.sort_key(warning))
 
         return report
 
-    def _export(self, report: SurfReport) -> None:
+    def _export(self) -> None:
         self.logger.info("Export phase")
         exporters_config = self.config.exporters
         if not exporters_config or len(exporters_config) == 0:
-            self.logger.warning("No exporters specified in the configuration file, defaulting to SurfJsonExporter.")
-            exporters_config = [
-                ExporterConfig(
-                    module="surf.exporters.surf_json.SurfJsonExporter",
-                    config=SurfJsonExporterConfig(output_file="surf_report.json"),
-                )
-            ]
+            self._default_export()
+            return
 
         for exporter_config in exporters_config:
             self.logger.info(f"Exporting report with '{exporter_config.module}'")
             module_name, class_name = exporter_config.module.rsplit(".", 1)
             module = importlib.import_module(module_name)
             exporter_class: Type[Exporter] = getattr(module, class_name)
-            exporter = exporter_class(exporter_config.config)
-            exporter.export_report(report, self.accessor)
+            exporter = exporter_class(self.proxy, exporter_config.config)
+            exporter.export_report()
+
+    def _default_export(self) -> None:
+        from surf.exporters.surf_json import SurfJsonExporter, SurfJsonExporterConfig
+
+        self.logger.warning("No exporters specified in the configuration file, defaulting to SurfJsonExporter.")
+        self.logger.info("Exporting report with 'surf.exporters.surf_json.SurfJsonExporter'")
+
+        config = SurfJsonExporterConfig(output_file="surf_report.json")
+        exporter = SurfJsonExporter(self.proxy, config)
+        exporter.export_report()
 
     def run(self) -> None:
         """Executes the pipeline and returns the processed SurfReport."""
         print()
 
         # Import phase
-        report = self._import()
+        self.report = self._import()
         print()
 
         # Tagging phase
-        report = self._tag(report)
+        self.report = self._tag(self.report)
         print()
 
         # False-positive mitigation phase
-        report = self._fpm(report)
+        self.report = self._fpm(self.report)
         print()
 
         # Filtering phase
-        report = self._filter(report)
+        self.report = self._filter(self.report)
         print()
 
         # Sorting phase
-        report = self._sort(report)
+        self.report = self._sort(self.report)
         print()
 
         # Export phase
-        self._export(report)
+        self._export()
         print()

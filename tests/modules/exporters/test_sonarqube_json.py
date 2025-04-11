@@ -2,6 +2,7 @@ import json
 import os
 
 from surf.core.config import load_config
+from surf.core.pipeline_proxy import FakePipelineProxy
 from surf.exporters.sonarqube_json import (
     SonarQubeJsonExporter,
     SonarQubeJsonExporterConfig,
@@ -37,14 +38,16 @@ def test_sonarqube_json_exporter_config(tmp_path: str) -> None:
 
 
 def test_export(tmp_path: str) -> None:
+    pipeline = FakePipelineProxy()
+
     importer_config = SonarQubeJsonImporterConfig(file="tests/inputs/yavdb_sonarQube_os.json")
-    importer = SonarQubeJsonImporter(config=importer_config)
-    report = importer.import_report()
-    assert len(report.warnings) == 2
+    importer = SonarQubeJsonImporter(pipeline=pipeline, config=importer_config)
+    pipeline.report = importer.import_report()
+    assert len(pipeline.report.warnings) == 2
 
     exporter_config = SonarQubeJsonExporterConfig(output_file=f"{tmp_path}/test_export.json")
-    exporter = SonarQubeJsonExporter(config=exporter_config)
-    exporter.export_report(report)
+    exporter = SonarQubeJsonExporter(pipeline=pipeline, config=exporter_config)
+    exporter.export_report()
     assert os.path.exists(f"{tmp_path}/test_export.json")
     with open(f"{tmp_path}/test_export.json", "r") as f:
         exported_report = f.read()

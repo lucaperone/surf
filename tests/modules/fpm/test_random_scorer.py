@@ -1,5 +1,6 @@
 from surf.core.config import load_config
-from surf.core.report import SurfReport, SurfWarning
+from surf.core.pipeline_proxy import FakePipelineProxy
+from surf.core.report import SurfWarning
 from surf.fpm.random_scorer import RandomScorerFpm, RandomScorerFpmConfig
 from tests.utils import create_temp_config
 
@@ -38,6 +39,6 @@ def test_random_fpm_config(tmp_path: str) -> None:
 def test_predicting_fpm_score(tmp_path: str) -> None:
     """Tests that the model can predict a valid score."""
 
-    fpm = RandomScorerFpm(RandomScorerFpmConfig(seed="Testingiscool"))
-    assert fpm.predict(SurfWarning(**warning_args), SurfReport(title="Testing")) >= 0.0
-    assert fpm.predict(SurfWarning(**warning_args), SurfReport(title="Testing")) <= 1.0
+    fpm = RandomScorerFpm(pipeline=FakePipelineProxy(), config=RandomScorerFpmConfig(seed="Testingiscool"))
+    assert fpm.predict(SurfWarning(**warning_args)) >= 0.0
+    assert fpm.predict(SurfWarning(**warning_args)) <= 1.0

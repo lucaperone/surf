@@ -9,8 +9,8 @@ from pytest_mock import MockerFixture
 
 from surf.core.config import ConfigModel, load_config
 from surf.core.exceptions import ConfigError
-from surf.core.module import ProprietaryConfig, SurfModule
-from surf.utils.typing import FpmConfig
+from surf.core.module import SurfModule
+from surf.utils.typing import FpmConfig, ProprietaryConfig
 from tests.utils import create_temp_config
 
 

@@ -1,17 +1,18 @@
 from abc import abstractmethod
-from typing import Optional, Type
+from typing import Type
 
-from surf.accessors.base import Accessor
-from surf.core.module import ProprietaryConfig, SurfModule
-from surf.core.report import SurfReport, SurfWarning
+from surf.core.module import SurfModule
+from surf.core.pipeline_proxy import PipelineProxy
+from surf.core.report import SurfWarning
+from surf.utils.typing import ProprietaryConfig
 
 
 class Filter(SurfModule):
     """Base class for warning filters."""
 
-    def __init__(self, config: ProprietaryConfig):
+    def __init__(self, pipeline: PipelineProxy, config: ProprietaryConfig):
         """Initializes the filter with a configuration."""
-        super().__init__(config)
+        super().__init__(pipeline=pipeline, config=config)
 
     @staticmethod
     @abstractmethod
@@ -19,5 +20,5 @@ class Filter(SurfModule):
         """Returns the filter's configuration model."""
 
     @abstractmethod
-    def filter_warning(self, warning: SurfWarning, report: SurfReport, accessor: Optional[Accessor] = None) -> bool:
+    def filter_warning(self, warning: SurfWarning) -> bool:
         """Returns True if the warning needs to be filtered."""

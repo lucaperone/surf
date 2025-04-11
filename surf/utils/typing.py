@@ -1,26 +1,23 @@
 import logging
 from typing import TypedDict
 
+from pydantic import BaseModel, Field
+
 from surf.core.exceptions import ConfigError
-from surf.core.module import ProprietaryConfig, SurfModuleConfig
 from surf.core.report import SurfReport
 
 logger = logging.getLogger(__name__)
 
 
-class ReportPrediction(TypedDict):
-    """
-    Represents a prediction for a SurfReport.
+class ProprietaryConfig(BaseModel):
+    """Specific module configuration. Needs to be inherited to define each module's config."""
 
-    Attributes:
-        name (str): The name of the FPM SurfModule that was use to predict.
-        weight (float): The weight of the prediction.
-        report (SurfReport): The SurfReport associated with the prediction.
-    """
 
-    name: str
-    weight: float
-    report: SurfReport
+class SurfModuleConfig(BaseModel):
+    """Base configuration model for modules."""
+
+    module: str = Field(..., description="The name of the module to load.")
+    config: ProprietaryConfig = Field(..., description="The specific configuration for the module.")
 
 
 class AccessorConfig(SurfModuleConfig):
@@ -67,3 +64,18 @@ class SorterConfig(SurfModuleConfig):
 
 class ExporterConfig(SurfModuleConfig):
     pass
+
+
+class ReportPrediction(TypedDict):
+    """
+    Represents a prediction for a SurfReport.
+
+    Attributes:
+        name (str): The name of the FPM SurfModule that was use to predict.
+        weight (float): The weight of the prediction.
+        report (SurfReport): The SurfReport associated with the prediction.
+    """
+
+    name: str
+    weight: float
+    report: SurfReport

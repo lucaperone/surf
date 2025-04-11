@@ -9,12 +9,13 @@ from colorlog import ColoredFormatter
 from pydantic import Field
 
 from surf.accessors.base import Accessor
-from surf.core.module import ProprietaryConfig
+from surf.core.pipeline_proxy import FakePipelineProxy, PipelineProxy
+from surf.utils.typing import ProprietaryConfig
 
 logger = logging.getLogger(__name__)
 
 
-class PythonAppAccessorConfig(ProprietaryConfig):
+class SimplePythonAccessorConfig(ProprietaryConfig):
     """Configuration for python app accessor."""
 
     root_path: str = Field(..., description="Path to the source code's root.")
@@ -24,17 +25,17 @@ class PythonAppAccessorConfig(ProprietaryConfig):
     output_trace_file: Optional[str] = Field("./trace.json", description="Path to the output trace file (JSON).")
 
 
-class PythonAppAccessor(Accessor):
+class SimplePythonAccessor(Accessor):
     """Python app accessor."""
 
-    config: PythonAppAccessorConfig
+    config: SimplePythonAccessorConfig
 
-    def __init__(self, config: PythonAppAccessorConfig) -> None:
-        super().__init__(config=config)
+    def __init__(self, pipeline: PipelineProxy, config: SimplePythonAccessorConfig) -> None:
+        super().__init__(pipeline=pipeline, config=config)
 
     @staticmethod
     def get_config_model() -> Type[ProprietaryConfig]:
-        return PythonAppAccessorConfig
+        return SimplePythonAccessorConfig
 
     def _get_tracer_script_path(self) -> Path:
         """
@@ -166,14 +167,15 @@ if __name__ == "__main__":
     pytest_arguments = "-v"
     trace_output = "..\\jrnl-trace.json"
     target_python_path = "C:\\Users\\Luca Perone\\AppData\\Local\\pypoetry\\Cache\\virtualenvs\\jrnl-rISWMuJu-py3.13\\Scripts\\python.exe"  # noqa: E501
-    accessor = PythonAppAccessor(
-        PythonAppAccessorConfig(
+    accessor = SimplePythonAccessor(
+        pipeline=FakePipelineProxy(),
+        config=SimplePythonAccessorConfig(
             root_path=app_path,
             target_app_path=app_path,
             target_python_path=target_python_path,
             pytest_arguments=pytest_arguments,
             output_trace_file=trace_output,
-        )
+        ),
     )
 
     formatter = ColoredFormatter(

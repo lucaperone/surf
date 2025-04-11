@@ -1,16 +1,15 @@
 import json
 import logging
-from typing import Any, Dict, List, Optional, Type
+from typing import Any, Dict, List, Type
 
 from pydantic import Field
 
-from surf.accessors.base import Accessor
 from surf.core.exceptions import EmptyReportError
-from surf.core.module import ProprietaryConfig
-from surf.core.report import SurfReport
+from surf.core.pipeline_proxy import PipelineProxy
 from surf.exporters.base import Exporter
 from surf.exporters.surf_json import SurfJsonExporter, SurfJsonExporterConfig
 from surf.utils.file_handlers import get_filename, load_json
+from surf.utils.typing import ProprietaryConfig
 
 logger = logging.getLogger(__name__)
 
@@ -27,24 +26,26 @@ class SnykOpenSourceJsonExporter(Exporter):
 
     config: SnykOpenSourceJsonExporterConfig
 
-    def __init__(self, config: SnykOpenSourceJsonExporterConfig):
-        super().__init__(config)
+    def __init__(self, pipeline: PipelineProxy, config: SnykOpenSourceJsonExporterConfig):
+        super().__init__(pipeline=pipeline, config=config)
 
     @staticmethod
     def get_config_model() -> Type[ProprietaryConfig]:
         return SnykOpenSourceJsonExporterConfig
 
-    def export_report(self, report: SurfReport, accessor: Optional[Accessor] = None) -> None:
+    def export_report(self) -> None:
         # TODO: Filter vulnerabilities in the original report according to the warnings still present in SurfReport
         # Also according to their FPM score if needed
         # The merging/grouping strategy could be implemented here.
         # Need to add a key to warnings during import to identify them in the original report. Snyk ID is not enough.
 
-        if "snyk" not in report.title:
+        if "snyk" not in self.pipeline.report.title:
             logger.error(
                 "The report doesn't seem to have been imported from Snyk, defaulting to the SURF JSON exporter."
             )
-            SurfJsonExporter(config=SurfJsonExporterConfig(output_file=self.config.output_file)).export_report(report)
+            SurfJsonExporter(
+                pipeline=self.pipeline, config=SurfJsonExporterConfig(output_file=self.config.output_file)
+            ).export_report()
             return
 
         report_json = load_json(self.config.original_report)

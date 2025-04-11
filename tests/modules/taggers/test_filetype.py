@@ -1,5 +1,6 @@
 from surf.core.config import load_config
-from surf.core.report import SurfReport, SurfWarning
+from surf.core.pipeline_proxy import FakePipelineProxy
+from surf.core.report import SurfWarning
 from surf.taggers.filetype import FileTypeTagger, FileTypeTaggerConfig
 from tests.utils import create_temp_config
 
@@ -35,34 +36,29 @@ def test_filetype_tagger_config(tmp_path: str) -> None:
 def test_filetype_tagger() -> None:
     """Tests filtering warnings with keep_none set to True."""
     config = FileTypeTaggerConfig(category="filetype")
-    tagger = FileTypeTagger(config=config)
+    tagger = FileTypeTagger(pipeline=FakePipelineProxy(), config=config)
 
     warning = SurfWarning(**warning_args, file_path="test.py")
-    report = SurfReport(title="test", warnings=[warning])
-    category_tags = tagger.tag_warning(warning, report)
+    category_tags = tagger.tag_warning(warning)
     assert category_tags[0]["category"] == "filetype"
     assert category_tags[0]["tags"] == [".py"]
 
     warning = SurfWarning(**warning_args, file_path="test.py.js")
-    report = SurfReport(title="test", warnings=[warning])
-    category_tags = tagger.tag_warning(warning, report)
+    category_tags = tagger.tag_warning(warning)
     assert category_tags[0]["category"] == "filetype"
     assert category_tags[0]["tags"] == [".js"]
 
     warning = SurfWarning(**warning_args, file_path="test.")
-    report = SurfReport(title="test", warnings=[warning])
-    category_tags = tagger.tag_warning(warning, report)
+    category_tags = tagger.tag_warning(warning)
     assert category_tags[0]["category"] == "filetype"
     assert category_tags[0]["tags"] == ["."]
 
     warning = SurfWarning(**warning_args, file_path="test")
-    report = SurfReport(title="test", warnings=[warning])
-    category_tags = tagger.tag_warning(warning, report)
+    category_tags = tagger.tag_warning(warning)
     assert category_tags[0]["category"] == "filetype"
     assert category_tags[0]["tags"] == [""]
 
     warning = SurfWarning(**warning_args, file_path=None)
-    report = SurfReport(title="test", warnings=[warning])
-    category_tags = tagger.tag_warning(warning, report)
+    category_tags = tagger.tag_warning(warning)
     assert category_tags[0]["category"] == "filetype"
     assert category_tags[0]["tags"] == [""]

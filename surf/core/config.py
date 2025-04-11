@@ -6,14 +6,16 @@ import yaml
 from pydantic import BaseModel, Field, ValidationError
 
 from surf.core.exceptions import ConfigError
-from surf.core.module import ProprietaryConfig, SurfModule, SurfModuleConfig
+from surf.core.module import SurfModule
 from surf.utils.typing import (
     AccessorConfig,
     ExporterConfig,
     FilterConfig,
     FpmConfig,
     ImporterConfig,
+    ProprietaryConfig,
     SorterConfig,
+    SurfModuleConfig,
     TaggerConfig,
 )
 

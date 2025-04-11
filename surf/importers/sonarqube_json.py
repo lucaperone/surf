@@ -6,11 +6,12 @@ from pydantic import Field
 
 from surf.accessors.base import Accessor
 from surf.core.exceptions import EmptyReportError
-from surf.core.module import ProprietaryConfig
+from surf.core.pipeline_proxy import PipelineProxy
 from surf.core.report import SurfReport, SurfWarning
 from surf.importers.base import Importer
 from surf.utils.conversions import convert_import_severity
 from surf.utils.file_handlers import get_filename, load_json
+from surf.utils.typing import ProprietaryConfig
 
 logger = logging.getLogger(__name__)
 
@@ -26,8 +27,8 @@ class SonarQubeJsonImporter(Importer):
 
     config: SonarQubeJsonImporterConfig
 
-    def __init__(self, config: SonarQubeJsonImporterConfig) -> None:
-        super().__init__(config=config)
+    def __init__(self, pipeline: PipelineProxy, config: SonarQubeJsonImporterConfig) -> None:
+        super().__init__(pipeline=pipeline, config=config)
 
     @staticmethod
     def get_config_model() -> Type[ProprietaryConfig]:

@@ -2,6 +2,7 @@ import csv
 import os
 
 from surf.core.config import load_config
+from surf.core.pipeline_proxy import FakePipelineProxy
 from surf.exporters.defectdojo_csv import (
     DefectDojoCsvExporter,
     DefectDojoCsvExporterConfig,
@@ -37,14 +38,16 @@ def test_defectdojo_csv_exporter_config(tmp_path: str) -> None:
 
 
 def test_export(tmp_path: str) -> None:
+    pipeline = FakePipelineProxy()
+
     importer_config = SonarQubeJsonImporterConfig(file="tests/inputs/yavdb_sonarQube_os.json")
-    importer = SonarQubeJsonImporter(config=importer_config)
-    report = importer.import_report()
-    assert len(report.warnings) == 2
+    importer = SonarQubeJsonImporter(pipeline=pipeline, config=importer_config)
+    pipeline.report = importer.import_report()
+    assert len(pipeline.report.warnings) == 2
 
     exporter_config = DefectDojoCsvExporterConfig(output_file=f"{tmp_path}/test_export.csv")
-    exporter = DefectDojoCsvExporter(config=exporter_config)
-    exporter.export_report(report)
+    exporter = DefectDojoCsvExporter(pipeline=pipeline, config=exporter_config)
+    exporter.export_report()
     assert os.path.exists(f"{tmp_path}/test_export.csv")
     with open(f"{tmp_path}/test_export.csv", "r", newline="", encoding="utf-8") as csvfile:
         reader = csv.DictReader(csvfile)

@@ -1,4 +1,5 @@
 from surf.core.config import load_config
+from surf.core.pipeline_proxy import FakePipelineProxy
 from surf.core.report import Severity, SurfReport, SurfWarning
 from surf.sorters.severity import SeveritySorter, SeveritySorterConfig
 from tests.utils import create_temp_config
@@ -43,10 +44,10 @@ def test_severity_sorter_config(tmp_path: str) -> None:
 def test_default() -> None:
     """Tests sorting warnings by default."""
     config = SeveritySorterConfig()
-    sorter = SeveritySorter(config=config)
+    sorter = SeveritySorter(pipeline=FakePipelineProxy(), config=config)
 
     report = SurfReport(title="test", warnings=warnings)
-    report.warnings.sort(key=lambda warning: sorter.sort_key(warning, report))
+    report.warnings.sort(key=lambda warning: sorter.sort_key(warning))
 
     assert report.warnings[0].severity == Severity.HIGH
     assert report.warnings[1].severity == Severity.MEDIUM
@@ -57,10 +58,10 @@ def test_default() -> None:
 def test_asc_last() -> None:
     """Tests sorting warnings by ascending severity with None in last position."""
     config = SeveritySorterConfig(order="asc", none_position="last")
-    sorter = SeveritySorter(config=config)
+    sorter = SeveritySorter(pipeline=FakePipelineProxy(), config=config)
 
     report = SurfReport(title="test", warnings=warnings)
-    report.warnings.sort(key=lambda warning: sorter.sort_key(warning, report))
+    report.warnings.sort(key=lambda warning: sorter.sort_key(warning))
 
     assert report.warnings[0].severity == Severity.LOW
     assert report.warnings[1].severity == Severity.MEDIUM
@@ -71,10 +72,10 @@ def test_asc_last() -> None:
 def test_asc_first() -> None:
     """Tests sorting warnings by ascending severity with None in first position."""
     config = SeveritySorterConfig(order="asc", none_position="first")
-    sorter = SeveritySorter(config=config)
+    sorter = SeveritySorter(pipeline=FakePipelineProxy(), config=config)
 
     report = SurfReport(title="test", warnings=warnings)
-    report.warnings.sort(key=lambda warning: sorter.sort_key(warning, report))
+    report.warnings.sort(key=lambda warning: sorter.sort_key(warning))
 
     assert report.warnings[0].severity is None
     assert report.warnings[1].severity == Severity.LOW
@@ -85,10 +86,10 @@ def test_asc_first() -> None:
 def test_desc_last() -> None:
     """Tests sorting warnings by descending severity witn None in last position."""
     config = SeveritySorterConfig(order="desc", none_position="last")
-    sorter = SeveritySorter(config=config)
+    sorter = SeveritySorter(pipeline=FakePipelineProxy(), config=config)
 
     report = SurfReport(title="test", warnings=warnings)
-    report.warnings.sort(key=lambda warning: sorter.sort_key(warning, report))
+    report.warnings.sort(key=lambda warning: sorter.sort_key(warning))
 
     assert report.warnings[0].severity == Severity.HIGH
     assert report.warnings[1].severity == Severity.MEDIUM
@@ -99,10 +100,10 @@ def test_desc_last() -> None:
 def test_desc_first() -> None:
     """Tests sorting warnings by severity with None in first position."""
     config = SeveritySorterConfig(order="desc", none_position="first")
-    sorter = SeveritySorter(config=config)
+    sorter = SeveritySorter(pipeline=FakePipelineProxy(), config=config)
 
     report = SurfReport(title="test", warnings=warnings)
-    report.warnings.sort(key=lambda warning: sorter.sort_key(warning, report))
+    report.warnings.sort(key=lambda warning: sorter.sort_key(warning))
 
     assert report.warnings[0].severity is None
     assert report.warnings[1].severity == Severity.HIGH

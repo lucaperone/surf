@@ -2,6 +2,7 @@ import pytest
 
 from surf.core.config import load_config
 from surf.core.exceptions import EmptyReportError
+from surf.core.pipeline_proxy import FakePipelineProxy
 from surf.importers.snyk_opensource_json import (
     SnykOpenSourceJsonImporter,
     SnykOpenSourceJsonImporterConfig,
@@ -26,28 +27,28 @@ def test_snyk_opensource_json_importer_config(tmp_path: str) -> None:
 
 def test_single_project_import() -> None:
     config = SnykOpenSourceJsonImporterConfig(file="tests/inputs/jmb_snyk.json")
-    importer = SnykOpenSourceJsonImporter(config=config)
+    importer = SnykOpenSourceJsonImporter(pipeline=FakePipelineProxy(), config=config)
     report = importer.import_report()
     assert len(report.warnings) == 2
 
 
 def test_multiple_project_import() -> None:
     config = SnykOpenSourceJsonImporterConfig(file="tests/inputs/jmb_snyk_multiple.json")
-    importer = SnykOpenSourceJsonImporter(config=config)
+    importer = SnykOpenSourceJsonImporter(pipeline=FakePipelineProxy(), config=config)
     report = importer.import_report()
     assert len(report.warnings) == 4
 
 
 def test_empty_report() -> None:
     config = SnykOpenSourceJsonImporterConfig(file="tests/inputs/empty_report.json")
-    importer = SnykOpenSourceJsonImporter(config=config)
+    importer = SnykOpenSourceJsonImporter(pipeline=FakePipelineProxy(), config=config)
     with pytest.raises(EmptyReportError, match="Report file 'empty_report.json' is empty or invalid JSON."):
         importer.import_report()
 
 
 def test_no_vulnerabilities() -> None:
     config = SnykOpenSourceJsonImporterConfig(file="tests/inputs/no_argument.json")
-    importer = SnykOpenSourceJsonImporter(config=config)
+    importer = SnykOpenSourceJsonImporter(pipeline=FakePipelineProxy(), config=config)
     with pytest.raises(
         EmptyReportError,
         match="Invalid Snyk Open-Source JSON report format: missing 'vulnerabilities' key.  File: no_argument.json",
@@ -57,7 +58,7 @@ def test_no_vulnerabilities() -> None:
 
 def test_empty_vulnerabilities() -> None:
     config = SnykOpenSourceJsonImporterConfig(file="tests/inputs/empty_vulnerabilities.json")
-    importer = SnykOpenSourceJsonImporter(config=config)
+    importer = SnykOpenSourceJsonImporter(pipeline=FakePipelineProxy(), config=config)
     with pytest.raises(
         EmptyReportError, match="No warnings found in Snyk Open-Source JSON report: empty_vulnerabilities.json"
     ):

@@ -1,12 +1,11 @@
 import json
-from typing import Any, Dict, List, Optional, Type
+from typing import Any, Dict, List, Type
 
 from pydantic import Field
 
-from surf.accessors.base import Accessor
-from surf.core.module import ProprietaryConfig
-from surf.core.report import SurfReport
+from surf.core.pipeline_proxy import PipelineProxy
 from surf.exporters.base import Exporter
+from surf.utils.typing import ProprietaryConfig
 
 
 class SonarQubeJsonExporterConfig(ProprietaryConfig):
@@ -20,16 +19,16 @@ class SonarQubeJsonExporter(Exporter):
 
     config: SonarQubeJsonExporterConfig
 
-    def __init__(self, config: SonarQubeJsonExporterConfig):
-        super().__init__(config)
+    def __init__(self, pipeline: PipelineProxy, config: SonarQubeJsonExporterConfig):
+        super().__init__(pipeline=pipeline, config=config)
 
     @staticmethod
     def get_config_model() -> Type[ProprietaryConfig]:
         return SonarQubeJsonExporterConfig
 
-    def export_report(self, report: SurfReport, accessor: Optional[Accessor] = None) -> None:
+    def export_report(self) -> None:
         issues: List[Dict[str, Any]] = []
-        for warning in report.warnings:
+        for warning in self.pipeline.report.warnings:
             issue: Dict[str, Any] = {
                 "key": str(warning.unique_id),  # SonarQube uses string UUIDs
                 "component": warning.extra.get("component"),  # component, project

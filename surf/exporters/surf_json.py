@@ -1,11 +1,10 @@
-from typing import Optional, Type
+from typing import Type
 
 from pydantic import Field
 
-from surf.accessors.base import Accessor
-from surf.core.module import ProprietaryConfig
-from surf.core.report import SurfReport
+from surf.core.pipeline_proxy import PipelineProxy
 from surf.exporters.base import Exporter
+from surf.utils.typing import ProprietaryConfig
 
 
 class SurfJsonExporterConfig(ProprietaryConfig):
@@ -19,13 +18,13 @@ class SurfJsonExporter(Exporter):
 
     config: SurfJsonExporterConfig
 
-    def __init__(self, config: SurfJsonExporterConfig):
-        super().__init__(config)
+    def __init__(self, pipeline: PipelineProxy, config: SurfJsonExporterConfig):
+        super().__init__(pipeline=pipeline, config=config)
 
     @staticmethod
     def get_config_model() -> Type[ProprietaryConfig]:
         return SurfJsonExporterConfig
 
-    def export_report(self, report: SurfReport, accessor: Optional[Accessor] = None) -> None:
+    def export_report(self) -> None:
         with open(self.config.output_file, "w", encoding="utf-8") as f:
-            f.write(report.model_dump_json(indent=2))
+            f.write(self.pipeline.report.model_dump_json(indent=2))

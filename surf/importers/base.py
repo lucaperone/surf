@@ -2,16 +2,18 @@ from abc import abstractmethod
 from typing import Optional, Type
 
 from surf.accessors.base import Accessor
-from surf.core.module import ProprietaryConfig, SurfModule
+from surf.core.module import SurfModule
+from surf.core.pipeline_proxy import PipelineProxy
 from surf.core.report import SurfReport
+from surf.utils.typing import ProprietaryConfig
 
 
 class Importer(SurfModule):
     """Base class for SAST report importers."""
 
-    def __init__(self, config: ProprietaryConfig):
+    def __init__(self, pipeline: PipelineProxy, config: ProprietaryConfig):
         """Initializes the importer with a configuration."""
-        super().__init__(config=config)
+        super().__init__(pipeline=pipeline, config=config)
 
     @staticmethod
     @abstractmethod
