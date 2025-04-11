@@ -7,6 +7,8 @@ import net.bytebuddy.utility.JavaModule;
 
 import java.lang.instrument.Instrumentation;
 import java.security.ProtectionDomain;
+import java.util.function.Predicate;
+import java.util.regex.Pattern;
 
 /**
  * The main Java Agent class. Contains the premain method entry point.
@@ -86,16 +88,24 @@ public class TraceAgent {
                         className.startsWith("com.sun.") ||
                         className.startsWith("jdk.");
 
+                Predicate<String> classNameMatchesFilter = filter -> {
+                    String regex = ".*" + filter.replace("*", ".*") + ".*";
+                    Pattern pattern = Pattern.compile(regex);
+                    // System.err.println("[TraceAgent] Filter regex: " + regex + " for class: " +
+                    // className);
+                    return pattern.matcher(className).matches();
+                };
+
                 if (isJdkClass) {
                     // Only include JDK class if it specifically matches a filter prefix
                     // (Note: This might still hit the Java version check above if a filter matches
                     // an old JDK class)
-                    return config.hasFilters() && config.getFilterPrefixes().stream().anyMatch(className::startsWith);
+                    return config.hasFilters() && config.getFilters().stream().anyMatch(classNameMatchesFilter);
                 }
 
                 // If filters ARE provided, check if class matches
                 if (config.hasFilters()) {
-                    return config.getFilterPrefixes().stream().anyMatch(className::startsWith);
+                    return config.getFilters().stream().anyMatch(classNameMatchesFilter);
                 }
 
                 boolean RETURN_ALL = false;

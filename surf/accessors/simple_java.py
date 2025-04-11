@@ -41,9 +41,9 @@ class JavaAppAccessorConfig(ProprietaryConfig):
         description="Explicitly specify the system property name used to pass JVM args to the test process"
         "(e.g., 'argLine', 'org.gradle.jvmargs'). Overrides build_system_type and auto-detection.",
     )
-    agent_filter_prefixes: Optional[List[str]] = Field(
+    agent_filters: Optional[List[str]] = Field(
         None,
-        description="Optional list of package/class prefixes for the Java agent to trace"
+        description="Optional list of package/class filters for the Java agent to trace"
         "(e.g., ['com.mycompany', 'org.example.utils']).",
     )
 
@@ -97,14 +97,14 @@ class JavaAppAccessor(Accessor):
         options = []
         options.append(f"outputFile={self.output_path}")  # Pass output file path
 
-        if self.config.agent_filter_prefixes:
+        if self.config.agent_filters:
             # Pass each filter as a separate filter=... option
             # The Java agent will need to handle multiple filter options
-            for prefix in self.config.agent_filter_prefixes:
-                # Basic sanitization: remove commas/equals if present in prefix
-                safe_prefix = prefix.replace(",", "").replace("=", "")
-                if safe_prefix:
-                    options.append(f"filter={safe_prefix}")
+            for filter in self.config.agent_filters:
+                # Basic sanitization: remove commas/equals if present in filter
+                safe_filter = filter.replace(",", "").replace("=", "")
+                if safe_filter:
+                    options.append(f"filter={safe_filter}")
 
         agent_string = f"-javaagent:{self.agent_path}"
         if options:
@@ -240,9 +240,9 @@ if __name__ == "__main__":
     handler.setFormatter(formatter)
     logging.basicConfig(level=logging.DEBUG, handlers=[handler])
 
-    GRADLE = True
+    GRADLE = False
     OUTPUT = "../trace-dummy-gradle.json" if GRADLE else "../trace-dummy-maven.json"
-    OUTPUT = "../trace-beach.json"
+    # OUTPUT = "../trace-openmrs.json"
     try:
         config = None
         if GRADLE:
@@ -251,23 +251,23 @@ if __name__ == "__main__":
                 test_command=["gradle", "--no-daemon", "clean", "test"],
                 agent_jar_path="C:/dev/SURF/surf/surf/trace_runners/java/target/TraceAgent-1.0-SNAPSHOT.jar",
                 output_trace_file=OUTPUT,
-                agent_filter_prefixes=["com.example", "org.springframework"],
+                agent_filters=["com.example", "org.springframework"],
                 build_system_type="gradle",
                 jvm_arg_property="surf.javaagent.string",
             )
         else:
             config = JavaAppAccessorConfig(
                 target_app_path="C:/dev/SURF/dummy-maven",
-                test_command=["mvn", "test"],
+                test_command=["mvn", "clean", "test"],
                 agent_jar_path="C:/dev/SURF/surf/surf/trace_runners/java/target/TraceAgent-1.0-SNAPSHOT.jar",
                 output_trace_file=OUTPUT,
-                agent_filter_prefixes=["com.example", "org.springframework"],
+                agent_filters=["com.example", "org.springframework*BCryptPasswordEncoder"],
                 build_system_type="maven",
                 jvm_arg_property="argLine",
             )
 
-        config.target_app_path = "C:/dev/SURF/beach-7859-couchbase-offline-app/backend"
-        config.agent_filter_prefixes = ["demo.couchbaseOfflineApp"]
+        # config.target_app_path = "C:/dev/SURF/openmrs-core"
+        # config.agent_filters = ["demo.couchbaseOfflineApp"]
 
         accessor = JavaAppAccessor(config=config)
 
