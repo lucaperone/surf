@@ -2,13 +2,14 @@ import logging
 import subprocess
 import sys
 from pathlib import Path
-from typing import Dict, List, Literal, Optional, Type
+from typing import Dict, List, Literal, Optional, Type, cast
 
 from colorlog import ColoredFormatter
 from pydantic import Field, field_validator
 
 from surf.accessors.base import Accessor
 from surf.core.pipeline_proxy import FakePipelineProxy, PipelineProxy
+from surf.utils.file_handlers import load_json
 from surf.utils.typing import ProprietaryConfig
 
 logger = logging.getLogger(__name__)
@@ -157,7 +158,7 @@ class JavaAppAccessor(Accessor):
         logger.debug(f"Final execution command array: {final_command}")
         return final_command
 
-    def run_tests_with_trace(self) -> bool:
+    def run_tests_with_trace(self) -> List[str]:
         """
         Runs the target Java application's test suite with the tracing agent attached.
 
@@ -169,10 +170,10 @@ class JavaAppAccessor(Accessor):
             final_command = self._build_final_command()
         except FileNotFoundError as e:
             logger.error(f"Failed to prepare trace command: {e}")
-            return False
+            return []
         except Exception as e:
             logger.error(f"Unexpected error preparing trace command: {e}", exc_info=True)
-            return False
+            return []
 
         logger.info(f"Executing command: {' '.join(final_command)}")  # For display
         try:
@@ -205,22 +206,30 @@ class JavaAppAccessor(Accessor):
             if not self.output_path.is_file():
                 logger.error(f"Trace output file was not found after execution: {self.output_path}")
                 logger.error("Check STDERR above for potential Java agent errors or build failures.")
-                return False
+                return []
             else:
                 logger.info(f"Trace successfully generated: {self.output_path}")
                 # Optional: Basic check if file has content
                 if self.output_path.stat().st_size == 0:
                     logger.warning(f"Trace file {self.output_path} was created but is empty.")
-                return True
+
+                trace_data = load_json(str(self.output_path))
+                # Check if the data is a list of strings
+                if isinstance(trace_data, list) and all(isinstance(item, str) for item in trace_data):
+                    trace_data = cast(List[str], trace_data)  # Explicitly cast to List[str]
+                    return trace_data
+                else:
+                    logger.error(f"Trace file {self.output_path} does not contain a list of strings.")
+                    return []
 
         except FileNotFoundError as e:
             # Usually means the executable (mvn, gradlew, etc.) wasn't found
             logger.error(f"Error: Could not execute command. Executable not found? {e}")
-            return False
+            return []
         except Exception as e:
             # Catch any other unexpected errors during subprocess execution
             logger.error(f"Error during subprocess execution: {e}", exc_info=True)
-            return False
+            return []
 
 
 # Example usage / testing block

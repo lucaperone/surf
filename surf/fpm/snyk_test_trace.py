@@ -1,27 +1,45 @@
+import hashlib
 import json
+import logging
 import re
 import sqlite3
-from typing import Any, Dict, List, Literal, Optional, Type, TypedDict, cast
+import sys
+from typing import (
+    Any,
+    Dict,
+    List,
+    Literal,
+    Optional,
+    Type,
+    TypedDict,
+    cast,
+)
 
+from colorlog import ColoredFormatter
 from llama_cpp import (
     ChatCompletionRequestResponseFormat,
     Llama,
 )
 
-from surf.accessors.base import Accessor
-from surf.core.exceptions import ConfigError
-from surf.core.module import ProprietaryConfig
-from surf.core.report import SurfReport, SurfWarning
+from surf.core.exceptions import ConfigError, SurfException
+from surf.core.pipeline_proxy import PipelineProxy
+from surf.core.report import SurfWarning
 from surf.fpm.base import FPM
+from surf.utils.file_handlers import load_json
+from surf.utils.typing import ProprietaryConfig
 
-PROMPT = """
-I have at my disposition a list of method calls from a python application of the form (example):
+logger = logging.getLogger(__name__)
 
-```json
-["module.submodule.method", "module.submodule.subsubmodule.method"]
-```
 
-I need you to extract the method IDs of the same form from this description of a Snyk Open-Source vulnerability. Please format it as an array of JSON objects with three keys "module_name", "class_name", and "func_name", each filled with the correct value or left null. When possible extrapolate the full path of a method, here is an example: "Affected versions of this package are vulnerable to Regular Expression Denial of Service (ReDoS) via the `chars()` and `words()` methods in the `django.utils.text.Truncator` function." becomes:
+ROLE = """
+You are a helpful assistant that outputs in JSON.
+You are an expert in Snyk Open-Source vulnerabilities.
+Your goal is to extract the method IDs from the description of a Snyk Open-Source vulnerability.
+Please format it as an array of JSON objects with three keys "module_name", "class_name", and "func_name", each filled with the correct value or left null.
+When possible extrapolate the full id of a method.
+Here is a short example:
+For the description: "Affected versions of this package are vulnerable to Regular Expression Denial of Service (ReDoS) via the `chars()` and `words()` methods in the `django.utils.text.Truncator` function."
+You need to answer with:
 
 ```json
 [
@@ -38,9 +56,11 @@ I need you to extract the method IDs of the same form from this description of a
 ]
 ```
 
-If you're not 100% sure of your answer, you can answer with "null".
+If you're not sure of your answer, you can answer with "null".
+"""  # noqa: E501
 
-Here is the description:
+PROMPT = """
+Here is the description for the vulnerability{{package}}{{language}}, please extract the method IDs from it:
 
 ```md
 {{description}}
@@ -115,7 +135,7 @@ class SnykTestTraceConfig(ProprietaryConfig):
     max_retries: int = 3
     local_model_path: Optional[str] = None
     remote_model_token: Optional[str] = None  # NOTE: other remote fields tbd
-    llama_config: Optional[Dict[str, Any]] = None
+    llama_config: Optional[Dict[str, Any]] = None  # NOTE: "local_config" and "remote_config" for better separation?
     cache_path: str
     refresh_cache: Optional[bool] = False
     cache_invalid: Optional[bool] = True
@@ -125,30 +145,88 @@ class SnykTestTrace(FPM):
     """Scores warnings."""
 
     config: SnykTestTraceConfig
-    llm: Llama
+    llm: Optional[Llama]
     cache: ResponseCache
 
-    def __init__(self, config: SnykTestTraceConfig) -> None:
-        super().__init__(config=config)
-        if config.mode == "local":
-            if not config.local_model_path:
-                raise ConfigError("local_model_path is required in local mode")
-            self.llm = Llama(
-                model_path=config.local_model_path,
-                **config.llama_config if config.llama_config else {},
-            )
+    def __init__(self, pipeline: PipelineProxy, config: SnykTestTraceConfig) -> None:
+        super().__init__(pipeline=pipeline, config=config)
+
+        if self.pipeline and self.pipeline.accessor and hasattr(self.pipeline.accessor, "run_tests_with_trace"):
+            trace_data = self.pipeline.accessor.run_tests_with_trace()
+            if isinstance(trace_data, list) and all(isinstance(item, str) for item in trace_data):
+                # HACK: Bad OOP, run_test_with_trace() -> List[str] should be detected
+                self.trace = cast(List[str], trace_data)
+            else:
+                raise ConfigError(
+                    f"'{self.pipeline.accessor.__class__.__name__}': run_tests_with_trace() should return List[str]"
+                )
+        else:
+            raise ConfigError(f"Accessor '{self.pipeline.accessor.__class__.__name__}' does not support trace running.")
+
         self.cache: ResponseCache = ResponseCache(self.config.cache_path)
+        self.llm = None
 
     def __del__(self, **args: Any) -> None:
-        self.llm.close()
         self.cache.close()
+        if self.llm:
+            self.llm.close()
+
+    def _init_llm(self) -> None:
+        """Initialize the LLM model."""
+        if self.config.mode == "local":
+            if not self.config.local_model_path:
+                raise ConfigError("Local model path is required for local mode.")
+            self.llm = Llama(
+                model_path=self.config.local_model_path,
+                **config.llama_config if config.llama_config else {},
+            )
+        elif self.config.mode == "remote":
+            if not self.config.remote_model_token:
+                raise ConfigError("Remote model token is required for remote mode.")
+        elif self.config.mode == "cache-only":
+            pass
+        else:
+            raise ConfigError("Invalid mode. Choose 'local' or 'remote'.")
 
     @staticmethod
     def get_config_model() -> Type[ProprietaryConfig]:
         return SnykTestTraceConfig
 
-    def predict(self, warning: SurfWarning, report: SurfReport, accessor: Optional[Accessor] = None) -> float:
-        return 0.0
+    def predict(self, warning: SurfWarning) -> float:
+        description: Optional[str] = warning.description.split("\n## Remediation")[0]
+        if not description:
+            # TODO: count package matches
+            return 0.0
+
+        language: Optional[str] = warning.extra.get("language")
+        package: str = warning.extra.get("packageName", "").split(":")[0]
+        id: str = warning.extra.get("vuln_id_from_tool", hashlib.sha256(description.encode()).hexdigest())
+
+        method_ids = self._extract_method_ids(
+            id=id,
+            description=description,
+            package=package,
+            language=language,
+        )
+
+        if method_ids == INVALID_ANSWER or method_ids is None or len(method_ids) <= 0:
+            # TODO: count package matches
+            return 0.0  # package score if matches > 0, else 1.0 (or predefined 0 match score)
+
+        for method_id in method_ids:
+            if method_id["method_name"]:
+                # TODO: count method matches
+                return 0.0  # 0.0 if found, else continue
+            if method_id["class_name"]:
+                # TODO: count class matches
+                return 0.0  # class score if matches > 0, else continue
+            if method_id["module_name"] and method_id["module_name"] != package:
+                # TODO: count module matches, score with threshold ?
+                return 0.0  # module score if matches > 0, else continue
+            # TODO: count package matches
+            return 0.0  # package score if matches > 0, else 1.0 (or predefined 0 match score)
+
+        return 0.0  # Should never reach here
 
     def _return_invalid_answer(self, id: str) -> Literal["<INVALID_ANSWER>"]:
         """Returns the invalid answer constant and caches it."""
@@ -156,7 +234,9 @@ class SnykTestTrace(FPM):
             self.cache.set(id, INVALID_ANSWER)
         return INVALID_ANSWER
 
-    def extract_method_ids(self, id: str, description: str) -> Optional[List[MethodID]] | Literal["<INVALID_ANSWER>"]:
+    def _extract_method_ids(
+        self, id: str, description: str, package: Optional[str] = None, language: Optional[str] = None
+    ) -> Optional[List[MethodID]] | Literal["<INVALID_ANSWER>"]:
         """Extracts method IDs from the description using the LLM."""
         if not self.config.refresh_cache:
             cache = self.cache.get(id)
@@ -165,19 +245,28 @@ class SnykTestTrace(FPM):
             elif self.config.mode == "cache-only":
                 return None
 
+        if self.llm is None:
+            self._init_llm()
+
+        if self.llm is None:
+            raise SurfException("Failed to initialize the LLM.")
+
+        prompt = (
+            PROMPT.replace("{{description}}", description)
+            .replace("{{package}}", f" affecting the package `{package}`" if package else "")
+            .replace("{{language}}", f" written in `{language}`" if language else "")
+        )
+
         response = self.llm.create_chat_completion(
             messages=[
                 {
                     "role": "system",
-                    "content": (
-                        "You are a helpful assistant that outputs in JSON."
-                        "You are an expert in Snyk Open-Source vulnerabilities."
-                    ),
+                    "content": ROLE,
                 },
                 {
                     "role": "user",
-                    "content": f"{PROMPT.replace('{{description}}', description.split('\n## Remediation')[0])}",
-                },  # TODO: Add language to prompt NOTE: model seems to want to return two array elements
+                    "content": prompt,
+                },
             ],
             response_format=RESPONSE_FORMAT,
             temperature=0.0,
@@ -194,6 +283,7 @@ class SnykTestTrace(FPM):
         if not answer:
             return self._return_invalid_answer(id)
 
+        # FIXME: cache is full of empty arrays instad of <INVALID_ANSWER>
         json_search = re.search(r"\[(.*)\]", answer, re.DOTALL)
         json_string = ""
         if json_search:
@@ -221,16 +311,65 @@ class SnykTestTrace(FPM):
 
 
 if __name__ == "__main__":
-    MODEL_NAME = "capybarahermes-2.5-mistral-7b.Q8_0.gguf"
+    MODEL_NAME = "DeepSeek-Coder-V2-Lite-Instruct-Q6_K.gguf"
     config = SnykTestTraceConfig(
         local_model_path=f"C:/dev/SURF/surf/surf/fpm/models/{MODEL_NAME}",
         llama_config={
             "n_ctx": 0,
             "n_gpu_layers": -1,
-            "verbose": False,
+            "verbose": True,
         },
         cache_path=f"C:/dev/SURF/surf/surf/fpm/caches/{MODEL_NAME}-cache.db",
     )
-    fpm = SnykTestTrace(config=config)
-    print("1:", json.dumps(fpm.extract_method_ids("test", TEST_DESCRIPTION), indent=2))
-    print("2:", json.dumps(fpm.extract_method_ids("test_invalid", "There is nothing in this descripion"), indent=2))
+    fpm = SnykTestTrace(pipeline=None, config=config)  # type: ignore
+
+    formatter = ColoredFormatter(
+        "%(asctime)s - %(log_color)s%(levelname)s%(reset)s - %(message)s",
+        datefmt=None,
+        reset=True,
+        log_colors={
+            "DEBUG": "cyan",
+            "INFO": "green",
+            "WARNING": "yellow",
+            "ERROR": "red",
+            "CRITICAL": "red,bg_white",
+        },
+    )
+    handler = logging.StreamHandler(sys.stdout)
+    handler.setFormatter(formatter)
+    logging.basicConfig(level=logging.DEBUG, handlers=[handler])
+
+    test_report = load_json("../openmrs.json")
+    if not isinstance(test_report, list):
+        test_report = [test_report]
+    for project in test_report:
+        project_name = project.get("projectName", "unkown")
+        vulnerabilities = project.get("vulnerabilities", [])
+        n_vuln = len(vulnerabilities)
+        for i, vulnerability in enumerate(vulnerabilities):
+            description: Optional[str] = vulnerability.get("description").split("\n## Remediation")[0]
+            if not description:
+                logger.debug(f"Project '{project_name}' - Skipping vulnerability {i}/{n_vuln}")
+                continue
+
+            language: Optional[str] = vulnerability.get("language")
+            package: str = vulnerability.get("packageName", "").split(":")[0]
+            id: str = vulnerability.get("id", hashlib.sha256(description.encode()).hexdigest())
+            logger.debug(f"Project '{project_name}' - Processing vulnerability {i}/{n_vuln} - {id}")
+            method_ids = fpm._extract_method_ids(
+                id=id,
+                description=description,
+                package=package,
+                language=language,
+            )
+            output_data = {
+                "id": id,
+                "description": description,
+                "package": package,
+                "language": language,
+                "method_ids": method_ids,
+            }
+
+            with open("vulnerabilities_output.json", "a", encoding="utf-8") as outfile:
+                json.dump(output_data, outfile, ensure_ascii=False)
+                outfile.write("\n")
