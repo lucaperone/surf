@@ -8,6 +8,7 @@ from colorlog import ColoredFormatter
 from pydantic import Field, field_validator
 
 from surf.accessors.base import Accessor
+from surf.core.exceptions import SurfException
 from surf.core.pipeline_proxy import FakePipelineProxy, PipelineProxy
 from surf.utils.file_handlers import load_json
 from surf.utils.typing import ProprietaryConfig
@@ -21,7 +22,7 @@ DEFAULT_JVM_ARG_PROPERTIES: Dict[str, str] = {
 }
 
 
-class JavaAppAccessorConfig(ProprietaryConfig):
+class SimpleJavaAccessorConfig(ProprietaryConfig):
     """Configuration for the Java Application Accessor."""
 
     target_app_path: str = Field(..., description="Absolute path to the root of the target Java application.")
@@ -43,11 +44,6 @@ class JavaAppAccessorConfig(ProprietaryConfig):
         description="Explicitly specify the system property name used to pass JVM args to the test process"
         "(e.g., 'argLine', 'org.gradle.jvmargs'). Overrides build_system_type and auto-detection.",
     )
-    agent_filters: Optional[List[str]] = Field(
-        None,
-        description="Optional list of package/class filters for the Java agent to trace"
-        "(e.g., ['com.mycompany', 'org.example.utils']).",
-    )
 
     # --- Updated Pydantic V2 Validators ---
 
@@ -68,7 +64,7 @@ class JavaAppAccessorConfig(ProprietaryConfig):
         return v  # Return original value if not a string (or handle error)
 
 
-class JavaAppAccessor(Accessor):
+class SimpleJavaAccessor(Accessor):
     """
     Accessor for running Java application tests with a tracing Java Agent attached.
 
@@ -79,9 +75,13 @@ class JavaAppAccessor(Accessor):
     'org.gradle.jvmargs' for Gradle).
     """
 
-    config: JavaAppAccessorConfig
+    config: SimpleJavaAccessorConfig
+    target_path: Path
+    agent_path: Path
+    output_path: Path
+    filters: List[str]
 
-    def __init__(self, pipeline: PipelineProxy, config: JavaAppAccessorConfig) -> None:
+    def __init__(self, pipeline: PipelineProxy, config: SimpleJavaAccessorConfig) -> None:
         super().__init__(pipeline=pipeline, config=config)
         self.target_path = Path(self.config.target_app_path)
         self.agent_path = Path(self.config.agent_jar_path)
@@ -89,7 +89,7 @@ class JavaAppAccessor(Accessor):
 
     @staticmethod
     def get_config_model() -> Type[ProprietaryConfig]:
-        return JavaAppAccessorConfig
+        return SimpleJavaAccessorConfig
 
     def _build_agent_string(self) -> str:
         """Builds the -javaagent:/path/to/agent.jar=options string."""
@@ -99,14 +99,16 @@ class JavaAppAccessor(Accessor):
         options = []
         options.append(f"outputFile={self.output_path}")  # Pass output file path
 
-        if self.config.agent_filters:
-            # Pass each filter as a separate filter=... option
-            # The Java agent will need to handle multiple filter options
-            for filter in self.config.agent_filters:
-                # Basic sanitization: remove commas/equals if present in filter
-                safe_filter = filter.replace(",", "").replace("=", "")
-                if safe_filter:
-                    options.append(f"filter={safe_filter}")
+        if not self.filters:
+            raise SurfException("No filters provided for the Java agent.")
+
+        # Pass each filter as a separate filter=... option
+        # The Java agent will need to handle multiple filter options
+        for filter in self.filters:
+            # Basic sanitization: remove commas/equals if present in filter
+            safe_filter = filter.replace(",", "").replace("=", "")
+            if safe_filter:
+                options.append(f"filter={safe_filter}")
 
         agent_string = f"-javaagent:{self.agent_path}"
         if options:
@@ -158,7 +160,7 @@ class JavaAppAccessor(Accessor):
         logger.debug(f"Final execution command array: {final_command}")
         return final_command
 
-    def run_tests_with_trace(self) -> List[str]:
+    def run_tests_with_trace(self, filters: List[str]) -> List[str]:
         """
         Runs the target Java application's test suite with the tracing agent attached.
 
@@ -167,6 +169,7 @@ class JavaAppAccessor(Accessor):
         """
         logger.info(f"Initiating Java test trace for app at: {self.target_path}")
         try:
+            self.filters = filters
             final_command = self._build_final_command()
         except FileNotFoundError as e:
             logger.error(f"Failed to prepare trace command: {e}")
@@ -256,33 +259,34 @@ if __name__ == "__main__":
     try:
         config = None
         if GRADLE:
-            config = JavaAppAccessorConfig(
+            config = SimpleJavaAccessorConfig(
                 target_app_path="C:/dev/SURF/dummy-gradle",
                 test_command=["gradle", "--no-daemon", "clean", "test"],
                 agent_jar_path="C:/dev/SURF/surf/surf/trace_runners/java/target/TraceAgent-1.0-SNAPSHOT.jar",
                 output_trace_file=OUTPUT,
-                agent_filters=["com.example", "org.springframework"],
                 build_system_type="gradle",
                 jvm_arg_property="surf.javaagent.string",
             )
         else:
-            config = JavaAppAccessorConfig(
+            config = SimpleJavaAccessorConfig(
                 target_app_path="C:/dev/SURF/dummy-maven",
                 test_command=["mvn", "clean", "test"],
                 agent_jar_path="C:/dev/SURF/surf/surf/trace_runners/java/target/TraceAgent-1.0-SNAPSHOT.jar",
                 output_trace_file=OUTPUT,
-                agent_filters=["com.example", "org.springframework*BCryptPasswordEncoder"],
                 build_system_type="maven",
                 jvm_arg_property="argLine",
             )
 
         config.target_app_path = "C:/dev/SURF/openmrs-core"
-        config.agent_filters = ["demo.couchbaseOfflineApp"]
 
-        accessor = JavaAppAccessor(pipeline=FakePipelineProxy(), config=config)
+        filters = ["com.example", "org.springframework"]
+        filters = ["com.example", "org.springframework*BCryptPasswordEncoder"]
+        filters = ["demo.couchbaseOfflineApp"]
+
+        accessor = SimpleJavaAccessor(pipeline=FakePipelineProxy(), config=config)
 
         logger.info("--- Starting Accessor Run ---")
-        success = accessor.run_tests_with_trace()
+        success = accessor.run_tests_with_trace(filters)
         logger.info("--- Accessor Run Finished ---")
 
         if success:

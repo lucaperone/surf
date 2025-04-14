@@ -14,6 +14,7 @@ from typing import (
     TypedDict,
     cast,
 )
+import uuid
 
 from colorlog import ColoredFormatter
 from llama_cpp import (
@@ -88,6 +89,22 @@ TEST_DESCRIPTION = "## Overview\n[rack](https://rack.github.io/) is a minimal, m
 INVALID_ANSWER: Literal["<INVALID_ANSWER>"] = "<INVALID_ANSWER>"
 
 
+class Filters(TypedDict):
+    package_pattern: Optional[re.Pattern[str]]
+    module_pattern: Optional[re.Pattern[str]]
+    class_pattern: Optional[re.Pattern[str]]
+    method_pattern: Optional[re.Pattern[str]]
+
+
+def empty_filters() -> Filters:
+    return {
+        "package_pattern": None,
+        "module_pattern": None,
+        "class_pattern": None,
+        "method_pattern": None,
+    }
+
+
 class MethodID(TypedDict):
     module_name: Optional[str]
     class_name: Optional[str]
@@ -111,24 +128,24 @@ class ResponseCache:
     def get(self, id: str) -> Optional[List[MethodID]] | Literal["<INVALID_ANSWER>"]:
         self.cursor.execute("SELECT response FROM responses WHERE id = ?", (id,))
         result = self.cursor.fetchone()
+        if not result:
+            return None
+
+        result = result[0]
         if result == INVALID_ANSWER:
             return INVALID_ANSWER
 
-        if result:
-            return cast(List[MethodID], json.loads(result[0]))
-        else:
-            return None
+        return cast(List[MethodID], json.loads(result))
 
     def set(self, id: str, response: str) -> None:
-        json_response = json.dumps(response)
-        self.cursor.execute("REPLACE INTO responses (id, response) VALUES (?, ?)", (id, json_response))
+        self.cursor.execute("REPLACE INTO responses (id, response) VALUES (?, ?)", (id, response))
         self.conn.commit()
 
     def close(self) -> None:
         self.conn.close()
 
 
-class SnykTestTraceConfig(ProprietaryConfig):
+class SnykTestTraceFpmConfig(ProprietaryConfig):
     """Configuration for Snyk Test Trace FPM."""
 
     mode: Literal["local", "remote", "cache-only"] = "local"
@@ -139,32 +156,27 @@ class SnykTestTraceConfig(ProprietaryConfig):
     cache_path: str
     refresh_cache: Optional[bool] = False
     cache_invalid: Optional[bool] = True
+    temperature: float = 0.0
 
 
-class SnykTestTrace(FPM):
+class SnykTestTraceFpm(FPM):
     """Scores warnings."""
 
-    config: SnykTestTraceConfig
+    config: SnykTestTraceFpmConfig
     llm: Optional[Llama]
     cache: ResponseCache
+    trace: Optional[List[str]]
+    filters: Optional[Dict[uuid.UUID, List[Filters]]]
+    method_ids: Optional[Dict[uuid.UUID, Optional[List[MethodID]] | Literal["<INVALID_ANSWER>"]]]
 
-    def __init__(self, pipeline: PipelineProxy, config: SnykTestTraceConfig) -> None:
+    def __init__(self, pipeline: PipelineProxy, config: SnykTestTraceFpmConfig) -> None:
         super().__init__(pipeline=pipeline, config=config)
-
-        if self.pipeline and self.pipeline.accessor and hasattr(self.pipeline.accessor, "run_tests_with_trace"):
-            trace_data = self.pipeline.accessor.run_tests_with_trace()
-            if isinstance(trace_data, list) and all(isinstance(item, str) for item in trace_data):
-                # HACK: Bad OOP, run_test_with_trace() -> List[str] should be detected
-                self.trace = cast(List[str], trace_data)
-            else:
-                raise ConfigError(
-                    f"'{self.pipeline.accessor.__class__.__name__}': run_tests_with_trace() should return List[str]"
-                )
-        else:
-            raise ConfigError(f"Accessor '{self.pipeline.accessor.__class__.__name__}' does not support trace running.")
 
         self.cache: ResponseCache = ResponseCache(self.config.cache_path)
         self.llm = None
+        self.trace = None
+        self.filters = None
+        self.method_ids = None
 
     def __del__(self, **args: Any) -> None:
         self.cache.close()
@@ -190,24 +202,16 @@ class SnykTestTrace(FPM):
 
     @staticmethod
     def get_config_model() -> Type[ProprietaryConfig]:
-        return SnykTestTraceConfig
+        return SnykTestTraceFpmConfig
 
     def predict(self, warning: SurfWarning) -> float:
-        description: Optional[str] = warning.description.split("\n## Remediation")[0]
-        if not description:
-            # TODO: count package matches
-            return 0.0
+        if not self.trace:
+            self._compute_trace()
 
-        language: Optional[str] = warning.extra.get("language")
-        package: str = warning.extra.get("packageName", "").split(":")[0]
-        id: str = warning.extra.get("vuln_id_from_tool", hashlib.sha256(description.encode()).hexdigest())
+        if not self.trace:
+            raise SurfException("Failed to compute the trace.")
 
-        method_ids = self._extract_method_ids(
-            id=id,
-            description=description,
-            package=package,
-            language=language,
-        )
+        return 0.0
 
         if method_ids == INVALID_ANSWER or method_ids is None or len(method_ids) <= 0:
             # TODO: count package matches
@@ -257,62 +261,169 @@ class SnykTestTrace(FPM):
             .replace("{{language}}", f" written in `{language}`" if language else "")
         )
 
-        response = self.llm.create_chat_completion(
-            messages=[
-                {
-                    "role": "system",
-                    "content": ROLE,
-                },
-                {
-                    "role": "user",
-                    "content": prompt,
-                },
-            ],
-            response_format=RESPONSE_FORMAT,
-            temperature=0.0,
-        )
+        for attempt in range(self.config.max_retries):
+            logger.debug(f"Attempt {attempt + 1}/{self.config.max_retries}")
+            response = self.llm.create_chat_completion(
+                messages=[
+                    {
+                        "role": "system",
+                        "content": ROLE,
+                    },
+                    {
+                        "role": "user",
+                        "content": prompt,
+                    },
+                ],
+                response_format=RESPONSE_FORMAT,
+                temperature=self.config.temperature,
+            )
 
-        if isinstance(response, Dict):
-            try:
-                answer = response["choices"][0]["message"]["content"]
-            except KeyError:
-                return self._return_invalid_answer(id)
-        else:
-            return self._return_invalid_answer(id)
-
-        if not answer:
-            return self._return_invalid_answer(id)
-
-        # FIXME: cache is full of empty arrays instad of <INVALID_ANSWER>
-        json_search = re.search(r"\[(.*)\]", answer, re.DOTALL)
-        json_string = ""
-        if json_search:
-            json_string = f"[\n{json_search.group(1)}\n]"
-        else:
-            return self._return_invalid_answer(id)
-
-        try:
-            json_obj = json.loads(json_string)
-
-            # Validate that json_obj fits the List[MethodID] type
-            if isinstance(json_obj, list) and all(
-                isinstance(item, dict)
-                and set(item.keys()) == {"module_name", "class_name", "method_name"}
-                and all(isinstance(item[key], (str, type(None))) for key in item)
-                for item in json_obj
-            ):
-                json_obj = cast(List[MethodID], json_obj)
-                self.cache.set(id, json_string)
-                return json_obj
+            if isinstance(response, Dict):
+                try:
+                    answer = response["choices"][0]["message"]["content"]
+                except KeyError:
+                    continue
             else:
-                return self._return_invalid_answer(id)
-        except json.JSONDecodeError:
-            return self._return_invalid_answer(id)
+                continue
+
+            if not answer or answer == "[]":
+                continue
+
+            json_search = re.search(r"\[(.*)\]", answer, re.DOTALL)
+            json_string = ""
+            if json_search:
+                if not json_search.group(1):
+                    continue
+                json_string = f"[\n{json_search.group(1)}\n]"
+            else:
+                continue
+
+            try:
+                json_obj = json.loads(json_string)
+
+                # Validate that json_obj fits the List[MethodID] type
+                if isinstance(json_obj, list) and all(
+                    isinstance(item, dict)
+                    and set(item.keys()) == {"module_name", "class_name", "method_name"}
+                    and all(isinstance(item[key], (str, type(None))) for key in item)
+                    for item in json_obj
+                ):
+                    json_obj = cast(List[MethodID], json_obj)
+                    self.cache.set(id, json_string)
+                    return json_obj
+                else:
+                    continue
+            except json.JSONDecodeError:
+                continue
+        return self._return_invalid_answer(id)
+
+    def _compute_method_ids(self) -> None:
+        self.method_ids = {}
+        for warning in self.pipeline.report.warnings:
+            description: Optional[str] = warning.description.split("\n## Remediation")[0]
+            if not description:
+                self.method_ids[warning.unique_id] = None
+                continue
+            id: str = warning.extra.get("vuln_id_from_tool", hashlib.sha256(description.encode()).hexdigest())
+
+            language: Optional[str] = warning.extra.get("language")
+            package: str = warning.extra.get("packageName", "").split(":")[0]
+
+            self.method_ids[warning.unique_id] = self._extract_method_ids(
+                id=id,
+                description=description,
+                package=package,
+                language=language,
+            )
+
+    def _compute_filters(self) -> None:
+        """Computes the filters based on the pipeline and config."""
+        if not self.method_ids:
+            self._compute_method_ids()
+
+        if not self.method_ids:
+            raise SurfException("Failed to compute method IDs")
+
+        self.filters = {}
+        for warning in self.pipeline.report.warnings:
+            package_name = warning.extra.get("packageName", "").split(":")[0]
+            if not package_name:
+                continue
+
+            method_ids = self.method_ids[warning.unique_id]
+            basic_filters = empty_filters()
+            basic_filters["package_pattern"] = re.compile(f"{package_name}.*")
+            if not method_ids or method_ids == INVALID_ANSWER:
+                self.filters[warning.unique_id] = [basic_filters]
+                continue
+
+            method_ids_filters: List[Filters] = []
+            for method_id in method_ids:
+                pattern = re.escape(package_name)
+                method_id_filters: Filters = basic_filters.copy()
+
+                if method_id["module_name"] and package_name not in method_id["module_name"]:
+                    pattern = f"({re.escape(method_id['module_name'])}|{re.escape(package_name)})"
+                    method_id_filters["module_pattern"] = re.compile(pattern + ".*")
+
+                pattern += ".*"
+
+                if method_id["class_name"]:
+                    pattern += re.escape(method_id["class_name"])
+                    pattern += ".*"
+                    method_id_filters["class_pattern"] = re.compile(pattern)
+
+                if method_id["method_name"]:
+                    pattern += re.escape(method_id["method_name"])
+                    pattern += ".*"
+                    method_id_filters["method_pattern"] = re.compile(pattern)
+                method_ids_filters.append(method_id_filters)
+
+            self.filters[warning.unique_id] = method_ids_filters
+
+    def _compute_trace(self) -> None:
+        """Computes the trace based on the pipeline and config."""
+        if not self.filters:
+            self._compute_filters()
+
+        if not self.filters:
+            raise SurfException("Failed to compute filters")
+
+        if (
+            not self.pipeline
+            or not self.pipeline.accessor
+            or not hasattr(self.pipeline.accessor, "run_tests_with_trace")
+        ):
+            raise ConfigError(f"'{self.pipeline.accessor.__class__.__name__}' does not support trace running.")
+
+        trace_filters: List[str] = []
+        for filters in self.filters.values():
+            for filter in filters:
+                if not filter["package_pattern"]:
+                    continue
+
+                trace_filters.append(
+                    str(
+                        filter["module_pattern"].pattern
+                        if filter["module_pattern"]
+                        else filter["package_pattern"].pattern
+                    )
+                )
+
+        trace_data = self.pipeline.accessor.run_tests_with_trace(trace_filters)
+
+        if not isinstance(trace_data, list) or not all(isinstance(item, str) for item in trace_data):
+            raise ConfigError(
+                f"'{self.pipeline.accessor.__class__.__name__}': run_tests_with_trace() should return List[str]"
+            )
+
+        # HACK: Bad OOP, run_test_with_trace() -> List[str] should be detected
+        self.trace = cast(List[str], trace_data)
 
 
 if __name__ == "__main__":
     MODEL_NAME = "DeepSeek-Coder-V2-Lite-Instruct-Q6_K.gguf"
-    config = SnykTestTraceConfig(
+    config = SnykTestTraceFpmConfig(
         local_model_path=f"C:/dev/SURF/surf/surf/fpm/models/{MODEL_NAME}",
         llama_config={
             "n_ctx": 0,
@@ -321,7 +432,7 @@ if __name__ == "__main__":
         },
         cache_path=f"C:/dev/SURF/surf/surf/fpm/caches/{MODEL_NAME}-cache.db",
     )
-    fpm = SnykTestTrace(pipeline=None, config=config)  # type: ignore
+    fpm = SnykTestTraceFpm(pipeline=None, config=config)  # type: ignore
 
     formatter = ColoredFormatter(
         "%(asctime)s - %(log_color)s%(levelname)s%(reset)s - %(message)s",
@@ -338,8 +449,10 @@ if __name__ == "__main__":
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(formatter)
     logging.basicConfig(level=logging.DEBUG, handlers=[handler])
+    output_data = []
 
     test_report = load_json("../openmrs.json")
+    fpm.filters = {}
     if not isinstance(test_report, list):
         test_report = [test_report]
     for project in test_report:
@@ -349,27 +462,61 @@ if __name__ == "__main__":
         for i, vulnerability in enumerate(vulnerabilities):
             description: Optional[str] = vulnerability.get("description").split("\n## Remediation")[0]
             if not description:
-                logger.debug(f"Project '{project_name}' - Skipping vulnerability {i}/{n_vuln}")
+                logger.debug(f"Project '{project_name}' - Skipping vulnerability {i+1}/{n_vuln}")
                 continue
 
             language: Optional[str] = vulnerability.get("language")
             package: str = vulnerability.get("packageName", "").split(":")[0]
             id: str = vulnerability.get("id", hashlib.sha256(description.encode()).hexdigest())
-            logger.debug(f"Project '{project_name}' - Processing vulnerability {i}/{n_vuln} - {id}")
+            logger.debug(f"Project '{project_name}' - Processing vulnerability {i+1}/{n_vuln} - {id}")
+
             method_ids = fpm._extract_method_ids(
                 id=id,
                 description=description,
                 package=package,
                 language=language,
             )
-            output_data = {
-                "id": id,
-                "description": description,
-                "package": package,
-                "language": language,
-                "method_ids": method_ids,
-            }
 
-            with open("vulnerabilities_output.json", "a", encoding="utf-8") as outfile:
-                json.dump(output_data, outfile, ensure_ascii=False)
-                outfile.write("\n")
+            filters = {}
+            if not method_ids or method_ids == INVALID_ANSWER:
+                filters[id] = {"package": re.compile(f"{package}.*")}
+                continue
+
+            method_ids_filters: List[Filters] = []
+            for method_id in method_ids:
+                pattern = re.escape(package)
+                method_id_filters: Filters = {"package_pattern": re.compile(pattern + ".*"), **empty_filters()}
+
+                if method_id["module_name"] and method_id["module_name"] != package:
+                    pattern = f"({re.escape(method_id['module_name'])}|{re.escape(package)})"
+                    method_id_filters["module_pattern"] = re.compile(pattern + ".*")
+
+                pattern += ".*"
+
+                if method_id["class_name"]:
+                    pattern += re.escape(method_id["class_name"])
+                    pattern += ".*"
+                    method_id_filters["class_pattern"] = re.compile(pattern)
+
+                if method_id["method_name"]:
+                    pattern += re.escape(method_id["method_name"])
+                    pattern += ".*"
+                    method_id_filters["method_pattern"] = re.compile(pattern)
+                method_ids_filters.append(method_id_filters)
+
+            output_data.append(
+                {
+                    "id": id,
+                    "description": description,
+                    "package": package,
+                    "language": language,
+                    "method_ids": method_ids,
+                    "filters": [{k: str(v) for k, v in f.items()} for f in method_ids_filters],
+                }
+            )
+
+            fpm.filters[uuid.uuid4()] = method_ids_filters
+
+    fpm._compute_trace()
+    with open("ids_and_filters.json", "w", encoding="utf-8") as outfile:
+        json.dump(output_data, outfile, ensure_ascii=False, indent=2)

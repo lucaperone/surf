@@ -89,11 +89,10 @@ public class TraceAgent {
                         className.startsWith("jdk.");
 
                 Predicate<String> classNameMatchesFilter = filter -> {
-                    String regex = ".*" + filter.replace("*", ".*") + ".*";
-                    Pattern pattern = Pattern.compile(regex);
+                    Pattern pattern = Pattern.compile(filter);
                     // System.err.println("[TraceAgent] Filter regex: " + regex + " for class: " +
                     // className);
-                    return pattern.matcher(className).matches();
+                    return pattern.matcher(className).find();
                 };
 
                 if (isJdkClass) {
