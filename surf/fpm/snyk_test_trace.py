@@ -205,11 +205,14 @@ class SnykTestTraceFpm(FPM):
         return SnykTestTraceFpmConfig
 
     def predict(self, warning: SurfWarning) -> float:
-        if not self.trace:
+        if self.trace is None:
             self._compute_trace()
 
-        if not self.trace:
+        if self.trace is None:
             raise SurfException("Failed to compute the trace.")
+
+        if self.trace == []:
+            return 0.0
 
         return 0.0
 
@@ -338,10 +341,10 @@ class SnykTestTraceFpm(FPM):
 
     def _compute_filters(self) -> None:
         """Computes the filters based on the pipeline and config."""
-        if not self.method_ids:
+        if self.method_ids is None:
             self._compute_method_ids()
 
-        if not self.method_ids:
+        if self.method_ids is None:
             raise SurfException("Failed to compute method IDs")
 
         self.filters = {}
@@ -352,18 +355,18 @@ class SnykTestTraceFpm(FPM):
 
             method_ids = self.method_ids[warning.unique_id]
             basic_filters = empty_filters()
-            basic_filters["package_pattern"] = re.compile(f"{package_name}.*")
+            basic_filters["package_pattern"] = re.compile(f"{re.escape(package_name + ".")}.*")
             if not method_ids or method_ids == INVALID_ANSWER:
                 self.filters[warning.unique_id] = [basic_filters]
                 continue
 
             method_ids_filters: List[Filters] = []
             for method_id in method_ids:
-                pattern = re.escape(package_name)
+                pattern = re.escape(package_name + ".")
                 method_id_filters: Filters = basic_filters.copy()
 
                 if method_id["module_name"] and package_name not in method_id["module_name"]:
-                    pattern = f"({re.escape(method_id['module_name'])}|{re.escape(package_name)})"
+                    pattern = f"({re.escape(method_id['module_name'])}|{re.escape(package_name)}){re.escape(".")}"
                     method_id_filters["module_pattern"] = re.compile(pattern + ".*")
 
                 pattern += ".*"
@@ -383,10 +386,10 @@ class SnykTestTraceFpm(FPM):
 
     def _compute_trace(self) -> None:
         """Computes the trace based on the pipeline and config."""
-        if not self.filters:
+        if self.filters is None:
             self._compute_filters()
 
-        if not self.filters:
+        if self.filters is None:
             raise SurfException("Failed to compute filters")
 
         if (
@@ -410,6 +413,8 @@ class SnykTestTraceFpm(FPM):
                     )
                 )
 
+        trace_filters = list(set(trace_filters))
+
         trace_data = self.pipeline.accessor.run_tests_with_trace(trace_filters)
 
         if not isinstance(trace_data, list) or not all(isinstance(item, str) for item in trace_data):
@@ -419,6 +424,9 @@ class SnykTestTraceFpm(FPM):
 
         # HACK: Bad OOP, run_test_with_trace() -> List[str] should be detected
         self.trace = cast(List[str], trace_data)
+
+        if self.trace == []:
+            logger.warning("Trace is empty.")
 
 
 if __name__ == "__main__":

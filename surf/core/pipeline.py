@@ -37,7 +37,7 @@ class Pipeline:
         self.accessor = accessor_class(self.proxy, self.config.accessor.config)
 
     def _import(self) -> SurfReport:
-        self.logger.info("Import phase")
+        self.logger.info("==| Import phase |==")
         self.logger.info(f"Importing report with '{self.config.importer.module}'")
         module_name, class_name = self.config.importer.module.rsplit(".", 1)
         module = importlib.import_module(module_name)
@@ -46,7 +46,7 @@ class Pipeline:
         return importer.import_report()
 
     def _tag(self, report: SurfReport) -> SurfReport:
-        self.logger.info("Tagging phase")
+        self.logger.info("==| Tagging phase |==")
         taggers_config = self.config.taggers
         if not taggers_config or len(taggers_config) == 0:
             self.logger.warning("No taggers specified in the configuration file, skipping tagging phase.")
@@ -64,7 +64,7 @@ class Pipeline:
         return report
 
     def _fpm(self, report: SurfReport) -> SurfReport:
-        self.logger.info("False-positive mitigation phase")
+        self.logger.info("==| False-positive mitigation phase |==")
         fpms_config = self.config.fpm
         if not fpms_config or len(fpms_config) == 0:
             self.logger.warning("No FPM modules specified in the configuration file, skipping FPM phase.")
@@ -93,7 +93,7 @@ class Pipeline:
         return report
 
     def _filter(self, report: SurfReport) -> SurfReport:
-        self.logger.info("Filtering phase")
+        self.logger.info("==| Filtering phase |==")
         filters_config = self.config.filters
         if not filters_config or len(filters_config) == 0:
             self.logger.warning("No filters specified in the configuration file, skipping filtering phase.")
@@ -116,7 +116,7 @@ class Pipeline:
         return report
 
     def _sort(self, report: SurfReport) -> SurfReport:
-        self.logger.info("Sorting phase")
+        self.logger.info("==| Sorting phase |==")
         sorter_config = self.config.sorter
         if not sorter_config:
             self.logger.warning("No sorters specified in the configuration file, skipping sorting phase.")
@@ -132,7 +132,7 @@ class Pipeline:
         return report
 
     def _export(self) -> None:
-        self.logger.info("Export phase")
+        self.logger.info("==| Export phase |==")
         exporters_config = self.config.exporters
         if not exporters_config or len(exporters_config) == 0:
             self._default_export()

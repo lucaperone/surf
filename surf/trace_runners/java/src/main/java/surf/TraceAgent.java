@@ -1,49 +1,69 @@
 package surf;
 
+import java.lang.instrument.Instrumentation;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.ProtectionDomain;
+import java.util.Collections; // For empty list
+import java.util.List;
+import java.util.function.Predicate;
+import java.util.regex.Pattern;
+// Example using Jackson for JSON parsing (add dependency to pom.xml)
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import net.bytebuddy.ClassFileVersion;
 import net.bytebuddy.agent.builder.AgentBuilder;
 import net.bytebuddy.description.type.TypeDescription;
 import net.bytebuddy.utility.JavaModule;
 
-import java.lang.instrument.Instrumentation;
-import java.security.ProtectionDomain;
-import java.util.function.Predicate;
-import java.util.regex.Pattern;
-
-/**
- * The main Java Agent class. Contains the premain method entry point.
- */
 public class TraceAgent {
 
-    /**
-     * JVM hook to dynamically change bytecode, specified in MANIFEST.MF.
-     *
-     * @param agentArgs Agent command line arguments.
-     * @param inst      Instrumentation instance.
-     */
+    private static List<String> loadedFilters = Collections.emptyList(); // Store loaded filters
+
     public static void premain(String agentArgs, Instrumentation inst) {
         System.err.println("[TraceAgent] Initializing TraceAgent...");
         System.err.println("[TraceAgent] Agent arguments: " + (agentArgs == null ? "None" : agentArgs));
 
         // 1. Parse arguments
         final AgentConfig config = new AgentConfig(agentArgs);
-        TracerRecorder.setConfig(config); // Make config available to recorder
+        TracerRecorder.setConfig(config);
 
-        // 2. Setup Byte Buddy AgentBuilder
+        // --- Load Filters from JSON ---
+        Path filtersFilePath = config.getFiltersFilePath();
+        if (filtersFilePath != null) {
+            try {
+                if (Files.exists(filtersFilePath)) {
+                    // Example using Jackson (ensure dependency is added)
+                    ObjectMapper mapper = new ObjectMapper();
+                    loadedFilters = mapper.readValue(filtersFilePath.toFile(), new TypeReference<List<String>>() {
+                    });
+                    System.err.println("[TraceAgent] Successfully loaded " + loadedFilters.size() + " filters from "
+                            + filtersFilePath);
+                } else {
+                    System.err
+                            .println("[TraceAgent] WARNING: Filters file specified but not found: " + filtersFilePath);
+                }
+            } catch (Exception e) {
+                System.err.println("[TraceAgent] ERROR: Failed to read or parse filters file '" + filtersFilePath
+                        + "': " + e.getMessage());
+                // Decide if you want to proceed without filters or halt.
+                // loadedFilters will remain emptyList.
+            }
+        } else {
+            System.err.println("[TraceAgent] No filters file specified in agent arguments.");
+        }
+        // --- End Load Filters ---
+
+        // 2. Setup Byte Buddy AgentBuilder (Pass loadedFilters to typeMatcher)
         new AgentBuilder.Default()
-                // Select classes to instrument based on config filters
-                .type(typeMatcher(config))
-                // Apply the transformation using MethodTraceTransformer
+                .type(typeMatcher(loadedFilters)) // Pass the loaded list
                 .transform(new MethodTraceTransformer(config))
-                // Optional: Add listeners for debugging transformation process
-                .with(AgentBuilder.Listener.StreamWriting.toSystemError().withErrorsOnly())
-                .with(AgentBuilder.Listener.StreamWriting.toSystemError().withTransformationsOnly())
-                // Install the agent
+                // .with(AgentBuilder.Listener.StreamWriting.toSystemError().withErrorsOnly())
+                // .with(AgentBuilder.Listener.StreamWriting.toSystemError().withTransformationsOnly())
                 .installOn(inst);
 
-        // 3. Register shutdown hook (already done within TracerRecorder via setConfig
-        // potentially,
-        // but doing it here ensures it happens after config is parsed and set)
+        // 3. Register shutdown hook (remains the same)
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             System.err.println("[TraceAgent] JVM shutting down hook triggered. Writing trace...");
             TracerRecorder.writeTraceToFile();
@@ -53,63 +73,60 @@ public class TraceAgent {
         System.err.println("[TraceAgent] Agent initialized successfully.");
     }
 
-    /**
-     * Creates a Byte Buddy ElementMatcher to select classes based on filter
-     * prefixes.
-     */
-    private static AgentBuilder.RawMatcher typeMatcher(AgentConfig config) {
+    private static AgentBuilder.RawMatcher typeMatcher(final List<String> filters) {
         return new AgentBuilder.RawMatcher() {
             @Override
             public boolean matches(TypeDescription typeDescription, ClassLoader classLoader, JavaModule module,
                     Class<?> classBeingRedefined, ProtectionDomain protectionDomain) {
                 String className = typeDescription.getName();
 
-                // Basic exclusions: Never instrument agent's own classes or Byte Buddy classes
                 if (className.startsWith("surf.") || className.startsWith("net.bytebuddy.")) {
                     return false;
                 }
 
-                // Get the class file version from the type description
                 ClassFileVersion classFileVersion = typeDescription.getClassFileVersion();
-
-                // Check if the version is known and less than Java 7 (version 51)
                 if (classFileVersion != null && classFileVersion.isLessThan(ClassFileVersion.JAVA_V7)) {
-                    // Log a warning and skip instrumentation for this class
-                    System.err.println(
-                            "[TraceAgent] WARNING: Skipping instrumentation for class compiled with Java version < 7 ("
-                                    + classFileVersion.getMajorVersion() + "): " + className);
-                    return false; // Do not match/instrument this class
+                    // System.err.println(
+                    // "[TraceAgent] WARNING: Skipping instrumentation for class compiled with Java
+                    // version < 7 ("
+                    // + classFileVersion.getMajorVersion() + "): " + className);
+                    return false;
                 }
 
-                // Exclude common noisy JDK packages unless explicitly requested by a filter
                 boolean isJdkClass = className.startsWith("java.") ||
                         className.startsWith("javax.") ||
                         className.startsWith("sun.") ||
                         className.startsWith("com.sun.") ||
                         className.startsWith("jdk.");
 
+                // Use the passed 'filters' list directly
                 Predicate<String> classNameMatchesFilter = filter -> {
-                    Pattern pattern = Pattern.compile(filter);
-                    // System.err.println("[TraceAgent] Filter regex: " + regex + " for class: " +
-                    // className);
-                    return pattern.matcher(className).find();
+                    // Consider if you need regex or simple startsWith here
+                    // Using regex as per original code:
+                    try {
+                        Pattern pattern = Pattern.compile(filter);
+                        return pattern.matcher(className).find();
+                    } catch (java.util.regex.PatternSyntaxException e) {
+                        System.err.println("[TraceAgent] WARNING: Invalid regex pattern in filters file: '" + filter
+                                + "'. Skipping this pattern.");
+                        return false;
+                    }
                 };
 
                 if (isJdkClass) {
-                    // Only include JDK class if it specifically matches a filter prefix
-                    // (Note: This might still hit the Java version check above if a filter matches
-                    // an old JDK class)
-                    return config.hasFilters() && config.getFilters().stream().anyMatch(classNameMatchesFilter);
+                    // Only include JDK if it matches a filter from the list
+                    return !filters.isEmpty() && filters.stream().anyMatch(classNameMatchesFilter);
                 }
 
-                // If filters ARE provided, check if class matches
-                if (config.hasFilters()) {
-                    return config.getFilters().stream().anyMatch(classNameMatchesFilter);
+                // If filters ARE provided (list is not empty), check if class matches
+                if (!filters.isEmpty()) {
+                    return filters.stream().anyMatch(classNameMatchesFilter);
                 }
 
-                boolean RETURN_ALL = false;
-
-                return RETURN_ALL && !isJdkClass;
+                // If filters list is empty, decide default behavior (e.g., instrument nothing
+                // non-JDK)
+                boolean instrumentNonJdkWithoutFilters = false; // Set your desired default
+                return instrumentNonJdkWithoutFilters; // Return false if no filters and not instrumenting by default
             }
         };
     }

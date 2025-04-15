@@ -11,7 +11,7 @@ from surf.core.pipeline import Pipeline
 def setup_logging(level: int) -> None:
     """Configures logging for the application with color support."""
     formatter = ColoredFormatter(
-        "%(asctime)s - %(log_color)s%(levelname)s%(reset)s - %(message)s",
+        "%(asctime)s - [%(log_color)s%(levelname)s%(reset)s] - %(message)s",
         datefmt=None,
         reset=True,
         log_colors={

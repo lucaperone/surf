@@ -22,7 +22,7 @@ class SimplePythonAccessorConfig(ProprietaryConfig):
     target_app_path: str = Field(..., description="Path to the target application.")
     target_python_path: str = Field(..., description="Path to the Python executable.")
     pytest_arguments: str = Field(..., description="Arguments for pytest.")
-    output_trace_file: Optional[str] = Field("./trace.json", description="Path to the output trace file (JSON).")
+    trace_file: Optional[str] = Field("./trace.json", description="Path to the output trace file (JSON).")
 
 
 class SimplePythonAccessor(Accessor):
@@ -96,7 +96,7 @@ class SimplePythonAccessor(Accessor):
                 str(script_path),  # The path to trace_runner_template.py
                 f"--pytest-arguments={pytest_arguments}",
                 "--output-file",
-                str(self.config.output_trace_file),
+                str(self.config.trace_file),
                 "--filter-prefixes",
                 "jinja2.",
                 # "yaml",
@@ -132,11 +132,11 @@ class SimplePythonAccessor(Accessor):
 
             # --- Verify Success ---
             # Primary success condition: Did the output file get created?
-            output_file_path = Path(self.config.target_app_path, self.config.output_trace_file or "trace.json")
+            output_file_path = Path(self.config.target_app_path, self.config.trace_file or "trace.json")
             if not output_file_path.is_file():
                 logger.error(
                     f"Error: Trace runner completed, but the expected output file was not found: "
-                    f"{self.config.output_trace_file}",
+                    f"{self.config.trace_file}",
                 )
                 # Check tracer's stderr above for clues.
                 return False
@@ -149,7 +149,7 @@ class SimplePythonAccessor(Accessor):
                 )
                 # Decide if this constitutes failure based on your needs
 
-            logger.debug(f"Trace successfully generated: {self.config.output_trace_file}")
+            logger.debug(f"Trace successfully generated: {self.config.trace_file}")
             return True  # Indicate success
 
         except FileNotFoundError as e:
@@ -174,7 +174,7 @@ if __name__ == "__main__":
             target_app_path=app_path,
             target_python_path=target_python_path,
             pytest_arguments=pytest_arguments,
-            output_trace_file=trace_output,
+            trace_file=trace_output,
         ),
     )
 

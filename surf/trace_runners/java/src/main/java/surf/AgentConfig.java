@@ -1,18 +1,12 @@
 package surf;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 
-/**
- * Simple configuration holder for the TraceAgent.
- * Parses arguments passed via the -javaagent command line.
- * Example args:
- * "outputFile=/path/to/trace.json,filter=com.mypackage,filter=org.another.prefix"
- */
 public class AgentConfig {
 
-    private String outputFile = "java_trace.json"; // Default output file name
-    private final List<String> filters = new ArrayList<>();
+    private String outputFile = "java_trace.json";
+    private String filtersFile = null;
 
     public AgentConfig(String agentArgs) {
         if (agentArgs != null && !agentArgs.trim().isEmpty()) {
@@ -24,12 +18,8 @@ public class AgentConfig {
                     String value = parts[1].trim();
                     if ("outputFile".equalsIgnoreCase(key) && !value.isEmpty()) {
                         this.outputFile = value;
-                    } else if ("filter".equalsIgnoreCase(key) && !value.isEmpty()) {
-                        // Ensure filters end with '.' to avoid partial matches like 'com.my' matching
-                        // 'com.myother'
-                        // Or handle this matching logic more carefully later.
-                        // For simplicity now, just add the prefix.
-                        this.filters.add(value);
+                    } else if ("filtersFile".equalsIgnoreCase(key) && !value.isEmpty()) { // New check
+                        this.filtersFile = value;
                     }
                 }
             }
@@ -44,42 +34,21 @@ public class AgentConfig {
         return outputFile;
     }
 
-    public List<String> getFilters() {
-        return filters;
+    // New getter for the filters file path
+    public String getFiltersFile() {
+        return filtersFile;
     }
 
-    public boolean hasFilters() {
-        return !filters.isEmpty();
-    }
-
-    // Check if a given class name should be considered for instrumentation based on
-    // filters
-    public boolean shouldInstrumentClass(String className) {
-        if (!hasFilters()) {
-            // If no filters, potentially instrument everything non-JDK/non-Agent?
-            // For simplicity, let's require filters for now to avoid instrumenting too
-            // much.
-            // Or, default to instrumenting project code (requires knowing project structure
-            // - hard for agent)
-            // Let's default to NOT instrumenting if no filters are provided. User must
-            // specify.
-            // Alternatively, instrument ONLY if filters are provided and match.
-            return false; // Default: Don't instrument if no filters specified
-        }
-        // Check if class name starts with any of the filter prefixes
-        for (String prefix : filters) {
-            if (className.startsWith(prefix)) {
-                return true;
-            }
-        }
-        return false;
+    // Method to get Path object, handles null
+    public Path getFiltersFilePath() {
+        return (this.filtersFile != null) ? Paths.get(this.filtersFile) : null;
     }
 
     @Override
     public String toString() {
         return "AgentConfig{" +
                 "outputFile='" + outputFile + '\'' +
-                ", filters=" + filters +
+                ", filtersFile='" + filtersFile + '\'' +
                 '}';
     }
 }
