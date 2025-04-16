@@ -10,20 +10,21 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.UUID; // Import UUID
 import java.util.concurrent.ConcurrentHashMap;
 import java.lang.management.ManagementFactory; // Import ManagementFactory
 
 /**
  * Static class responsible for recording method calls and writing the trace
  * file.
+ * Generates unique filenames using PID and UUID to avoid overwrites.
  */
 public class TracerRecorder {
 
     private static AgentConfig config = null; // Set by TraceAgent.premain
-    // Use a thread-safe Set suitable for high concurrency from multiple
-    // instrumented threads
     private static final Set<String> calledMethods = ConcurrentHashMap.newKeySet();
     private static String pid = "unknown_pid"; // Store PID
+    private static String instanceUuid = "unknown_uuid"; // Store unique ID for this agent instance
 
     public static void setConfig(AgentConfig agentConfig) {
         config = agentConfig;
@@ -34,8 +35,11 @@ public class TracerRecorder {
             System.err.println("[TracerRecorder] Warning: Could not determine PID. Using default 'unknown_pid'. "
                     + e.getMessage());
         }
+        // Generate unique ID for this specific agent instance/JVM invocation
+        instanceUuid = UUID.randomUUID().toString();
+
         // Log config for debugging (agent output goes to stderr usually)
-        System.err.println("[TracerRecorder] Configured: " + config + " | PID: " + pid);
+        System.err.println("[TracerRecorder] Configured: " + config + " | PID: " + pid + " | UUID: " + instanceUuid);
     }
 
     /**
@@ -54,15 +58,16 @@ public class TracerRecorder {
         calledMethods.add(methodId);
 
         // Optional: Log calls as they happen (VERY verbose, use for debugging only)
-        // System.err.println("[TracerRecorder PID: " + pid + "] Call recorded: " +
-        // methodId);
+        // System.err.println("[TracerRecorder PID: " + pid + " UUID: " + instanceUuid +
+        // "] Call recorded: " + methodId);
     }
 
     /**
-     * Creates a PID-specific filename based on the original configured path.
-     * Example: /path/to/trace.json -> /path/to/trace_12345.json
+     * Creates a unique filename based on the original configured path, PID, and
+     * instance UUID.
+     * Example: /path/to/trace.json -> /path/to/trace_12345_uuid-string-here.json
      */
-    private static Path getPidSpecificOutputPath(String originalPath) {
+    private static Path getUniqueOutputPath(String originalPath) {
         Path path = Paths.get(originalPath);
         String originalFilename = path.getFileName().toString();
         String baseName;
@@ -76,42 +81,44 @@ public class TracerRecorder {
             baseName = originalFilename; // No extension
         }
 
-        String pidFilename = baseName + "_" + pid + extension;
-        return path.getParent() != null ? path.getParent().resolve(pidFilename) : Paths.get(pidFilename);
+        // Append both PID and UUID for guaranteed uniqueness per instance
+        String uniqueFilename = baseName + "_" + pid + "_" + instanceUuid + extension;
+        return path.getParent() != null ? path.getParent().resolve(uniqueFilename) : Paths.get(uniqueFilename);
     }
 
     /**
-     * Writes the collected method identifiers to the configured output file (with
-     * PID suffix).
+     * Writes the collected method identifiers to a unique output file (with PID and
+     * UUID suffix).
      * Typically called from a JVM shutdown hook.
      */
     public static void writeTraceToFile() {
         if (config == null) {
-            System.err
-                    .println("[TracerRecorder PID: " + pid + "] Error: Agent config not set. Cannot write trace file.");
+            System.err.println("[TracerRecorder PID: " + pid + " UUID: " + instanceUuid
+                    + "] Error: Agent config not set. Cannot write trace file.");
             return;
         }
         String originalOutputFile = config.getOutputFile();
         if (originalOutputFile == null || originalOutputFile.trim().isEmpty()) {
-            System.err.println("[TracerRecorder PID: " + pid + "] Error: Output file path is not configured.");
+            System.err.println("[TracerRecorder PID: " + pid + " UUID: " + instanceUuid
+                    + "] Error: Output file path is not configured.");
             return;
         }
 
-        // Generate PID-specific path
-        Path pidOutputPath = getPidSpecificOutputPath(originalOutputFile);
-        String pidOutputFilePath = pidOutputPath.toString();
+        // Generate unique path using PID and UUID
+        Path uniqueOutputPath = getUniqueOutputPath(originalOutputFile);
+        String uniqueOutputFilePath = uniqueOutputPath.toString();
 
         // Sort methods for consistent output
         Set<String> sortedMethods = new TreeSet<>(calledMethods); // Use TreeSet for sorting
 
         if (sortedMethods.isEmpty()) {
-            System.err.println("[TracerRecorder PID: " + pid
-                    + "] No methods recorded, skipping writing empty trace file: " + pidOutputFilePath);
+            System.err.println("[TracerRecorder PID: " + pid + " UUID: " + instanceUuid
+                    + "] No methods recorded, skipping writing empty trace file: " + uniqueOutputFilePath);
             return;
         }
 
-        System.err.println("[TracerRecorder PID: " + pid + "] Writing " + sortedMethods.size()
-                + " unique method calls to " + pidOutputFilePath);
+        System.err.println("[TracerRecorder PID: " + pid + " UUID: " + instanceUuid + "] Writing "
+                + sortedMethods.size() + " unique method calls to " + uniqueOutputFilePath);
 
         // Manually create JSON array string to avoid adding JSON library dependency
         StringBuilder jsonBuilder = new StringBuilder();
@@ -128,18 +135,19 @@ public class TracerRecorder {
         }
         jsonBuilder.append("\n]");
 
-        try (BufferedWriter writer = Files.newBufferedWriter(pidOutputPath, // Use PID-specific path
+        try (BufferedWriter writer = Files.newBufferedWriter(uniqueOutputPath, // Use unique path
                 StandardOpenOption.CREATE,
                 StandardOpenOption.TRUNCATE_EXISTING)) {
             writer.write(jsonBuilder.toString());
-            System.err.println("[TracerRecorder PID: " + pid + "] Successfully wrote trace file: " + pidOutputFilePath);
+            System.err.println("[TracerRecorder PID: " + pid + " UUID: " + instanceUuid
+                    + "] Successfully wrote trace file: " + uniqueOutputFilePath);
         } catch (IOException e) {
-            System.err.println("[TracerRecorder PID: " + pid + "] Error writing trace file '" + pidOutputFilePath
-                    + "': " + e.getMessage());
+            System.err.println("[TracerRecorder PID: " + pid + " UUID: " + instanceUuid + "] Error writing trace file '"
+                    + uniqueOutputFilePath + "': " + e.getMessage());
             e.printStackTrace(System.err);
         } catch (Exception e) {
-            System.err.println(
-                    "[TracerRecorder PID: " + pid + "] Unexpected error writing trace file: " + e.getMessage());
+            System.err.println("[TracerRecorder PID: " + pid + " UUID: " + instanceUuid
+                    + "] Unexpected error writing trace file: " + e.getMessage());
             e.printStackTrace(System.err);
         }
     }

@@ -4,6 +4,7 @@ import logging
 import re
 import sqlite3
 import sys
+import uuid
 from typing import (
     Any,
     Dict,
@@ -14,7 +15,6 @@ from typing import (
     TypedDict,
     cast,
 )
-import uuid
 
 from colorlog import ColoredFormatter
 from llama_cpp import (
@@ -470,13 +470,13 @@ if __name__ == "__main__":
         for i, vulnerability in enumerate(vulnerabilities):
             description: Optional[str] = vulnerability.get("description").split("\n## Remediation")[0]
             if not description:
-                logger.debug(f"Project '{project_name}' - Skipping vulnerability {i+1}/{n_vuln}")
+                logger.debug(f"Project '{project_name}' - Skipping vulnerability {i + 1}/{n_vuln}")
                 continue
 
             language: Optional[str] = vulnerability.get("language")
             package: str = vulnerability.get("packageName", "").split(":")[0]
             id: str = vulnerability.get("id", hashlib.sha256(description.encode()).hexdigest())
-            logger.debug(f"Project '{project_name}' - Processing vulnerability {i+1}/{n_vuln} - {id}")
+            logger.debug(f"Project '{project_name}' - Processing vulnerability {i + 1}/{n_vuln} - {id}")
 
             method_ids = fpm._extract_method_ids(
                 id=id,

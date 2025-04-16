@@ -1,28 +1,26 @@
+import glob
 import json
 import logging
+import os
 import subprocess
 import sys
-from pathlib import Path
 import threading
-import glob
-import os
-from typing import Dict, List, Literal, Optional, Type, cast
+from pathlib import Path
+from typing import IO, Dict, List, Literal, Type
 
 from colorlog import ColoredFormatter
 from pydantic import Field, field_validator
 
 from surf.accessors.base import Accessor
-from surf.core.exceptions import SurfException
 from surf.core.pipeline_proxy import FakePipelineProxy, PipelineProxy
-
 from surf.utils.typing import ProprietaryConfig
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_JVM_ARG_PROPERTIES: Dict[str, str] = {
-    "maven": "argLine",  # Used by Surefire/Failsafe plugins
-    "gradle": "org.gradle.jvmargs",  # Standard Gradle test JVM args property
-    "unknown": "surf.jvm.args",  # Default if type unknown, requires user build config
+    "maven": "argLine",
+    "gradle": "org.gradle.jvmargs",
+    "unknown": "surf.jvm.args",
 }
 
 
@@ -79,7 +77,7 @@ class SimpleJavaAccessorConfig(ProprietaryConfig):
 class SimpleJavaAccessor(Accessor):
     """
     Accessor for running Java application tests with a tracing Java Agent attached.
-    Handles merging trace files from multiple JVM processes.
+    Handles merging uniquely named (PID+UUID) trace files from multiple JVM processes.
     """
 
     config: SimpleJavaAccessorConfig
@@ -151,11 +149,11 @@ class SimpleJavaAccessor(Accessor):
         return final_command
 
     def _merge_trace_files(self) -> List[str]:
-        """Finds PID-specific trace files, merges them, writes the final file, and cleans up."""
+        """Finds unique PID-UUID trace files, merges them, writes the final file, and cleans up."""
         merged_methods: set[str] = set()
         trace_dir = self.output_path.parent
-        base_name = self.output_path.stem  # Name without extension
-        extension = self.output_path.suffix  # Extension with dot
+        base_name = self.output_path.stem
+        extension = self.output_path.suffix
 
         # Construct glob pattern, e.g., /path/to/java_trace_*.json
         glob_pattern = str(trace_dir / f"{base_name}_*{extension}")
@@ -165,7 +163,6 @@ class SimpleJavaAccessor(Accessor):
 
         if not temp_trace_files:
             logger.warning("No temporary trace files found to merge.")
-            # Write an empty list to the final file if none were generated
             try:
                 with open(self.output_path, "w", encoding="utf-8") as f:
                     json.dump([], f)
@@ -180,10 +177,20 @@ class SimpleJavaAccessor(Accessor):
         for temp_file_path_str in temp_trace_files:
             temp_file_path = Path(temp_file_path_str)
             try:
+                if temp_file_path.stat().st_size == 0:
+                    logger.warning(f"Skipping empty temporary trace file: {temp_file_path}")
+                    if self.config.delete_temp_trace_files:
+                        try:
+                            os.remove(temp_file_path)
+                            logger.debug(f"Deleted empty temporary trace file: {temp_file_path}")
+                        except OSError as e_del:
+                            logger.warning(f"Could not delete empty temporary trace file {temp_file_path}: {e_del}")
+                    continue
+
                 with open(temp_file_path, "r", encoding="utf-8") as tf:
                     methods = json.load(tf)
                     if isinstance(methods, list):
-                        merged_methods.update(methods)  # Add methods to set
+                        merged_methods.update(methods)
                         processed_files_count += 1
                     else:
                         logger.warning(f"Skipping invalid trace file (not a list): {temp_file_path}")
@@ -208,19 +215,20 @@ class SimpleJavaAccessor(Accessor):
         # Write the final merged file
         try:
             with open(self.output_path, "w", encoding="utf-8") as f:
-                json.dump(sorted_merged_methods, f, indent=2)  # Use indent for readability
+                json.dump(sorted_merged_methods, f, indent=2)
             logger.info(
-                f"Successfully merged {processed_files_count} trace files ({len(sorted_merged_methods)} unique methods) into: {self.output_path}"
+                f"Successfully merged {processed_files_count} trace files"
+                f"({len(sorted_merged_methods)} unique methods) into: {self.output_path}"
             )
             return sorted_merged_methods
         except IOError as e:
             logger.error(f"Failed to write final merged trace file {self.output_path}: {e}")
-            return []  # Return empty on failure to write final file
+            return []
 
     def run_tests_with_trace(self, filters: List[str]) -> List[str]:
         """
         Runs the target Java application's test suite with the tracing agent attached,
-        then merges the resulting trace files.
+        then merges the resulting uniquely named trace files.
 
         Args:
             filters: A list of class/package name patterns to trace.
@@ -235,7 +243,7 @@ class SimpleJavaAccessor(Accessor):
         try:
             filters_file.parent.mkdir(parents=True, exist_ok=True)
             with open(filters_file, "w", encoding="utf-8") as f:
-                json.dump(filters, f)
+                json.dump(filters, f, indent=2)
             logger.debug(f"Successfully wrote {len(filters)} filters to {filters_file}")
 
             final_command = self._build_final_command()
@@ -266,7 +274,8 @@ class SimpleJavaAccessor(Accessor):
                 errors="replace",
             )
 
-            def stream_reader(pipe, log_level):
+            def stream_reader(pipe: IO[str], log_level: int) -> None:
+                """Reads from a subprocess stream and logs the output."""
                 try:
                     while True:
                         line = pipe.readline()
@@ -289,7 +298,7 @@ class SimpleJavaAccessor(Accessor):
             timeout_seconds = 14400
             try:
                 process.wait(timeout=timeout_seconds)
-                process_return_code = process.returncode  # Store actual return code
+                process_return_code = process.returncode
             except subprocess.TimeoutExpired:
                 logger.error(f"Subprocess timed out after {timeout_seconds} seconds. Terminating...")
                 process.terminate()
@@ -299,40 +308,30 @@ class SimpleJavaAccessor(Accessor):
                     logger.error("Subprocess did not terminate gracefully. Killing...")
                     process.kill()
                 logger.error("Subprocess terminated due to timeout.")
-                return []  # Return empty on timeout
+                merged_trace_data = self._merge_trace_files()
+                return merged_trace_data
 
             stdout_thread.join(timeout=5)
             stderr_thread.join(timeout=5)
 
             logger.info(f"Test process finished with exit code: {process_return_code}")
 
-            # --- Merge Trace Files ---
-            # Merge happens regardless of test success/failure, as long as the process ran
             merged_trace_data = self._merge_trace_files()
-            # --- End Merge ---
 
-            # Optional: Check process return code after merging
             if process_return_code != 0:
-                logger.error(
-                    f"Test subprocess exited with non-zero code: {process_return_code}. Trace data may be incomplete."
+                logger.warning(
+                    f"Test subprocess exited with non-zero code: {process_return_code}."
+                    "Trace data may be incomplete but was merged."
                 )
-                # Decide if you want to return merged data even on test failure
-                # return merged_trace_data # Or return [] based on your needs
 
-            if self.config.delete_trace_file and self.output_path.exists():
-                try:
-                    self.output_path.unlink()
-                    logger.debug(f"Deleted trace file: {self.output_path}")
-                except OSError as e:
-                    logger.warning(f"Could not delete trace file {self.output_path}: {e}")
-
-            return merged_trace_data  # Return the merged data
+            return merged_trace_data
 
         except (FileNotFoundError, Exception) as e:
             logger.error(f"Error executing or monitoring subprocess: {e}", exc_info=True)
             if "process" in locals() and process.poll() is None:
                 process.kill()
-            return []
+            merged_trace_data = self._merge_trace_files()
+            return merged_trace_data
         finally:
             if filters_file.exists() and self.config.delete_filters_file:
                 try:
@@ -342,7 +341,6 @@ class SimpleJavaAccessor(Accessor):
                     logger.warning(f"Could not remove temporary filters file {filters_file}: {e}")
 
 
-# Example usage / testing block
 if __name__ == "__main__":
     formatter = ColoredFormatter(
         "%(asctime)s - %(log_color)s%(levelname)s%(reset)s - %(message)s",
@@ -360,44 +358,48 @@ if __name__ == "__main__":
     handler.setFormatter(formatter)
     logging.basicConfig(level=logging.DEBUG, handlers=[handler])
 
-    GRADLE = False
-    OUTPUT = "../trace-dummy-gradle.json" if GRADLE else "../trace-dummy-maven.json"
+    IS_GRADLE = False
+    FINAL_OUTPUT_FILE = "../trace-dummy-gradle-merged.json" if IS_GRADLE else "../trace-dummy-maven-merged.json"
 
     try:
         config = None
-        if GRADLE:
+        if IS_GRADLE:
             config = SimpleJavaAccessorConfig(
                 target_app_path="C:/dev/SURF/dummy-gradle",
                 test_command=["gradle", "--no-daemon", "clean", "test"],
                 agent_jar_path="C:/dev/SURF/surf/surf/trace_runners/java/target/TraceAgent-1.0-SNAPSHOT.jar",
                 filters_file="C:/dev/SURF/filters.json",
-                trace_file=OUTPUT,
+                trace_file=FINAL_OUTPUT_FILE,
+                delete_temp_trace_files=False,
+                delete_filters_file=False,
                 build_system_type="gradle",
-                jvm_arg_property="surf.javaagent.string",  # Custom property example
+                jvm_arg_property="surf.javaagent.string",
             )
         else:
+            # Example Maven config (adjust paths as needed)
             config = SimpleJavaAccessorConfig(
                 target_app_path="C:/dev/SURF/dummy-maven",
                 test_command=["mvn", "clean", "test"],
                 agent_jar_path="C:/dev/SURF/surf/surf/trace_runners/java/target/TraceAgent-1.0-SNAPSHOT.jar",
                 filters_file="C:/dev/SURF/filters.json",
-                trace_file=OUTPUT,
+                trace_file=FINAL_OUTPUT_FILE,
+                delete_temp_trace_files=False,
+                delete_filters_file=False,
                 build_system_type="maven",
-                jvm_arg_property="argLine",  # Standard Maven Surefire property
+                jvm_arg_property="argLine",
             )
 
-        filters = ["com.example", "org.dummy"]  # Example filters
+        filters = ["com.example", "org.dummy"]
 
         accessor = SimpleJavaAccessor(pipeline=FakePipelineProxy(), config=config)
-
         logger.info("--- Starting Accessor Run ---")
         merged_data = accessor.run_tests_with_trace(filters)
         logger.info("--- Accessor Run Finished ---")
 
-        if merged_data:  # Check if the returned list is not empty
-            print(f"\nAccessor run successful. Merged {len(merged_data)} unique methods into: {OUTPUT}")
-        elif Path(OUTPUT).exists():  # Check if file exists even if list is empty
-            print(f"\nAccessor run completed. Merged trace file created (may be empty): {OUTPUT}")
+        if merged_data:
+            print(f"\nAccessor run successful. Merged {len(merged_data)} unique methods into: {FINAL_OUTPUT_FILE}")
+        elif Path(FINAL_OUTPUT_FILE).exists():
+            print(f"\nAccessor run completed. Merged trace file created (may be empty): {FINAL_OUTPUT_FILE}")
         else:
             print("\nAccessor run failed or produced no trace data. Check logs above.")
 
