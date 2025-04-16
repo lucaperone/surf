@@ -365,8 +365,11 @@ class SnykTestTraceFpm(FPM):
                 pattern = re.escape(package_name + ".")
                 method_id_filters: Filters = basic_filters.copy()
 
-                if method_id["module_name"] and package_name not in method_id["module_name"]:
-                    pattern = f"({re.escape(method_id['module_name'])}|{re.escape(package_name)}){re.escape(".")}"
+                if method_id["module_name"] and package_name != method_id["module_name"]:
+                    if package_name in method_id["module_name"]:
+                        pattern = re.escape(method_id["module_name"] + ".")
+                    else:
+                        pattern = f"({re.escape(method_id['module_name'])}|{re.escape(package_name)}){re.escape(".")}"
                     method_id_filters["module_pattern"] = re.compile(pattern + ".*")
 
                 pattern += ".*"
