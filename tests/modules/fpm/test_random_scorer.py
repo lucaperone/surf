@@ -40,5 +40,7 @@ def test_predicting_fpm_score(tmp_path: str) -> None:
     """Tests that the model can predict a valid score."""
 
     fpm = RandomScorerFpm(pipeline=FakePipelineProxy(), config=RandomScorerFpmConfig(seed="Testingiscool"))
-    assert fpm.predict(SurfWarning(**warning_args)) >= 0.0
-    assert fpm.predict(SurfWarning(**warning_args)) <= 1.0
+    score = fpm.predict(SurfWarning(**warning_args))
+    assert score is not None
+    assert score >= 0.0
+    assert score <= 1.0

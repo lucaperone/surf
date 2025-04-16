@@ -1,6 +1,7 @@
 import hashlib
 import json
 import logging
+import math
 import re
 import sqlite3
 import sys
@@ -11,6 +12,7 @@ from typing import (
     List,
     Literal,
     Optional,
+    Set,
     Type,
     TypedDict,
     cast,
@@ -27,6 +29,7 @@ from surf.core.pipeline_proxy import PipelineProxy
 from surf.core.report import SurfWarning
 from surf.fpm.base import FPM
 from surf.utils.file_handlers import load_json
+from surf.utils.qol import clamp
 from surf.utils.typing import ProprietaryConfig
 
 logger = logging.getLogger(__name__)
@@ -89,14 +92,21 @@ TEST_DESCRIPTION = "## Overview\n[rack](https://rack.github.io/) is a minimal, m
 INVALID_ANSWER: Literal["<INVALID_ANSWER>"] = "<INVALID_ANSWER>"
 
 
-class Filters(TypedDict):
+class Filter(TypedDict):
     package_pattern: Optional[re.Pattern[str]]
     module_pattern: Optional[re.Pattern[str]]
     class_pattern: Optional[re.Pattern[str]]
     method_pattern: Optional[re.Pattern[str]]
 
 
-def empty_filters() -> Filters:
+class Matches(TypedDict):
+    package_pattern: int
+    module_pattern: int
+    class_pattern: int
+    method_pattern: int
+
+
+def empty_filter() -> Filter:
     return {
         "package_pattern": None,
         "module_pattern": None,
@@ -166,7 +176,8 @@ class SnykTestTraceFpm(FPM):
     llm: Optional[Llama]
     cache: ResponseCache
     trace: Optional[List[str]]
-    filters: Optional[Dict[uuid.UUID, List[Filters]]]
+    filters: Optional[Dict[uuid.UUID, List[Filter]]]
+    trace_filters: Set[str]
     method_ids: Optional[Dict[uuid.UUID, Optional[List[MethodID]] | Literal["<INVALID_ANSWER>"]]]
 
     def __init__(self, pipeline: PipelineProxy, config: SnykTestTraceFpmConfig) -> None:
@@ -176,6 +187,7 @@ class SnykTestTraceFpm(FPM):
         self.llm = None
         self.trace = None
         self.filters = None
+        self.trace_filters = set()
         self.method_ids = None
 
     def __del__(self, **args: Any) -> None:
@@ -190,7 +202,7 @@ class SnykTestTraceFpm(FPM):
                 raise ConfigError("Local model path is required for local mode.")
             self.llm = Llama(
                 model_path=self.config.local_model_path,
-                **config.llama_config if config.llama_config else {},
+                **self.config.llama_config if self.config.llama_config else {},
             )
         elif self.config.mode == "remote":
             if not self.config.remote_model_token:
@@ -204,36 +216,39 @@ class SnykTestTraceFpm(FPM):
     def get_config_model() -> Type[ProprietaryConfig]:
         return SnykTestTraceFpmConfig
 
-    def predict(self, warning: SurfWarning) -> float:
+    def predict(self, warning: SurfWarning) -> Optional[float]:
         if self.trace is None:
             self._compute_trace()
 
         if self.trace is None:
             raise SurfException("Failed to compute the trace.")
 
-        if self.trace == []:
-            return 0.0
+        if self.trace == [] or self.filters is None:  # filters check for typing
+            return None
 
-        return 0.0
+        filters = self.filters[warning.unique_id]
+        if not filters or all(all(value is None for value in filter.values()) for filter in filters):
+            logger.debug(f"Warning {warning.unique_id} has no filters.")
+            return None
 
-        if method_ids == INVALID_ANSWER or method_ids is None or len(method_ids) <= 0:
-            # TODO: count package matches
-            return 0.0  # package score if matches > 0, else 1.0 (or predefined 0 match score)
+        scores: List[float] = []
+        for filter in filters:
+            matches = self._count_matches(filter)
+            if matches["method_pattern"] > 0:
+                return 0.0  # Vulnerable method used, not a false positive
+            if filter["class_pattern"] and not filter["method_pattern"] and matches["class_pattern"] > 0:
+                return 0.0  # Vulnerable class used, not a false positive
+            if matches["module_pattern"] > 0:
+                scores.append(
+                    self._score(matches["module_pattern"], min=0.0, max=0.2, easing="linear")
+                )  # TODO: add options to config
+            if matches["package_pattern"] > 0:
+                scores.append(self._score(matches["package_pattern"], min=0.3, max=1.0, easing="exp"))
 
-        for method_id in method_ids:
-            if method_id["method_name"]:
-                # TODO: count method matches
-                return 0.0  # 0.0 if found, else continue
-            if method_id["class_name"]:
-                # TODO: count class matches
-                return 0.0  # class score if matches > 0, else continue
-            if method_id["module_name"] and method_id["module_name"] != package:
-                # TODO: count module matches, score with threshold ?
-                return 0.0  # module score if matches > 0, else continue
-            # TODO: count package matches
-            return 0.0  # package score if matches > 0, else 1.0 (or predefined 0 match score)
+        if not scores:
+            return None
 
-        return 0.0  # Should never reach here
+        return sum(scores) / len(scores)  # FIXME: Either 1.0 or None -> investigate
 
     def _return_invalid_answer(self, id: str) -> Literal["<INVALID_ANSWER>"]:
         """Returns the invalid answer constant and caches it."""
@@ -350,42 +365,62 @@ class SnykTestTraceFpm(FPM):
         self.filters = {}
         for warning in self.pipeline.report.warnings:
             package_name = warning.extra.get("packageName", "").split(":")[0]
-            if not package_name:
+            if not package_name and not isinstance(package_name, str):
                 continue
+            package_name = str(package_name)
 
             method_ids = self.method_ids[warning.unique_id]
-            basic_filters = empty_filters()
-            basic_filters["package_pattern"] = re.compile(f"{re.escape(package_name + ".")}.*")
+            basic_filter = empty_filter()
+            basic_filter["package_pattern"] = re.compile(f"{re.escape(package_name + ".")}.*")
             if not method_ids or method_ids == INVALID_ANSWER:
-                self.filters[warning.unique_id] = [basic_filters]
+                self.filters[warning.unique_id] = [basic_filter]
                 continue
 
-            method_ids_filters: List[Filters] = []
+            method_ids_filters: List[Filter] = []
             for method_id in method_ids:
-                pattern = re.escape(package_name + ".")
-                method_id_filters: Filters = basic_filters.copy()
+                filter: Filter = basic_filter.copy()
 
+                pattern = re.escape(package_name + ".")
                 if method_id["module_name"] and package_name != method_id["module_name"]:
-                    if package_name in method_id["module_name"]:
-                        pattern = re.escape(method_id["module_name"] + ".")
+                    filter["module_pattern"] = re.compile(f"{re.escape(method_id["module_name"] + ".")}.*")
+                    if method_id["module_name"].startswith(package_name):
+                        # If module is a submodule of the package, do we narrow down the search?
+                        narrow_down = True
+                        if narrow_down:
+                            pattern = re.escape(method_id["module_name"] + ".")
+                        else:
+                            pattern = re.escape(package_name + ".")
                     else:
                         pattern = f"({re.escape(method_id['module_name'])}|{re.escape(package_name)}){re.escape(".")}"
-                    method_id_filters["module_pattern"] = re.compile(pattern + ".*")
 
                 pattern += ".*"
+                self.trace_filters.add(pattern)
 
                 if method_id["class_name"]:
                     pattern += re.escape(method_id["class_name"])
                     pattern += ".*"
-                    method_id_filters["class_pattern"] = re.compile(pattern)
+                    filter["class_pattern"] = re.compile(pattern)
 
                 if method_id["method_name"]:
                     pattern += re.escape(method_id["method_name"])
                     pattern += ".*"
-                    method_id_filters["method_pattern"] = re.compile(pattern)
-                method_ids_filters.append(method_id_filters)
+                    filter["method_pattern"] = re.compile(pattern)
+                method_ids_filters.append(filter)
 
             self.filters[warning.unique_id] = method_ids_filters
+
+        # O(n^2) is better than checking two equivalent regexes on each method call
+        # O(n^2 + m * (n-1)) is better than O(m * n) with m >> n
+        # n = 10 and m = 1000, n^2 + m * (n-1) = 9100, m * n = 10000
+        redundant_filters = set()
+        for filter1 in self.trace_filters:
+            for filter2 in self.trace_filters:
+                if filter1 != filter2 and filter1.startswith(filter2[:-2]):
+                    logger.debug(f"Removing redundant filter: {filter1} is covered by {filter2}")
+                    redundant_filters.add(filter1)
+                    break
+
+        self.trace_filters -= redundant_filters
 
     def _compute_trace(self) -> None:
         """Computes the trace based on the pipeline and config."""
@@ -402,23 +437,10 @@ class SnykTestTraceFpm(FPM):
         ):
             raise ConfigError(f"'{self.pipeline.accessor.__class__.__name__}' does not support trace running.")
 
-        trace_filters: List[str] = []
-        for filters in self.filters.values():
-            for filter in filters:
-                if not filter["package_pattern"]:
-                    continue
-
-                trace_filters.append(
-                    str(
-                        filter["module_pattern"].pattern
-                        if filter["module_pattern"]
-                        else filter["package_pattern"].pattern
-                    )
-                )
-
-        trace_filters = list(set(trace_filters))
-
-        trace_data = self.pipeline.accessor.run_tests_with_trace(trace_filters)
+        # trace_data = self.pipeline.accessor.run_tests_with_trace(self.trace_filters)
+        path = self.pipeline.accessor.config.trace_file  # type: ignore
+        with open(path, "r", encoding="utf-8") as tf:
+            trace_data = json.load(tf)
 
         if not isinstance(trace_data, list) or not all(isinstance(item, str) for item in trace_data):
             raise ConfigError(
@@ -431,103 +453,67 @@ class SnykTestTraceFpm(FPM):
         if self.trace == []:
             logger.warning("Trace is empty.")
 
+    def _count_matches(self, filter: Filter) -> Matches:
+        """Counts the number of matches for each filter."""
+        matches: Matches = {
+            "package_pattern": 0,
+            "module_pattern": 0,
+            "class_pattern": 0,
+            "method_pattern": 0,
+        }
 
-if __name__ == "__main__":
-    MODEL_NAME = "DeepSeek-Coder-V2-Lite-Instruct-Q6_K.gguf"
-    config = SnykTestTraceFpmConfig(
-        local_model_path=f"C:/dev/SURF/surf/surf/fpm/models/{MODEL_NAME}",
-        llama_config={
-            "n_ctx": 0,
-            "n_gpu_layers": -1,
-            "verbose": True,
-        },
-        cache_path=f"C:/dev/SURF/surf/surf/fpm/caches/{MODEL_NAME}-cache.db",
-    )
-    fpm = SnykTestTraceFpm(pipeline=None, config=config)  # type: ignore
+        if not self.trace:
+            return matches
 
-    formatter = ColoredFormatter(
-        "%(asctime)s - %(log_color)s%(levelname)s%(reset)s - %(message)s",
-        datefmt=None,
-        reset=True,
-        log_colors={
-            "DEBUG": "cyan",
-            "INFO": "green",
-            "WARNING": "yellow",
-            "ERROR": "red",
-            "CRITICAL": "red,bg_white",
-        },
-    )
-    handler = logging.StreamHandler(sys.stdout)
-    handler.setFormatter(formatter)
-    logging.basicConfig(level=logging.DEBUG, handlers=[handler])
-    output_data = []
+        for call in self.trace:
+            if filter["package_pattern"] and filter["package_pattern"].match(call):
+                matches["package_pattern"] += 1
+            if filter["module_pattern"] and filter["module_pattern"].match(call):
+                matches["module_pattern"] += 1
+            if filter["class_pattern"] and filter["class_pattern"].match(call):
+                matches["class_pattern"] += 1
+            if filter["method_pattern"] and filter["method_pattern"].match(call):
+                matches["method_pattern"] += 1
 
-    test_report = load_json("../openmrs.json")
-    fpm.filters = {}
-    if not isinstance(test_report, list):
-        test_report = [test_report]
-    for project in test_report:
-        project_name = project.get("projectName", "unkown")
-        vulnerabilities = project.get("vulnerabilities", [])
-        n_vuln = len(vulnerabilities)
-        for i, vulnerability in enumerate(vulnerabilities):
-            description: Optional[str] = vulnerability.get("description").split("\n## Remediation")[0]
-            if not description:
-                logger.debug(f"Project '{project_name}' - Skipping vulnerability {i + 1}/{n_vuln}")
-                continue
+        return matches
 
-            language: Optional[str] = vulnerability.get("language")
-            package: str = vulnerability.get("packageName", "").split(":")[0]
-            id: str = vulnerability.get("id", hashlib.sha256(description.encode()).hexdigest())
-            logger.debug(f"Project '{project_name}' - Processing vulnerability {i + 1}/{n_vuln} - {id}")
+    def _score(self, matches: int, min: float, max: float, easing: Literal["linear", "exp", "log"] = "linear") -> float:
+        """
+        Scores the warning based on the matches.
 
-            method_ids = fpm._extract_method_ids(
-                id=id,
-                description=description,
-                package=package,
-                language=language,
-            )
+        Args:
+            matches (int): The number of matches for the pattern.
+            max (float, optional): The maxium normalized value over which a pattern gets a score of 1.0.
+            min (float, optional): The minimum normalized value under which a pattern gets a score of 0.0.
+            easing (Literal["linear","exp","log"], optional): The easing function to apply to the score calculation.
+                - "linear": No easing, score is returned directly.
+                - "exp": "Exponential" easing (easeInQuart).
+                - "log": "Logarithmic" easing (easeOutQuart).
+                Defaults to "linear".
 
-            filters = {}
-            if not method_ids or method_ids == INVALID_ANSWER:
-                filters[id] = {"package": re.compile(f"{package}.*")}
-                continue
+        Returns:
+            float: The calculated score.
+        """
+        if matches == 0 or max <= min or self.trace is None or len(self.trace) == 0:
+            return 0.0
 
-            method_ids_filters: List[Filters] = []
-            for method_id in method_ids:
-                pattern = re.escape(package)
-                method_id_filters: Filters = {"package_pattern": re.compile(pattern + ".*"), **empty_filters()}
+        # Ratio of filters to traced methods, inverse of the average number of traced methods per filter
+        normalizing_factor = len(self.trace_filters) / len(self.trace)
 
-                if method_id["module_name"] and method_id["module_name"] != package:
-                    pattern = f"({re.escape(method_id['module_name'])}|{re.escape(package)})"
-                    method_id_filters["module_pattern"] = re.compile(pattern + ".*")
+        # Normalize the matches to remove the impact of the app size and number of filters
+        normalized_matches = matches * normalizing_factor
 
-                pattern += ".*"
+        """
+        Score is an inverted inverse linear interpolation between min and max
+        
+        min is when we start considering the number of "uses" of a vulnerable package/module as relevant
+        max is when we consider the number of uses as sufficient to fully flag the warning as true positive
+        
+        """
+        score = (normalized_matches - max) / (min - max)
 
-                if method_id["class_name"]:
-                    pattern += re.escape(method_id["class_name"])
-                    pattern += ".*"
-                    method_id_filters["class_pattern"] = re.compile(pattern)
-
-                if method_id["method_name"]:
-                    pattern += re.escape(method_id["method_name"])
-                    pattern += ".*"
-                    method_id_filters["method_pattern"] = re.compile(pattern)
-                method_ids_filters.append(method_id_filters)
-
-            output_data.append(
-                {
-                    "id": id,
-                    "description": description,
-                    "package": package,
-                    "language": language,
-                    "method_ids": method_ids,
-                    "filters": [{k: str(v) for k, v in f.items()} for f in method_ids_filters],
-                }
-            )
-
-            fpm.filters[uuid.uuid4()] = method_ids_filters
-
-    fpm._compute_trace()
-    with open("ids_and_filters.json", "w", encoding="utf-8") as outfile:
-        json.dump(output_data, outfile, ensure_ascii=False, indent=2)
+        if easing == "exp":
+            score = math.pow(score, 4)
+        elif easing == "log":
+            score = 1 - math.pow(1 - score, 4)
+        return clamp(score, 0.0, 1.0)

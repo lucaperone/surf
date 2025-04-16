@@ -19,7 +19,7 @@ class Severity(str, Enum):
 
 class SurfWarningPrediction(TypedDict):
     weight: float
-    score: float
+    score: Optional[float]
 
 
 class CategoryTags(TypedDict):
@@ -84,7 +84,7 @@ class SurfWarning(BaseModel):
                 continue
             self.tags[category_tags["category"]] = category_tags["tags"]
 
-    def score(self, name: str, weight: float, score: float) -> None:
+    def score(self, name: str, weight: float, score: Optional[float]) -> None:
         if weight <= 0:
             logger.warning(f"Skipping '{name}' because weight is 0 or negative")
             return
@@ -103,15 +103,20 @@ class SurfWarning(BaseModel):
         weighted_sum: float = 0.0
         total_weight: float = 0.0
         for score in self.fpm_individual_scores.values():
+            if score["score"] is None:
+                continue
             weighted_sum += score["weight"] * score["score"]
             total_weight += score["weight"]
 
         if total_weight > 0:
             self.model_config["frozen"] = False
             self.fpm_score = self.validate_fpm_score(weighted_sum / total_weight)
+            logger.debug(
+                f"Computed FPM score for '{self.unique_id}': {self.fpm_score} (weighted sum: {weighted_sum}, total weight: {total_weight})"
+            )
             self.model_config["frozen"] = True
         else:
-            logger.warning(f"Warning '{self.unique_id}' has no valid weights to compute FPM score.")
+            logger.debug(f"Warning '{self.unique_id}' has no valid weights or scores to compute FPM score.")
 
 
 class SurfReport(BaseModel):

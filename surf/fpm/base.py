@@ -1,5 +1,5 @@
 from abc import abstractmethod
-from typing import Type
+from typing import Optional, Type
 
 from surf.core.module import SurfModule
 from surf.core.report import SurfWarning
@@ -18,7 +18,7 @@ class FPM(SurfModule):
         """Returns the FPM module's configuration model."""
 
     @abstractmethod
-    def predict(self, warning: SurfWarning) -> float:
+    def predict(self, warning: SurfWarning) -> Optional[float]:
         """
         Predicts a false positive score for a SurfWarning,
         0 is definitely not a false positive, 1 is definitely a false positive.

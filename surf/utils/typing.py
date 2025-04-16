@@ -64,18 +64,3 @@ class SorterConfig(SurfModuleConfig):
 
 class ExporterConfig(SurfModuleConfig):
     pass
-
-
-class ReportPrediction(TypedDict):
-    """
-    Represents a prediction for a SurfReport.
-
-    Attributes:
-        name (str): The name of the FPM SurfModule that was use to predict.
-        weight (float): The weight of the prediction.
-        report (SurfReport): The SurfReport associated with the prediction.
-    """
-
-    name: str
-    weight: float
-    report: SurfReport

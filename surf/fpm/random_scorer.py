@@ -1,5 +1,5 @@
 from random import Random
-from typing import Type
+from typing import Optional, Type
 
 from surf.core.pipeline_proxy import PipelineProxy
 from surf.core.report import SurfWarning
@@ -27,5 +27,5 @@ class RandomScorerFpm(FPM):
     def get_config_model() -> Type[ProprietaryConfig]:
         return RandomScorerFpmConfig
 
-    def predict(self, warning: SurfWarning) -> float:
+    def predict(self, warning: SurfWarning) -> Optional[float]:
         return self.rng.random()

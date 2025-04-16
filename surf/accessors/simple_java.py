@@ -6,7 +6,7 @@ import subprocess
 import sys
 import threading
 from pathlib import Path
-from typing import IO, Dict, List, Literal, Type
+from typing import IO, Dict, List, Literal, Set, Type
 
 from colorlog import ColoredFormatter
 from pydantic import Field, field_validator
@@ -225,7 +225,7 @@ class SimpleJavaAccessor(Accessor):
             logger.error(f"Failed to write final merged trace file {self.output_path}: {e}")
             return []
 
-    def run_tests_with_trace(self, filters: List[str]) -> List[str]:
+    def run_tests_with_trace(self, filters: Set[str]) -> List[str]:
         """
         Runs the target Java application's test suite with the tracing agent attached,
         then merges the resulting uniquely named trace files.
@@ -243,7 +243,7 @@ class SimpleJavaAccessor(Accessor):
         try:
             filters_file.parent.mkdir(parents=True, exist_ok=True)
             with open(filters_file, "w", encoding="utf-8") as f:
-                json.dump(filters, f, indent=2)
+                json.dump(list(filters), f, indent=2)
             logger.debug(f"Successfully wrote {len(filters)} filters to {filters_file}")
 
             final_command = self._build_final_command()
@@ -261,6 +261,7 @@ class SimpleJavaAccessor(Accessor):
 
         logger.info(f"Executing command: {' '.join(final_command)}")
         process_return_code = 1  # Default to failure
+        return []
         try:
             self.output_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -389,7 +390,7 @@ if __name__ == "__main__":
                 jvm_arg_property="argLine",
             )
 
-        filters = ["com.example", "org.dummy"]
+        filters = set(["com.example", "org.dummy"])
 
         accessor = SimpleJavaAccessor(pipeline=FakePipelineProxy(), config=config)
         logger.info("--- Starting Accessor Run ---")
