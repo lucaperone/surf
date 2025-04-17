@@ -161,13 +161,14 @@ class SnykTestTraceFpmConfig(ProprietaryConfig):
 
     mode: Literal["local", "remote", "cache-only"] = "local"
     max_retries: int = 3
+    temperature: float = 0.0
+    max_retry_temperature: float = 0.3
     local_model_path: Optional[str] = None
     remote_model_token: Optional[str] = None  # NOTE: other remote fields tbd
     llama_config: Optional[Dict[str, Any]] = None  # NOTE: "local_config" and "remote_config" for better separation?
     cache_path: str
     refresh_cache: Optional[bool] = False
     cache_invalid: Optional[bool] = True
-    temperature: float = 0.0
 
 
 class SnykTestTraceFpm(FPM):
@@ -180,6 +181,8 @@ class SnykTestTraceFpm(FPM):
     filters: Optional[Dict[uuid.UUID, List[Filter]]]
     trace_filters: Set[str]
     method_ids: Optional[Dict[uuid.UUID, Optional[List[MethodID]] | Literal["<INVALID_ANSWER>"]]]
+    run_cache: Set[str]
+    n_effective_filters: int
 
     def __init__(self, pipeline: PipelineProxy, config: SnykTestTraceFpmConfig, name: str, weight: float) -> None:
         super().__init__(pipeline=pipeline, config=config, name=name, weight=weight)
@@ -190,6 +193,8 @@ class SnykTestTraceFpm(FPM):
         self.filters = None
         self.trace_filters = set()
         self.method_ids = None
+        self.run_cache = set()
+        self.n_effective_filters = 0
 
     def __del__(self, **args: Any) -> None:
         self.cache.close()
@@ -227,6 +232,8 @@ class SnykTestTraceFpm(FPM):
         if self.trace == [] or self.filters is None:  # filters check for typing
             return None
 
+        print()
+
         filters = self.filters[warning.unique_id]
         if not filters or all(all(value is None for value in filter.values()) for filter in filters):
             logger.debug(f"Warning {warning.unique_id} has no filters.")
@@ -247,9 +254,10 @@ class SnykTestTraceFpm(FPM):
                     self._score(matches["module_pattern"], min=0.0, max=0.2, easing="linear")
                 )  # TODO: add options to config
             if matches["package_pattern"] > 0:
-                scores.append(self._score(matches["package_pattern"], min=1.0, max=5.0, easing="exp"))
+                scores.append(self._score(matches["package_pattern"], min=0.5, max=2.0, easing="exp"))
             # NOTE: min and max values are arbitrary, need to be tuned
         if not scores:
+            logger.debug(f"Warning {warning.unique_id} has no matches.")
             return 1.0  # NOTE: Default value for no matches ?
 
         return sum(scores) / len(scores)
@@ -264,7 +272,7 @@ class SnykTestTraceFpm(FPM):
         self, id: str, description: str, package: Optional[str] = None, language: Optional[str] = None
     ) -> Optional[List[MethodID]] | Literal["<INVALID_ANSWER>"]:
         """Extracts method IDs from the description using the LLM."""
-        if not self.config.refresh_cache:
+        if not self.config.refresh_cache or id in self.run_cache:
             cache = self.cache.get(id)
             if cache:
                 return cache
@@ -283,6 +291,7 @@ class SnykTestTraceFpm(FPM):
             .replace("{{language}}", f" written in `{language}`" if language else "")
         )
 
+        logger.debug(f"Extracting method IDs for '{id}'")
         for attempt in range(self.config.max_retries):
             logger.debug(f"Attempt {attempt + 1}/{self.config.max_retries}")
             response = self.llm.create_chat_completion(
@@ -297,7 +306,7 @@ class SnykTestTraceFpm(FPM):
                     },
                 ],
                 response_format=RESPONSE_FORMAT,
-                temperature=self.config.temperature,
+                temperature=clamp(self.config.temperature + attempt * 0.1, 0.0, self.config.max_retry_temperature),
             )
 
             if isinstance(response, Dict):
@@ -332,6 +341,7 @@ class SnykTestTraceFpm(FPM):
                 ):
                     json_obj = cast(List[MethodID], json_obj)
                     self.cache.set(id, json_string)
+                    self.run_cache.add(id)
                     return json_obj
                 else:
                     continue
@@ -441,7 +451,9 @@ class SnykTestTraceFpm(FPM):
         ):
             raise ConfigError(f"'{self.pipeline.accessor.__class__.__name__}' does not support trace running.")
 
-        trace_data = self.pipeline.accessor.run_tests_with_trace(self.trace_filters)
+        # trace_data = self.pipeline.accessor.run_tests_with_trace(self.trace_filters)
+        with open(self.pipeline.config.accessor.config.trace_file, "r") as f:
+            trace_data = json.load(f)
 
         if not isinstance(trace_data, list) or not all(isinstance(item, str) for item in trace_data):
             raise ConfigError(
@@ -453,6 +465,17 @@ class SnykTestTraceFpm(FPM):
 
         if self.trace == []:
             logger.warning("Trace is empty.")
+
+        self.n_effective_filters = 0
+        for filter in self.trace_filters:
+            for call in self.trace:
+                if re.match(filter, call):
+                    self.n_effective_filters += 1
+                    break
+
+        logger.debug(
+            f"Found {self.n_effective_filters} effective filters out of {len(self.trace_filters)} total filters"
+        )
 
     def _count_matches(self, filter: Filter) -> Matches:
         """Counts the number of matches for each filter."""
@@ -499,7 +522,7 @@ class SnykTestTraceFpm(FPM):
             return 0.0
 
         # Ratio of filters to traced methods, inverse of the average number of traced methods per filter
-        normalizing_factor = len(self.trace_filters) / len(self.trace)
+        normalizing_factor = self.n_effective_filters / len(self.trace)
 
         # Normalize the matches to remove the impact of the app size and number of filters
         normalized_matches = matches * normalizing_factor
@@ -511,11 +534,30 @@ class SnykTestTraceFpm(FPM):
         max is when we consider the number of uses as sufficient to fully flag the warning as true positive
         
         """
+        # TODO: add concrete match number to computation.
+        # 23 matches on a 23 calls trace currentrly has same score as 10k calls on a 10k calls trace (for 1 filter)
+        # Only concrete match number ? Or weighted normalization under a certain threshold trace length ?
         score = (normalized_matches - max) / (min - max)
+        data = {
+            "matches": matches,
+            "effective_filters": self.n_effective_filters,
+            "trace_length": len(self.trace),
+            "normalizing_factor": normalizing_factor,
+            "normalized_matches": normalized_matches,
+            "min": min,
+            "max": max,
+            "score": score,
+            "eased_score": score,
+            "clamped_score": score,
+        }
 
         if easing == "exp":
             score = math.pow(score, 4)
         elif easing == "log":
             score = 1 - math.pow(1 - score, 4)
+
+        data["eased_score"] = score
+        data["clamped_score"] = clamp(score, 0.0, 1.0)
+        print(json.dumps(data, indent=2))
 
         return clamp(score, 0.0, 1.0)
