@@ -2,6 +2,7 @@ from abc import abstractmethod
 from typing import Optional, Type
 
 from surf.core.module import SurfModule
+from surf.core.pipeline_proxy import PipelineProxy
 from surf.core.report import SurfWarning
 from surf.utils.typing import ProprietaryConfig
 
@@ -11,6 +12,11 @@ class FPM(SurfModule):
 
     name: str
     weight: float
+
+    def __init__(self, pipeline: PipelineProxy, config: ProprietaryConfig, name: str, weight: float) -> None:
+        super().__init__(pipeline, config)
+        self.name = name
+        self.weight = weight
 
     @staticmethod
     @abstractmethod

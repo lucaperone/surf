@@ -261,7 +261,6 @@ class SimpleJavaAccessor(Accessor):
 
         logger.info(f"Executing command: {' '.join(final_command)}")
         process_return_code = 1  # Default to failure
-        return []
         try:
             self.output_path.parent.mkdir(parents=True, exist_ok=True)
 

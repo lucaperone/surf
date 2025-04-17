@@ -2,6 +2,7 @@ import hashlib
 import json
 import logging
 import math
+import os
 import re
 import sqlite3
 import sys
@@ -180,8 +181,8 @@ class SnykTestTraceFpm(FPM):
     trace_filters: Set[str]
     method_ids: Optional[Dict[uuid.UUID, Optional[List[MethodID]] | Literal["<INVALID_ANSWER>"]]]
 
-    def __init__(self, pipeline: PipelineProxy, config: SnykTestTraceFpmConfig) -> None:
-        super().__init__(pipeline=pipeline, config=config)
+    def __init__(self, pipeline: PipelineProxy, config: SnykTestTraceFpmConfig, name: str, weight: float) -> None:
+        super().__init__(pipeline=pipeline, config=config, name=name, weight=weight)
 
         self.cache: ResponseCache = ResponseCache(self.config.cache_path)
         self.llm = None
@@ -235,20 +236,23 @@ class SnykTestTraceFpm(FPM):
         for filter in filters:
             matches = self._count_matches(filter)
             if matches["method_pattern"] > 0:
-                return 0.0  # Vulnerable method used, not a false positive
+                logger.debug(f"{warning.unique_id} has a method pattern match.")
+                return 0.0  # Vulnerable method used, not a false positive #NOTE: Find a way to bypass weighted sum?
             if filter["class_pattern"] and not filter["method_pattern"] and matches["class_pattern"] > 0:
-                return 0.0  # Vulnerable class used, not a false positive
+                logger.debug(f"{warning.unique_id} has a class pattern match.")
+                return 0.0  # Vulnerable class used, not a false positive #NOTE: Find a way to bypass weighted sum?
             if matches["module_pattern"] > 0:
+                logger.debug(f"{warning.unique_id} has {matches['module_pattern']} module pattern matches.")
                 scores.append(
                     self._score(matches["module_pattern"], min=0.0, max=0.2, easing="linear")
                 )  # TODO: add options to config
             if matches["package_pattern"] > 0:
-                scores.append(self._score(matches["package_pattern"], min=0.3, max=1.0, easing="exp"))
-
+                scores.append(self._score(matches["package_pattern"], min=1.0, max=5.0, easing="exp"))
+            # NOTE: min and max values are arbitrary, need to be tuned
         if not scores:
-            return None
+            return 1.0  # NOTE: Default value for no matches ?
 
-        return sum(scores) / len(scores)  # FIXME: Either 1.0 or None -> investigate
+        return sum(scores) / len(scores)
 
     def _return_invalid_answer(self, id: str) -> Literal["<INVALID_ANSWER>"]:
         """Returns the invalid answer constant and caches it."""
@@ -385,7 +389,7 @@ class SnykTestTraceFpm(FPM):
                     filter["module_pattern"] = re.compile(f"{re.escape(method_id["module_name"] + ".")}.*")
                     if method_id["module_name"].startswith(package_name):
                         # If module is a submodule of the package, do we narrow down the search?
-                        narrow_down = True
+                        narrow_down = False
                         if narrow_down:
                             pattern = re.escape(method_id["module_name"] + ".")
                         else:
@@ -437,10 +441,7 @@ class SnykTestTraceFpm(FPM):
         ):
             raise ConfigError(f"'{self.pipeline.accessor.__class__.__name__}' does not support trace running.")
 
-        # trace_data = self.pipeline.accessor.run_tests_with_trace(self.trace_filters)
-        path = self.pipeline.accessor.config.trace_file  # type: ignore
-        with open(path, "r", encoding="utf-8") as tf:
-            trace_data = json.load(tf)
+        trace_data = self.pipeline.accessor.run_tests_with_trace(self.trace_filters)
 
         if not isinstance(trace_data, list) or not all(isinstance(item, str) for item in trace_data):
             raise ConfigError(
@@ -516,4 +517,5 @@ class SnykTestTraceFpm(FPM):
             score = math.pow(score, 4)
         elif easing == "log":
             score = 1 - math.pow(1 - score, 4)
+
         return clamp(score, 0.0, 1.0)

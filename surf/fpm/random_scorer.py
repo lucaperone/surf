@@ -19,8 +19,8 @@ class RandomScorerFpm(FPM):
     config: RandomScorerFpmConfig
     rng: Random
 
-    def __init__(self, pipeline: PipelineProxy, config: RandomScorerFpmConfig) -> None:
-        super().__init__(pipeline=pipeline, config=config)
+    def __init__(self, pipeline: PipelineProxy, config: RandomScorerFpmConfig, name: str, weight: float) -> None:
+        super().__init__(pipeline=pipeline, config=config, name=name, weight=weight)
         self.rng = Random(config.seed)
 
     @staticmethod

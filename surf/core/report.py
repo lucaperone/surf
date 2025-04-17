@@ -89,7 +89,10 @@ class SurfWarning(BaseModel):
             logger.warning(f"Skipping '{name}' because weight is 0 or negative")
             return
 
+        logger.debug(f"Adding FPM score for '{name}' with weight {weight} and score {score}.")
+
         if self.fpm_individual_scores.get(name):
+            logger.debug(f"Scores : {self.fpm_individual_scores}")
             logger.warning(
                 f"Warning '{self.unique_id}' already has an FPM score for module name '{name}', overwriting."
             )

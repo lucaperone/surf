@@ -74,20 +74,20 @@ class Pipeline:
 
         for fpm_config in fpms_config:
             weight = fpm_config.weight
-            self.logger.info(f"Initializing FPM module '{fpm_config.module}' with weight {weight}")
+            self.logger.info(f"Initializing FPM module '{fpm_config.name}' with weight {weight}")
             if weight is None or weight <= 0:
-                self.logger.warning(f"Skipping '{fpm_config.module}' because weight is 0 or negative")
+                self.logger.warning(f"Skipping '{fpm_config.name}' because weight is 0 or negative")
                 continue
 
             module_name, class_name = fpm_config.module.rsplit(".", 1)
             module = importlib.import_module(module_name)
             fpm_class: Type[FPM] = getattr(module, class_name)
-            fpm_modules.append(fpm_class(self.proxy, fpm_config.config))
+            fpm_modules.append(fpm_class(self.proxy, fpm_config.config, fpm_config.name, fpm_config.weight))
 
         for warning in report.warnings:
             for fpm in fpm_modules:
                 score = fpm.predict(warning)
-                warning.score(fpm_config.name, fpm_config.weight, score)
+                warning.score(fpm.name, fpm.weight, score)
             warning.compute_fpm_score()
 
         return report
