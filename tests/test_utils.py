@@ -11,6 +11,7 @@ from surf.utils.conversions import (
     convert_severity_int,
 )
 from surf.utils.file_handlers import get_filename, load_json
+from surf.utils.qol import clamp
 from tests.utils import create_temp_file
 
 
@@ -120,3 +121,18 @@ class TestFileHandlers:
             mocker.patch("builtins.open", side_effect=mock_open)
             result = load_json(tmp_file)
             assert result is None
+
+
+class TestQol:
+    def test_clamp(self) -> None:
+        """Tests the clamp function."""
+        assert clamp(5, 0, 10) == 5
+        assert clamp(-5, 0, 10) == 0
+        assert clamp(15, 0, 10) == 10
+        assert clamp(0, 0, 10) == 0
+        assert clamp(10, 0, 10) == 10
+        assert clamp(5.5, 0.0, 10.5) == 5.5
+        assert clamp(-5.5, 0.5, 10.5) == 0.5
+        assert clamp(15.5, 0.5, 10.5) == 10.5
+        assert clamp(0.0, 0.5, 10.5) == 0.5
+        assert clamp(10.5, 0.5, 10.5) == 10.5

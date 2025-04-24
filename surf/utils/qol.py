@@ -1,7 +1,7 @@
 from typing import TYPE_CHECKING, Any, TypeAlias, TypeVar
 
-if TYPE_CHECKING:
-    from _typeshed import SupportsDunderLT, SupportsDunderGT
+if TYPE_CHECKING:  # pragma: no cover
+    from _typeshed import SupportsDunderGT, SupportsDunderLT
 
     SupportsRichComparison: TypeAlias = SupportsDunderLT[Any] | SupportsDunderGT[Any]
     SupportsRichComparisonT = TypeVar("SupportsRichComparisonT", bound=SupportsRichComparison)
