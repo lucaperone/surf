@@ -1,13 +1,14 @@
 import json
 import logging
 import os
-from typing import Any
+from typing import Any, cast
 
 from pytest import LogCaptureFixture
 from pytest_mock import MockerFixture
 
-from surf.core.config import load_config
+from surf.core.config import ConfigModel, load_config
 from surf.core.pipeline import Pipeline
+from surf.core.pipeline_proxy import FakePipelineProxy, PipelineProxy
 from surf.core.report import Severity
 from surf.exporters.surf_json import SurfJsonExporterConfig
 from tests.utils import create_temp_config
@@ -229,3 +230,36 @@ def test_fpm_zero_weight(tmp_path: str, caplog: LogCaptureFixture, mocker: Mocke
     pipeline.run()
 
     assert "Skipping 'surf.fpm.random_scorer.RandomScorerFpm' because weight is 0 or negative" in caplog.text
+
+
+def test_pipeline_proxy(tmp_path: str) -> None:
+    """Test the PipelineProxy class."""
+    config_data = {
+        "importer": {
+            "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
+            "config": {"file": "tests/inputs/yavdb_sonarQube_os.json"},
+        },
+    }
+    config_file = create_temp_config(config_data, tmp_path)
+    config = load_config(config_file)
+    pipeline = Pipeline(config)
+    proxy = PipelineProxy(pipeline)
+
+    assert proxy.config == pipeline.config
+    assert proxy.report == pipeline.report
+    assert proxy.accessor == pipeline.accessor
+
+
+def test_fake_pipeline_proxy() -> None:
+    """Test the FakePipelineProxy class."""
+    proxy = FakePipelineProxy()
+
+    assert proxy.config == cast("ConfigModel", {})
+    assert proxy.report.title == "Fake Report"
+    assert proxy.report.warnings == []
+    assert proxy.accessor is None
+
+    proxy.config = {"key": "value"}  # type: ignore
+    proxy.accessor = "fake_accessor"  # type: ignore
+    assert proxy.config == {"key": "value"}  # type: ignore
+    assert proxy.accessor == "fake_accessor"

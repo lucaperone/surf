@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING, List, Type
 from surf.core.pipeline_proxy import PipelineProxy
 from surf.core.report import SurfReport
 
-if TYPE_CHECKING:
+if TYPE_CHECKING:  # pragma: no cover
     from surf.accessors.base import Accessor
     from surf.core.config import ConfigModel
     from surf.exporters.base import Exporter

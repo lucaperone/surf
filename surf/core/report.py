@@ -115,7 +115,8 @@ class SurfWarning(BaseModel):
             self.model_config["frozen"] = False
             self.fpm_score = self.validate_fpm_score(weighted_sum / total_weight)
             logger.debug(
-                f"Computed FPM score for '{self.unique_id}': {self.fpm_score} (weighted sum: {weighted_sum}, total weight: {total_weight})"
+                f"Computed FPM score for '{self.unique_id}': {self.fpm_score}"
+                f"(weighted sum: {weighted_sum}, total weight: {total_weight})"
             )
             self.model_config["frozen"] = True
         else:

@@ -158,6 +158,7 @@ class TestSurfWarning:
         scores: Dict[str, SurfWarningPrediction] = {
             "model1": {"weight": 0.5, "score": 0.8},
             "model2": {"weight": 0.5, "score": 0.6},
+            "model3": {"weight": 10, "score": None},
         }
 
         for name, score in scores.items():

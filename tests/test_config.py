@@ -3,9 +3,9 @@ import os
 from typing import Any
 from unittest.mock import MagicMock
 
-from pydantic import ValidationError
 import pytest
 import yaml
+from pydantic import ValidationError
 from pytest_mock import MockerFixture
 
 from surf.core.config import ConfigModel, load_config
