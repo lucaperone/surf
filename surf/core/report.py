@@ -119,7 +119,7 @@ class SurfWarning(BaseModel):
             )
             self.model_config["frozen"] = True
         else:
-            logger.debug(f"Warning '{self.unique_id}' has no valid weights or scores to compute FPM score.")
+            logger.warning(f"Warning '{self.unique_id}' has no valid weights or scores to compute FPM score.")
 
 
 class SurfReport(BaseModel):

@@ -171,7 +171,7 @@ class TestSurfWarning:
         warning.compute_fpm_score()
 
         assert warning.fpm_score == 0.7
-        assert f"Warning '{warning.unique_id}' has no valid weights to compute FPM score." in caplog.text
+        assert f"Warning '{warning.unique_id}' has no valid weights or scores to compute FPM score." in caplog.text
 
 
 class TestSurfReport:
