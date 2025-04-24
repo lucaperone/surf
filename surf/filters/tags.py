@@ -43,10 +43,11 @@ class TagsFilter(Filter):
 
         warning_tags = warning.tags[self.config.category]
 
+        tags = self.config.tags
         if not self.config.case_sensitive:
             warning_tags = [tag.lower() for tag in warning_tags]
-            self.config.tags = [tag.lower() for tag in self.config.tags]
+            tags = [tag.lower() for tag in tags]
 
-        map = [tag in warning_tags for tag in self.config.tags]
+        map = [tag in warning_tags for tag in tags]
         flagged = any(map) if self.config.match == "any" else all(map)
         return flagged == (self.config.action == "keep")

@@ -24,7 +24,7 @@ def test_defectdojo_csv_exporter_config(tmp_path: str) -> None:
         "exporters": [
             {
                 "module": "surf.exporters.defectdojo_csv.DefectDojoCsvExporter",
-                "config": {"output_file": "path/to/defectdojo.csv", "type": "SurfReport"},
+                "config": {"output_file": "path/to/defectdojo.csv"},
             }
         ],
     }

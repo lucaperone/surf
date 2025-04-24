@@ -24,7 +24,7 @@ def test_surf_json_exporter_config(tmp_path: str) -> None:
         "exporters": [
             {
                 "module": "surf.exporters.surf_json.SurfJsonExporter",
-                "config": {"output_file": "path/to/surf.json", "type": "SurfReport"},
+                "config": {"output_file": "path/to/surf.json"},
             }
         ],
     }

@@ -3,6 +3,7 @@ import os
 from typing import Any
 from unittest.mock import MagicMock
 
+from pydantic import ValidationError
 import pytest
 import yaml
 from pytest_mock import MockerFixture
@@ -10,6 +11,7 @@ from pytest_mock import MockerFixture
 from surf.core.config import ConfigModel, load_config
 from surf.core.exceptions import ConfigError
 from surf.core.module import SurfModule
+from surf.importers.sonarqube_json import SonarQubeJsonImporterConfig
 from surf.utils.typing import FpmConfig, ProprietaryConfig
 from tests.utils import create_temp_config
 
@@ -315,6 +317,21 @@ class TestModuleLoading:
             ),
         ):
             load_config(config_file)
+
+    def test_frozen_module_config(self, tmp_path: str) -> None:
+        """Test that the config is frozen after creation."""
+        config_data = {
+            "importer": {
+                "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
+                "config": {"file": "path/to/sonarqube.json"},
+            },
+        }
+        config_file = create_temp_config(config_data, tmp_path)
+        config = load_config(config_file)
+
+        assert isinstance(config.importer.config, SonarQubeJsonImporterConfig)
+        with pytest.raises(ValidationError, match="Instance is frozen"):
+            config.importer.config.file = "new/path/to/sonarqube.json"
 
 
 class TestUnexpectedError:

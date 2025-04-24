@@ -1,16 +1,16 @@
 import logging
-from typing import TypedDict
 
 from pydantic import BaseModel, Field
 
 from surf.core.exceptions import ConfigError
-from surf.core.report import SurfReport
 
 logger = logging.getLogger(__name__)
 
 
 class ProprietaryConfig(BaseModel):
     """Specific module configuration. Needs to be inherited to define each module's config."""
+
+    model_config = {"frozen": True, "extra": "forbid"}
 
 
 class SurfModuleConfig(BaseModel):
@@ -40,8 +40,10 @@ class FpmConfig(SurfModuleConfig):
 
     def __init__(self, module: str, config: ProprietaryConfig, name: str = "", weight: float = 1.0) -> None:
         super().__init__(module=module, config=config)
+        self.model_config["frozen"] = False
         self.name = name if name is not None and name != "" else module
         self.weight = self.validate_weight(weight)
+        self.model_config["frozen"] = True
 
     def __setattr__(self, name: str, value: float) -> None:
         if name == "weight":

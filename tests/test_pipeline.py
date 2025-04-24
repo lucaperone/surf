@@ -31,7 +31,9 @@ def test_empty_pipeline(tmp_path: str, caplog: LogCaptureFixture, mocker: Mocker
 
     def mock_init(self: SurfJsonExporterConfig, *args: Any, **kwargs: Any) -> None:
         original_init(self, *args, **kwargs)
+        self.model_config["frozen"] = False
         self.output_file = f"{tmp_path}/surf_report.json"
+        self.model_config["frozen"] = True
 
     original_init = SurfJsonExporterConfig.__init__
     mocker.patch.object(SurfJsonExporterConfig, "__init__", mock_init)
