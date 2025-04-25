@@ -156,7 +156,7 @@ class ResponseCache:
         self.conn.close()
 
 
-class SnykTestTraceFpmConfig(ProprietaryConfig):
+class SnykTraceFpmConfig(ProprietaryConfig):
     """Configuration for Snyk Test Trace FPM."""
 
     mode: Literal["local", "remote", "cache-only"] = "local"
@@ -171,10 +171,10 @@ class SnykTestTraceFpmConfig(ProprietaryConfig):
     cache_invalid: Optional[bool] = True
 
 
-class SnykTestTraceFpm(FPM):
+class SnykTraceFpm(FPM):
     """Scores warnings."""
 
-    config: SnykTestTraceFpmConfig
+    config: SnykTraceFpmConfig
     llm: Optional[Llama]
     cache: ResponseCache
     trace: Optional[List[str]]
@@ -184,7 +184,7 @@ class SnykTestTraceFpm(FPM):
     run_cache: Set[str]
     n_effective_filters: int
 
-    def __init__(self, pipeline: PipelineProxy, config: SnykTestTraceFpmConfig, name: str, weight: float) -> None:
+    def __init__(self, pipeline: PipelineProxy, config: SnykTraceFpmConfig, name: str, weight: float) -> None:
         super().__init__(pipeline=pipeline, config=config, name=name, weight=weight)
 
         self.cache: ResponseCache = ResponseCache(self.config.cache_path)
@@ -220,7 +220,7 @@ class SnykTestTraceFpm(FPM):
 
     @staticmethod
     def get_config_model() -> Type[ProprietaryConfig]:
-        return SnykTestTraceFpmConfig
+        return SnykTraceFpmConfig
 
     def predict(self, warning: SurfWarning) -> Optional[float]:
         if self.trace is None:
