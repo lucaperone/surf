@@ -1,18 +1,17 @@
 import glob
 import json
 import logging
-import os
 import subprocess
 import sys
 import threading
 from pathlib import Path
 from typing import IO, Dict, List, Literal, Set, Type
 
-from colorlog import ColoredFormatter
 from pydantic import Field, field_validator
 
 from surf.accessors.base import Accessor
-from surf.core.pipeline_proxy import FakePipelineProxy, PipelineProxy
+from surf.core.exceptions import ConfigError
+from surf.core.pipeline_proxy import PipelineProxy
 from surf.utils.typing import ProprietaryConfig
 
 logger = logging.getLogger(__name__)
@@ -21,7 +20,7 @@ DEFAULT_JVM_ARG_PROPERTIES: Dict[str, str] = {
     "maven": "argLine",
     "gradle": "org.gradle.jvmargs",
     "unknown": "surf.jvm.args",
-}
+}  # NOTE: Useless for now, but kept for future reference
 
 
 class SimpleJavaAccessorConfig(ProprietaryConfig):
@@ -60,6 +59,10 @@ class SimpleJavaAccessorConfig(ProprietaryConfig):
         description="Explicitly specify the system property name used to pass JVM args to the test process"
         "(e.g., 'argLine', 'org.gradle.jvmargs'). Overrides build_system_type and auto-detection.",
     )
+    timeout: int = Field(
+        default=14400,
+        description="Timeout in seconds for the test process. Default is 14400 seconds (4 hours).",
+    )
 
     @field_validator("target_app_path", "agent_jar_path", "filters_file", "trace_file", mode="before")
     @classmethod
@@ -69,9 +72,9 @@ class SimpleJavaAccessorConfig(ProprietaryConfig):
             try:
                 return str(Path(v).resolve())
             except Exception as e:
-                logger.error(f"Error resolving path '{v}': {e}")
-                raise ValueError(f"Invalid path provided: {v}") from e
-        return v
+                raise ConfigError(f"Invalid path provided: {v}") from e
+        else:
+            raise ConfigError(f"Invalid path type provided: {type(v)}. Expected string.")
 
 
 class SimpleJavaAccessor(Accessor):
@@ -181,7 +184,7 @@ class SimpleJavaAccessor(Accessor):
                     logger.warning(f"Skipping empty temporary trace file: {temp_file_path}")
                     if self.config.delete_temp_trace_files:
                         try:
-                            os.remove(temp_file_path)
+                            temp_file_path.unlink()
                             logger.debug(f"Deleted empty temporary trace file: {temp_file_path}")
                         except OSError as e_del:
                             logger.warning(f"Could not delete empty temporary trace file {temp_file_path}: {e_del}")
@@ -198,7 +201,7 @@ class SimpleJavaAccessor(Accessor):
                 # Delete the temporary file *after* successful processing if configured
                 if self.config.delete_temp_trace_files:
                     try:
-                        os.remove(temp_file_path)
+                        temp_file_path.unlink()
                         logger.debug(f"Deleted temporary trace file: {temp_file_path}")
                     except OSError as e_del:
                         logger.warning(f"Could not delete temporary trace file {temp_file_path}: {e_del}")
@@ -247,13 +250,13 @@ class SimpleJavaAccessor(Accessor):
             logger.debug(f"Successfully wrote {len(filters)} filters to {filters_file}")
 
             final_command = self._build_final_command()
-        except (FileNotFoundError, IOError, TypeError, Exception) as e:
+        except (FileNotFoundError, IOError, TypeError) as e:
             logger.error(f"Failed to prepare trace command or write filters JSON: {e}", exc_info=True)
             if filters_file.exists():
                 try:
                     filters_file.unlink()
                 except OSError:
-                    pass
+                    logger.debug(f"Failed to delete filters file {filters_file} after error: {e}")
             return []
         except Exception as e:
             logger.error(f"Unexpected error preparing trace command: {e}", exc_info=True)
@@ -288,19 +291,17 @@ class SimpleJavaAccessor(Accessor):
                     try:
                         pipe.close()
                     except Exception:
-                        pass
+                        logger.debug("Failed to close subprocess stream.")
 
             stdout_thread = threading.Thread(target=stream_reader, args=(process.stdout, logging.DEBUG), daemon=True)
             stderr_thread = threading.Thread(target=stream_reader, args=(process.stderr, logging.INFO), daemon=True)
             stdout_thread.start()
             stderr_thread.start()
 
-            timeout_seconds = 14400
             try:
-                process.wait(timeout=timeout_seconds)
-                process_return_code = process.returncode
+                process_return_code = process.wait(timeout=self.config.timeout)
             except subprocess.TimeoutExpired:
-                logger.error(f"Subprocess timed out after {timeout_seconds} seconds. Terminating...")
+                logger.error(f"Subprocess timed out after {self.config.timeout} seconds. Terminating...")
                 process.terminate()
                 try:
                     process.wait(timeout=5)
@@ -326,9 +327,10 @@ class SimpleJavaAccessor(Accessor):
 
             return merged_trace_data
 
-        except (FileNotFoundError, Exception) as e:
+        except Exception as e:
             logger.error(f"Error executing or monitoring subprocess: {e}", exc_info=True)
             if "process" in locals() and process.poll() is None:
+                logger.debug("Subprocess is still running. Killing...")
                 process.kill()
             merged_trace_data = self._merge_trace_files()
             return merged_trace_data
@@ -338,70 +340,4 @@ class SimpleJavaAccessor(Accessor):
                     filters_file.unlink()
                     logger.debug(f"Cleaned up filters file: {filters_file}")
                 except OSError as e:
-                    logger.warning(f"Could not remove temporary filters file {filters_file}: {e}")
-
-
-if __name__ == "__main__":
-    formatter = ColoredFormatter(
-        "%(asctime)s - %(log_color)s%(levelname)s%(reset)s - %(message)s",
-        datefmt=None,
-        reset=True,
-        log_colors={
-            "DEBUG": "cyan",
-            "INFO": "green",
-            "WARNING": "yellow",
-            "ERROR": "red",
-            "CRITICAL": "red,bg_white",
-        },
-    )
-    handler = logging.StreamHandler(sys.stdout)
-    handler.setFormatter(formatter)
-    logging.basicConfig(level=logging.DEBUG, handlers=[handler])
-
-    IS_GRADLE = False
-    FINAL_OUTPUT_FILE = "../trace-dummy-gradle-merged.json" if IS_GRADLE else "../trace-dummy-maven-merged.json"
-
-    try:
-        config = None
-        if IS_GRADLE:
-            config = SimpleJavaAccessorConfig(
-                target_app_path="C:/dev/SURF/dummy-gradle",
-                test_command=["gradle", "--no-daemon", "clean", "test"],
-                agent_jar_path="C:/dev/SURF/surf/surf/trace_runners/java/target/TraceAgent-1.0-SNAPSHOT.jar",
-                filters_file="C:/dev/SURF/filters.json",
-                trace_file=FINAL_OUTPUT_FILE,
-                delete_temp_trace_files=False,
-                delete_filters_file=False,
-                build_system_type="gradle",
-                jvm_arg_property="surf.javaagent.string",
-            )
-        else:
-            # Example Maven config (adjust paths as needed)
-            config = SimpleJavaAccessorConfig(
-                target_app_path="C:/dev/SURF/dummy-maven",
-                test_command=["mvn", "clean", "test"],
-                agent_jar_path="C:/dev/SURF/surf/surf/trace_runners/java/target/TraceAgent-1.0-SNAPSHOT.jar",
-                filters_file="C:/dev/SURF/filters.json",
-                trace_file=FINAL_OUTPUT_FILE,
-                delete_temp_trace_files=False,
-                delete_filters_file=False,
-                build_system_type="maven",
-                jvm_arg_property="argLine",
-            )
-
-        filters = set(["com.example", "org.dummy"])
-
-        accessor = SimpleJavaAccessor(pipeline=FakePipelineProxy(), config=config)
-        logger.info("--- Starting Accessor Run ---")
-        merged_data = accessor.run_tests_with_trace(filters)
-        logger.info("--- Accessor Run Finished ---")
-
-        if merged_data:
-            print(f"\nAccessor run successful. Merged {len(merged_data)} unique methods into: {FINAL_OUTPUT_FILE}")
-        elif Path(FINAL_OUTPUT_FILE).exists():
-            print(f"\nAccessor run completed. Merged trace file created (may be empty): {FINAL_OUTPUT_FILE}")
-        else:
-            print("\nAccessor run failed or produced no trace data. Check logs above.")
-
-    except Exception as e:
-        logger.error(f"Error initializing or running accessor: {e}", exc_info=True)
+                    logger.warning(f"Could not delete temporary filters file {filters_file}: {e}")
