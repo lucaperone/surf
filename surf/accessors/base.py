@@ -1,21 +1,24 @@
 from abc import abstractmethod
 from typing import Type
 
+from pydantic import Field
+
 from surf.core.module import SurfModule
 from surf.core.pipeline_proxy import PipelineProxy
 from surf.utils.typing import ProprietaryConfig
 
 
 class Accessor(SurfModule):
-    """Base class for source code accessors."""
+    """Base class for project accessors."""
 
-    def __init__(self, pipeline: PipelineProxy, config: ProprietaryConfig):
+    target_app_path: str = Field(..., description="Absolute path to the root of the target Java application.")
+
+    def __init__(self, pipeline: PipelineProxy, config: ProprietaryConfig, target_app_path: str) -> None:
         """Initializes the accessor with a configuration."""
         super().__init__(pipeline=pipeline, config=config)
+        self.target_app_path = target_app_path
 
     @staticmethod
     @abstractmethod
     def get_config_model() -> Type[ProprietaryConfig]:
         """Returns the accessor's configuration model."""
-
-    # TODO: Complete with methods to access source code

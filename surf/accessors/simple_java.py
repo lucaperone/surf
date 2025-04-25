@@ -9,7 +9,7 @@ from typing import IO, Dict, List, Literal, Set, Type
 
 from pydantic import Field, field_validator
 
-from surf.accessors.base import Accessor
+from surf.accessors.trace import TraceAccessor
 from surf.core.exceptions import ConfigError
 from surf.core.pipeline_proxy import PipelineProxy
 from surf.utils.typing import ProprietaryConfig
@@ -26,11 +26,15 @@ DEFAULT_JVM_ARG_PROPERTIES: Dict[str, str] = {
 class SimpleJavaAccessorConfig(ProprietaryConfig):
     """Configuration for the Java Application Accessor."""
 
-    target_app_path: str = Field(..., description="Absolute path to the root of the target Java application.")
-    test_command: List[str] = Field(
-        ..., description="Command list to run the tests (e.g., ['mvn', 'test'], ['./gradlew', 'test'])."
+    mode: Literal["tests", "fuzz"] = Field(
+        default="tests",
+        description="Mode of operation. Currently only 'tests' is supported.",
+        examples=["tests", "fuzz"],
     )
     agent_jar_path: str = Field(..., description="Absolute path to the compiled Java TraceAgent JAR file.")
+    test_command: List[str] = Field(
+        ..., description="Command list to run the tests.", examples=[["mvn", "test"], ["./gradlew", "test"]]
+    )
     filters_file: str = Field(
         ...,
         description="Path where the filter list will be written as a JSON file for the Java agent.",
@@ -50,13 +54,13 @@ class SimpleJavaAccessorConfig(ProprietaryConfig):
     )
     build_system_type: Literal["maven", "gradle"] = Field(
         ...,
-        description="Specify build system ('maven', 'gradle') to use default JVM arg property."
+        description="Specify build system ('maven', 'gradle') to use default JVM arg property. "
         "Overrides auto-detection.",
         examples=["maven", "gradle"],
     )
     jvm_arg_property: str = Field(
         ...,
-        description="Explicitly specify the system property name used to pass JVM args to the test process"
+        description="Explicitly specify the system property name used to pass JVM args to the test process "
         "(e.g., 'argLine', 'org.gradle.jvmargs'). Overrides build_system_type and auto-detection.",
     )
     timeout: int = Field(
@@ -64,7 +68,7 @@ class SimpleJavaAccessorConfig(ProprietaryConfig):
         description="Timeout in seconds for the test process. Default is 14400 seconds (4 hours).",
     )
 
-    @field_validator("target_app_path", "agent_jar_path", "filters_file", "trace_file", mode="before")
+    @field_validator("agent_jar_path", "filters_file", "trace_file", mode="before")
     @classmethod
     def resolve_paths(cls, v: str) -> str:
         """Ensures specified paths are resolved to absolute paths."""
@@ -77,7 +81,7 @@ class SimpleJavaAccessorConfig(ProprietaryConfig):
             raise ConfigError(f"Invalid path type provided: {type(v)}. Expected string.")
 
 
-class SimpleJavaAccessor(Accessor):
+class SimpleJavaAccessor(TraceAccessor):
     """
     Accessor for running Java application tests with a tracing Java Agent attached.
     Handles merging uniquely named (PID+UUID) trace files from multiple JVM processes.
@@ -89,9 +93,9 @@ class SimpleJavaAccessor(Accessor):
     output_path: Path
     filters_file: Path
 
-    def __init__(self, pipeline: PipelineProxy, config: SimpleJavaAccessorConfig) -> None:
-        super().__init__(pipeline=pipeline, config=config)
-        self.target_path = Path(self.config.target_app_path)
+    def __init__(self, pipeline: PipelineProxy, config: SimpleJavaAccessorConfig, target_app_path: str) -> None:
+        super().__init__(pipeline=pipeline, config=config, target_app_path=target_app_path)
+        self.target_path = Path(target_app_path)
         self.agent_path = Path(self.config.agent_jar_path)
         self.output_path = Path(self.config.trace_file)
         self.filters_file = Path(self.config.filters_file)
@@ -99,6 +103,11 @@ class SimpleJavaAccessor(Accessor):
     @staticmethod
     def get_config_model() -> Type[ProprietaryConfig]:
         return SimpleJavaAccessorConfig
+
+    def run_with_trace(self, filters: Set[str]) -> List[str]:
+        if self.config.mode != "tests":
+            raise ConfigError("Only 'tests' mode is supported for SimpleJavaAccessor.")  # pragma: no cover
+        return self.run_tests_with_trace(filters)
 
     def _build_agent_string(self) -> str:
         """Builds the -javaagent:/path/to/agent.jar=options string."""

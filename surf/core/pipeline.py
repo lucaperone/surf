@@ -34,7 +34,7 @@ class Pipeline:
         module_name, class_name = self.config.accessor.module.rsplit(".", 1)
         module = importlib.import_module(module_name)
         accessor_class: Type[Accessor] = getattr(module, class_name)
-        self.accessor = accessor_class(self.proxy, self.config.accessor.config)
+        self.accessor = accessor_class(self.proxy, self.config.accessor.config, self.config.accessor.target_app_path)
 
     def _import(self) -> SurfReport:
         self.logger.info("==| Import phase |==")

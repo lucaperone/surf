@@ -2,10 +2,8 @@ import hashlib
 import json
 import logging
 import math
-import os
 import re
 import sqlite3
-import sys
 import uuid
 from typing import (
     Any,
@@ -19,17 +17,17 @@ from typing import (
     cast,
 )
 
-from colorlog import ColoredFormatter
 from llama_cpp import (
     ChatCompletionRequestResponseFormat,
     Llama,
 )
+from pydantic import Field
 
+from surf.accessors.trace import TraceAccessor
 from surf.core.exceptions import ConfigError, SurfException
 from surf.core.pipeline_proxy import PipelineProxy
 from surf.core.report import SurfWarning
 from surf.fpm.base import FPM
-from surf.utils.file_handlers import load_json
 from surf.utils.qol import clamp
 from surf.utils.typing import ProprietaryConfig
 
@@ -87,8 +85,6 @@ RESPONSE_FORMAT: ChatCompletionRequestResponseFormat = {
         },
     },
 }
-
-TEST_DESCRIPTION = "## Overview\n[rack](https://rack.github.io/) is a minimal, modular and adaptable interface for developing web applications in Ruby. By wrapping HTTP requests and responses in the simplest way possible, it unifies and distills the API for web servers, web frameworks, and software in between (the so-called middleware) into a single method call.\n\nAffected versions of this package are vulnerable to Relative Path Traversal in the `can_serve()` function in `Rack::Static` that enables local file inclusion. An attacker who knows the exact path to any file in the `root:` file directory can access it by supplying a path traversing pathname.\n## Remediation\nUpgrade `rack` to version 2.2.13, 3.0.14, 3.1.12 or higher.\n## References\n- [GitHub Commit](https://github.com/rack/rack/commit/50caab74fa01ee8f5dbdee7bb2782126d20c6583)\n- [GitHub Commit](https://github.com/rack/rack/commit/70cb3228c755c2d066c108a9c59fbe67aff8e889)\n"  # noqa: E501
 
 INVALID_ANSWER: Literal["<INVALID_ANSWER>"] = "<INVALID_ANSWER>"
 
@@ -159,16 +155,33 @@ class ResponseCache:
 class SnykTraceFpmConfig(ProprietaryConfig):
     """Configuration for Snyk Test Trace FPM."""
 
-    mode: Literal["local", "remote", "cache-only"] = "local"
-    max_retries: int = 3
-    temperature: float = 0.0
-    max_retry_temperature: float = 0.3
-    local_model_path: Optional[str] = None
-    remote_model_token: Optional[str] = None  # NOTE: other remote fields tbd
-    llama_config: Optional[Dict[str, Any]] = None  # NOTE: "local_config" and "remote_config" for better separation?
-    cache_path: str
-    refresh_cache: Optional[bool] = False
-    cache_invalid: Optional[bool] = True
+    mode: Literal["local", "remote", "cache-only"] = Field(
+        default="local",
+        description="Operating mode for the trace analysis. 'local' uses a local model, "
+        "'remote' uses a remote API, and 'cache-only' uses cached results only.",
+    )
+    max_retries: int = Field(default=3, description="Maximum number of retry attempts for failed operations.")
+    temperature: float = Field(
+        default=0.0,
+        description="Initial sampling temperature for the model. Lower values make output more deterministic.",
+    )
+    max_retry_temperature: float = Field(
+        default=0.3,
+        description="Maximum temperature to use during retries. "
+        "Temperature will be increased during retries to introduce more variability in responses.",
+    )
+    local_model_path: Optional[str] = Field(
+        default=None, description="Path to the local model files if using 'local' mode."
+    )
+    remote_model_token: Optional[str] = Field(
+        default=None, description="Authentication token for the remote API if using 'remote' mode."
+    )
+    llama_config: Optional[Dict[str, Any]] = Field(
+        default=None, description="Additional configuration parameters for the LLama model."
+    )
+    cache_path: str = Field(..., description="Path to store cached results from previous analyses.")
+    refresh_cache: Optional[bool] = Field(default=False, description="Whether to force refresh of cached results.")
+    cache_invalid: Optional[bool] = Field(default=True, description="Whether to cache invalid results after analysis.")
 
 
 class SnykTraceFpm(FPM):
@@ -186,6 +199,10 @@ class SnykTraceFpm(FPM):
 
     def __init__(self, pipeline: PipelineProxy, config: SnykTraceFpmConfig, name: str, weight: float) -> None:
         super().__init__(pipeline=pipeline, config=config, name=name, weight=weight)
+
+        if pipeline.accessor is None or not isinstance(pipeline.accessor, TraceAccessor):
+            raise ConfigError(f"'{pipeline.accessor.__class__.__name__}' does not support trace running.")
+        self.accessor = pipeline.accessor
 
         self.cache: ResponseCache = ResponseCache(self.config.cache_path)
         self.llm = None
@@ -223,16 +240,15 @@ class SnykTraceFpm(FPM):
         return SnykTraceFpmConfig
 
     def predict(self, warning: SurfWarning) -> Optional[float]:
+        logger.debug("")
         if self.trace is None:
             self._compute_trace()
 
         if self.trace is None:
             raise SurfException("Failed to compute the trace.")
 
-        if self.trace == [] or self.filters is None:  # filters check for typing
+        if self.trace == [] or self.filters is None:
             return None
-
-        print()
 
         filters = self.filters[warning.unique_id]
         if not filters or all(all(value is None for value in filter.values()) for filter in filters):
@@ -444,24 +460,11 @@ class SnykTraceFpm(FPM):
         if self.filters is None:
             raise SurfException("Failed to compute filters")
 
-        if (
-            not self.pipeline
-            or not self.pipeline.accessor
-            or not hasattr(self.pipeline.accessor, "run_tests_with_trace")
-        ):
-            raise ConfigError(f"'{self.pipeline.accessor.__class__.__name__}' does not support trace running.")
+        trace_data = self.accessor.run_with_trace(self.trace_filters)
+        # with open(self.pipeline.config.accessor.config.trace_file, "r") as f:
+        #     trace_data = json.load(f)
 
-        # trace_data = self.pipeline.accessor.run_tests_with_trace(self.trace_filters)
-        with open(self.pipeline.config.accessor.config.trace_file, "r") as f:
-            trace_data = json.load(f)
-
-        if not isinstance(trace_data, list) or not all(isinstance(item, str) for item in trace_data):
-            raise ConfigError(
-                f"'{self.pipeline.accessor.__class__.__name__}': run_tests_with_trace() should return List[str]"
-            )
-
-        # HACK: Bad OOP, run_test_with_trace() -> List[str] should be detected
-        self.trace = cast(List[str], trace_data)
+        self.trace = trace_data
 
         if self.trace == []:
             logger.warning("Trace is empty.")
@@ -529,10 +532,9 @@ class SnykTraceFpm(FPM):
 
         """
         Score is an inverted inverse linear interpolation between min and max
-        
+
         min is when we start considering the number of "uses" of a vulnerable package/module as relevant
         max is when we consider the number of uses as sufficient to fully flag the warning as true positive
-        
         """
         # TODO: add concrete match number to computation.
         # 23 matches on a 23 calls trace currentrly has same score as 10k calls on a 10k calls trace (for 1 filter)

@@ -1,6 +1,6 @@
 from surf.accessors.file_system import FileSystemAccessorConfig
 from surf.core.config import load_config
-from tests.utils import create_temp_config
+from tests.utils import create_temp_config, resolve_path
 
 
 def test_file_system_accessor_config(tmp_path: str) -> None:
@@ -12,7 +12,8 @@ def test_file_system_accessor_config(tmp_path: str) -> None:
         },
         "accessor": {
             "module": "surf.accessors.file_system.FileSystemAccessor",
-            "config": {"root_path": "path/to/root"},
+            "config": {},
+            "target_app_path": "path/to/root",
         },
     }
     config_file = create_temp_config(config_data, tmp_path)
@@ -20,4 +21,4 @@ def test_file_system_accessor_config(tmp_path: str) -> None:
     assert config.accessor is not None
     assert isinstance(config.accessor.config, FileSystemAccessorConfig)
     assert config.accessor.module == "surf.accessors.file_system.FileSystemAccessor"
-    assert config.accessor.config.root_path == "path/to/root"
+    assert config.accessor.target_app_path == resolve_path("path/to/root")

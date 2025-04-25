@@ -59,7 +59,8 @@ def test_full_pipeline(tmp_path: str, caplog: LogCaptureFixture) -> None:
     config_data = {
         "accessor": {
             "module": "surf.accessors.file_system.FileSystemAccessor",
-            "config": {"root_path": "path/to/root"},
+            "config": {},
+            "target_app_path": "tests/inputs",
         },
         "importer": {
             "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
@@ -73,6 +74,7 @@ def test_full_pipeline(tmp_path: str, caplog: LogCaptureFixture) -> None:
         "fpm": [
             {
                 "module": "surf.fpm.random_scorer.RandomScorerFpm",
+                "weight": 10.0,
                 "config": {"seed": "Testingiscool"},
             }
         ],
@@ -119,7 +121,7 @@ def test_full_pipeline(tmp_path: str, caplog: LogCaptureFixture) -> None:
     pipeline.run()
     assert "Importing report with 'surf.importers.sonarqube_json.SonarQubeJsonImporter'" in caplog.text
     assert "Tagging report with 'surf.taggers.filetype.FileTypeTagger'" in caplog.text
-    assert "Initializing FPM module 'surf.fpm.random_scorer.RandomScorerFpm' with weight 1.0" in caplog.text
+    assert "Initializing FPM module 'surf.fpm.random_scorer.RandomScorerFpm' with weight 10.0" in caplog.text
     assert "Filtering report with 'surf.filters.severity.SeverityFilter'" in caplog.text
     assert "Filtering report with 'surf.filters.tags.TagsFilter'" in caplog.text
     assert "Sorting report with 'surf.sorters.severity.SeveritySorter'" in caplog.text

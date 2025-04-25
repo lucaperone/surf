@@ -1,6 +1,8 @@
 import logging
+from pathlib import Path
+from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from surf.core.exceptions import ConfigError
 
@@ -21,7 +23,23 @@ class SurfModuleConfig(BaseModel):
 
 
 class AccessorConfig(SurfModuleConfig):
-    pass
+    """Configuration for project accessors."""
+
+    model_config = {"frozen": True}
+
+    target_app_path: str
+
+    @field_validator("target_app_path", mode="before")
+    @classmethod
+    def resolve_paths(cls, v: str) -> str:
+        """Ensures specified paths are resolved to absolute paths."""
+        if isinstance(v, str):
+            try:
+                return str(Path(v).resolve())
+            except Exception as e:
+                raise ConfigError(f"Invalid path provided: {v}") from e
+        else:
+            raise ConfigError(f"Invalid path type provided: {type(v)}. Expected string.")
 
 
 class ImporterConfig(SurfModuleConfig):
@@ -35,25 +53,21 @@ class TaggerConfig(SurfModuleConfig):
 class FpmConfig(SurfModuleConfig):
     """Configuration for false-positive mitigation modules."""
 
-    name: str = ""
-    weight: float = 1.0
+    model_config = {"frozen": True}
 
-    def __init__(self, module: str, config: ProprietaryConfig, name: str = "", weight: float = 1.0) -> None:
-        super().__init__(module=module, config=config)
-        self.model_config["frozen"] = False
-        self.name = name if name is not None and name != "" else module
-        self.weight = self.validate_weight(weight)
-        self.model_config["frozen"] = True
+    name: str = Field(default="")
+    weight: float = Field(default=1.0, ge=0.0)  # Ensures weight > 0.0
 
-    def __setattr__(self, name: str, value: float) -> None:
-        if name == "weight":
-            self.validate_weight(value)
-        super().__setattr__(name, value)
-
-    def validate_weight(self, value: float) -> float:
-        if value is not None and value < 0.0:
-            raise ConfigError(f"Invalid weight value '{value}' for FPM module '{self.module}'.")
-        return value
+    @model_validator(mode="before")
+    @classmethod
+    def set_default_name(cls, data: Any) -> Any:
+        """Sets the default name based on module if name is not provided."""
+        if isinstance(data, dict):
+            if not data.get("name"):
+                module_name = data.get("module")
+                if module_name:
+                    data["name"] = module_name
+        return data
 
 
 class FilterConfig(SurfModuleConfig):

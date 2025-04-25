@@ -150,20 +150,14 @@ class TestInvalidConfig:
         }
         config_file = create_temp_config(invalid_config, tmp_path)
         with pytest.raises(
-            ConfigError, match="Invalid weight value '-1.0' for FPM module 'surf.fpm.random_scorer.RandomScorerFpm'."
+            (ValidationError, ConfigError), match=r"weight\n\s*Input should be greater than or equal to 0"
         ):
             load_config(config_file)
 
         with pytest.raises(
-            ConfigError, match="Invalid weight value '-1.0' for FPM module 'surf.fpm.random_scorer.RandomScorerFpm'."
+            (ValidationError, ConfigError), match=r"weight\n\s*Input should be greater than or equal to 0"
         ):
             FpmConfig(module="surf.fpm.random_scorer.RandomScorerFpm", weight=-1.0, config=ProprietaryConfig())
-
-        with pytest.raises(
-            ConfigError, match="Invalid weight value '-1.0' for FPM module 'surf.fpm.random_scorer.RandomScorerFpm'."
-        ):
-            config = FpmConfig(module="surf.fpm.random_scorer.RandomScorerFpm", weight=0.0, config=ProprietaryConfig())
-            config.weight = -1.0
 
     def test_load_config_yaml_error(self, tmp_path: str) -> None:
         """Test load_config YAML error."""
@@ -173,6 +167,45 @@ class TestInvalidConfig:
 
         with pytest.raises(yaml.YAMLError):
             load_config(str(config_file))
+
+    def test_invalid_target_app_path(self, tmp_path: str, mocker: MockerFixture) -> None:
+        """Test loading a configuration with an invalid target_app_path."""
+        invalid_config = {
+            "importer": {
+                "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
+                "config": {"file": "path/to/sonarqube.json"},
+            },
+            "accessor": {
+                "module": "surf.accessors.file_system.FileSystemAccessor",
+                "config": {},
+                "target_app_path": 123,
+            },
+        }
+
+        config_file = create_temp_config(invalid_config, tmp_path)
+        with pytest.raises(ConfigError, match="Invalid path type provided: <class 'int'>. Expected string."):
+            load_config(config_file)
+
+        invalid_config = {
+            "importer": {
+                "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
+                "config": {"file": "path/to/sonarqube.json"},
+            },
+            "accessor": {
+                "module": "surf.accessors.file_system.FileSystemAccessor",
+                "config": {},
+                "target_app_path": "...",
+            },
+        }
+
+        def mock_resolve() -> str:
+            raise Exception
+
+        mocker.patch("pathlib.Path.resolve", mock_resolve)
+
+        config_file = create_temp_config(invalid_config, tmp_path)
+        with pytest.raises(ConfigError, match="Invalid path provided: ..."):
+            load_config(config_file)
 
 
 class TestModuleLoading:

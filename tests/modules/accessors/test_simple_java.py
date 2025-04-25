@@ -25,8 +25,8 @@ class TestSimpleJavaAccessorConfig:
             },
             "accessor": {
                 "module": "surf.accessors.simple_java.SimpleJavaAccessor",
+                "target_app_path": "C:/dev/SURF/dummy-maven",
                 "config": {
-                    "target_app_path": "C:/dev/SURF/dummy-maven",
                     "test_command": ["mvn", "clean", "test"],
                     "agent_jar_path": "C:/dev/SURF/surf/surf/trace_runners/java/target/TraceAgent-1.0-SNAPSHOT.jar",
                     "filters_file": "../filters-pipeline-maven.json",
@@ -55,8 +55,8 @@ class TestSimpleJavaAccessorConfig:
             },
             "accessor": {
                 "module": "surf.accessors.simple_java.SimpleJavaAccessor",
+                "target_app_path": "C:/dev/SURF/dummy-maven",
                 "config": {
-                    "target_app_path": "C:/dev/SURF/dummy-maven",
                     "test_command": ["mvn", "clean", "test"],
                     "agent_jar_path": "C:/dev/SURF/surf/surf/trace_runners/java/target/TraceAgent-1.0-SNAPSHOT.jar",
                     "filters_file": "../filters-pipeline-maven.json",
@@ -85,8 +85,8 @@ class TestSimpleJavaAccessorConfig:
             },
             "accessor": {
                 "module": "surf.accessors.simple_java.SimpleJavaAccessor",
+                "target_app_path": "C:/dev/SURF/dummy-maven",
                 "config": {
-                    "target_app_path": "C:/dev/SURF/dummy-maven",
                     "test_command": ["mvn", "clean", "test"],
                     "agent_jar_path": "C:/dev/SURF/surf/surf/trace_runners/java/target/TraceAgent-1.0-SNAPSHOT.jar",
                     "filters_file": "../filters-pipeline-maven.json",
@@ -103,7 +103,7 @@ class TestSimpleJavaAccessorConfig:
         assert isinstance(config.accessor.config, SimpleJavaAccessorConfig)
         assert config.accessor.module == "surf.accessors.simple_java.SimpleJavaAccessor"
 
-        assert config.accessor.config.target_app_path == "C:\\dev\\SURF\\dummy-maven"
+        assert config.accessor.target_app_path == "C:\\dev\\SURF\\dummy-maven"
         assert (
             config.accessor.config.agent_jar_path
             == "C:\\dev\\SURF\\surf\\surf\\trace_runners\\java\\target\\TraceAgent-1.0-SNAPSHOT.jar"
@@ -134,8 +134,8 @@ class TestSimpleJavaAccessor:
         },
         "accessor": {
             "module": "surf.accessors.simple_java.SimpleJavaAccessor",
+            "target_app_path": "C:/dev/SURF/dummy-maven",
             "config": {
-                "target_app_path": "C:/dev/SURF/dummy-maven",
                 "test_command": ["mvn", "clean", "test"],
                 "agent_jar_path": "C:/dev/SURF/surf/surf/trace_runners/java/target/TraceAgent-1.0-SNAPSHOT.jar",
                 "filters_file": "../filters-pipeline-maven.json",
@@ -163,7 +163,9 @@ class TestSimpleJavaAccessor:
         assert config.accessor is not None
         assert isinstance(config.accessor.config, SimpleJavaAccessorConfig)
 
-        accessor = SimpleJavaAccessor(pipeline=FakePipelineProxy(), config=config.accessor.config)
+        accessor = SimpleJavaAccessor(
+            pipeline=FakePipelineProxy(), config=config.accessor.config, target_app_path=config.accessor.target_app_path
+        )
         filters = set(["surf\\..*", "java\\..*"])
 
         def mock_subprocess_popen(*args: Any, **kwargs: Any) -> subprocess.Popen[str]:
@@ -171,7 +173,7 @@ class TestSimpleJavaAccessor:
 
         mocker.patch("subprocess.Popen", mock_subprocess_popen)
 
-        return accessor.run_tests_with_trace(filters)
+        return accessor.run_with_trace(filters)
 
     def test_maven(self, tmp_path: str, mocker: MockerFixture) -> None:
         trace = self._fake_process(self.dummy_config_data, tmp_path, mocker)
@@ -185,8 +187,8 @@ class TestSimpleJavaAccessor:
             },
             "accessor": {
                 "module": "surf.accessors.simple_java.SimpleJavaAccessor",
+                "target_app_path": "C:/dev/SURF/dummy-gradle",
                 "config": {
-                    "target_app_path": "C:/dev/SURF/dummy-gradle",
                     "test_command": ["gradle", "clean", "test"],
                     "agent_jar_path": "C:/dev/SURF/surf/surf/trace_runners/java/target/TraceAgent-1.0-SNAPSHOT.jar",
                     "filters_file": "../filters-pipeline-gradle.json",
@@ -209,8 +211,8 @@ class TestSimpleJavaAccessor:
             },
             "accessor": {
                 "module": "surf.accessors.simple_java.SimpleJavaAccessor",
+                "target_app_path": "C:/dev/SURF/dummy-maven",
                 "config": {
-                    "target_app_path": "C:/dev/SURF/dummy-maven",
                     "test_command": ["mvn", "clean", "test"],
                     "agent_jar_path": "missing.jar",
                     "filters_file": "../filters-pipeline-maven.json",
@@ -234,8 +236,8 @@ class TestSimpleJavaAccessor:
             },
             "accessor": {
                 "module": "surf.accessors.simple_java.SimpleJavaAccessor",
+                "target_app_path": "C:/dev/SURF/",
                 "config": {
-                    "target_app_path": "C:/dev/SURF/",
                     "test_command": ["mvn", "clean", "test"],
                     "agent_jar_path": "C:/dev/SURF/surf/surf/trace_runners/java/target/TraceAgent-1.0-SNAPSHOT.jar",
                     "filters_file": "../filters-pipeline-maven.json",
@@ -280,8 +282,8 @@ class TestSimpleJavaAccessor:
             },
             "accessor": {
                 "module": "surf.accessors.simple_java.SimpleJavaAccessor",
+                "target_app_path": "C:/dev/SURF/dummy-maven",
                 "config": {
-                    "target_app_path": "C:/dev/SURF/dummy-maven",
                     "test_command": ["mvn", "clean", "test"],
                     "agent_jar_path": "C:/dev/SURF/surf/surf/trace_runners/java/target/TraceAgent-1.0-SNAPSHOT.jar",
                     "filters_file": "../filters-pipeline-maven.json",
@@ -356,8 +358,8 @@ class TestSimpleJavaAccessor:
             },
             "accessor": {
                 "module": "surf.accessors.simple_java.SimpleJavaAccessor",
+                "target_app_path": "C:/dev/SURF/dummy-maven",
                 "config": {
-                    "target_app_path": "C:/dev/SURF/dummy-maven",
                     "test_command": ["mvn", "clean", "test"],
                     "agent_jar_path": "C:/dev/SURF/surf/surf/trace_runners/java/target/TraceAgent-1.0-SNAPSHOT.jar",
                     "filters_file": "../filters-pipeline-maven.json",
@@ -395,8 +397,8 @@ class TestSimpleJavaAccessor:
             },
             "accessor": {
                 "module": "surf.accessors.simple_java.SimpleJavaAccessor",
+                "target_app_path": "C:/dev/SURF/dummy-maven",
                 "config": {
-                    "target_app_path": "C:/dev/SURF/dummy-maven",
                     "test_command": ["mvn", "clean", "test"],
                     "agent_jar_path": "C:/dev/SURF/surf/surf/trace_runners/java/target/TraceAgent-1.0-SNAPSHOT.jar",
                     "filters_file": "../filters-pipeline-maven.json",
@@ -456,8 +458,8 @@ class TestSimpleJavaAccessor:
             },
             "accessor": {
                 "module": "surf.accessors.simple_java.SimpleJavaAccessor",
+                "target_app_path": "C:/dev/SURF/dummy-maven",
                 "config": {
-                    "target_app_path": "C:/dev/SURF/dummy-maven",
                     "test_command": ["mvn", "clean", "test"],
                     "agent_jar_path": "missing.jar",
                     "filters_file": "../filters-pipeline-maven.json",
@@ -563,8 +565,8 @@ class TestSimpleJavaAccessor:
             },
             "accessor": {
                 "module": "surf.accessors.simple_java.SimpleJavaAccessor",
+                "target_app_path": "C:/dev/SURF/dummy-maven",
                 "config": {
-                    "target_app_path": "C:/dev/SURF/dummy-maven",
                     "test_command": ["mvn", "clean", "test"],
                     "agent_jar_path": "C:/dev/SURF/surf/surf/trace_runners/java/target/TraceAgent-1.0-SNAPSHOT.jar",
                     "filters_file": "../filters-pipeline-maven.json",
@@ -592,8 +594,8 @@ class TestSimpleJavaAccessor:
             },
             "accessor": {
                 "module": "surf.accessors.simple_java.SimpleJavaAccessor",
+                "target_app_path": "C:/dev/SURF/dummy-maven",
                 "config": {
-                    "target_app_path": "C:/dev/SURF/dummy-maven",
                     "test_command": ["mvn", "clean", "test"],
                     "agent_jar_path": "C:/dev/SURF/surf/surf/trace_runners/java/target/TraceAgent-1.0-SNAPSHOT.jar",
                     "filters_file": "../filters-pipeline-maven.json",

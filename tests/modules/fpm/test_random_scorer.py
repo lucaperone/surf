@@ -36,7 +36,7 @@ def test_random_fpm_config(tmp_path: str) -> None:
     assert config.fpm[0].config.seed == "Testingiscool"
 
 
-def test_predicting_fpm_score(tmp_path: str) -> None:
+def test_predicting_fpm_score() -> None:
     """Tests that the model can predict a valid score."""
 
     fpm = RandomScorerFpm(
