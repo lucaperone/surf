@@ -1,6 +1,5 @@
 from typing import Type
 
-
 from surf.accessors.base import Accessor
 from surf.core.pipeline_proxy import PipelineProxy
 from surf.utils.typing import ProprietaryConfig
