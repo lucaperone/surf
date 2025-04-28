@@ -180,7 +180,7 @@ class SimpleJavaAccessor(TraceAccessor):
                     json.dump([], f)
                 logger.info(f"Wrote empty trace file to: {self.output_path}")
             except IOError as e:
-                logger.error(f"Failed to write empty final trace file {self.output_path}: {e}")
+                logger.warning(f"Failed to write empty final trace file {self.output_path}: {e}")
             return []
 
         logger.info(f"Found {len(temp_trace_files)} temporary trace files to merge.")
@@ -196,7 +196,7 @@ class SimpleJavaAccessor(TraceAccessor):
                             temp_file_path.unlink()
                             logger.debug(f"Deleted empty temporary trace file: {temp_file_path}")
                         except OSError as e_del:
-                            logger.warning(f"Could not delete empty temporary trace file {temp_file_path}: {e_del}")
+                            logger.warning(f"Failed to delete empty temporary trace file {temp_file_path}: {e_del}")
                     continue
 
                 with open(temp_file_path, "r", encoding="utf-8") as tf:
@@ -207,20 +207,19 @@ class SimpleJavaAccessor(TraceAccessor):
                     else:
                         logger.warning(f"Skipping invalid trace file (not a list): {temp_file_path}")
 
-                # Delete the temporary file *after* successful processing if configured
                 if self.config.delete_temp_trace_files:
                     try:
                         temp_file_path.unlink()
                         logger.debug(f"Deleted temporary trace file: {temp_file_path}")
                     except OSError as e_del:
-                        logger.warning(f"Could not delete temporary trace file {temp_file_path}: {e_del}")
+                        logger.warning(f"Failed to delete temporary trace file {temp_file_path}: {e_del}")
 
             except json.JSONDecodeError as e_json:
-                logger.error(f"Failed to decode JSON from temporary trace file {temp_file_path}: {e_json}")
+                logger.warning(f"Failed to decode JSON from temporary trace file {temp_file_path}: {e_json}")
             except IOError as e_io:
-                logger.error(f"Failed to read temporary trace file {temp_file_path}: {e_io}")
+                logger.warning(f"Failed to read temporary trace file {temp_file_path}: {e_io}")
             except Exception as e_other:
-                logger.error(f"Unexpected error processing temporary trace file {temp_file_path}: {e_other}")
+                logger.warning(f"Unexpected error processing temporary trace file {temp_file_path}: {e_other}")
 
         sorted_merged_methods = sorted(list(merged_methods))
 
@@ -229,12 +228,12 @@ class SimpleJavaAccessor(TraceAccessor):
             with open(self.output_path, "w", encoding="utf-8") as f:
                 json.dump(sorted_merged_methods, f, indent=2)
             logger.info(
-                f"Successfully merged {processed_files_count} trace files"
+                f"Successfully merged {processed_files_count} trace files "
                 f"({len(sorted_merged_methods)} unique methods) into: {self.output_path}"
             )
             return sorted_merged_methods
         except IOError as e:
-            logger.error(f"Failed to write final merged trace file {self.output_path}: {e}")
+            logger.warning(f"Failed to write final merged trace file {self.output_path}: {e}")
             return []
 
     def run_tests_with_trace(self, filters: Set[str]) -> List[str]:
@@ -261,11 +260,12 @@ class SimpleJavaAccessor(TraceAccessor):
             final_command = self._build_final_command()
         except (FileNotFoundError, IOError, TypeError) as e:
             logger.error(f"Failed to prepare trace command or write filters JSON: {e}", exc_info=True)
-            if filters_file.exists():
+            if filters_file.exists() and self.config.delete_filters_file:
                 try:
                     filters_file.unlink()
+                    logger.debug(f"Cleaned up filters file {filters_file} after error: {e}")
                 except OSError:
-                    logger.debug(f"Failed to delete filters file {filters_file} after error: {e}")
+                    logger.warning(f"Failed to delete filters file {filters_file} after error: {e}")
             return []
         except Exception as e:
             logger.error(f"Unexpected error preparing trace command: {e}", exc_info=True)
@@ -347,6 +347,12 @@ class SimpleJavaAccessor(TraceAccessor):
             if filters_file.exists() and self.config.delete_filters_file:
                 try:
                     filters_file.unlink()
-                    logger.debug(f"Cleaned up filters file: {filters_file}")
+                    logger.debug(f"Cleaned up filters file {filters_file}")
                 except OSError as e:
-                    logger.warning(f"Could not delete temporary filters file {filters_file}: {e}")
+                    logger.warning(f"Failed to delete filters file {filters_file}: {e}")
+            if self.config.delete_trace_file and self.output_path.exists():
+                try:
+                    self.output_path.unlink()
+                    logger.debug(f"Cleaned up trace file {self.output_path}")
+                except OSError as e:
+                    logger.warning(f"Failed to delete trace file {self.output_path}: {e}")

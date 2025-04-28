@@ -13,6 +13,7 @@ pydantic = "^2.0"
 pytest-mock = "^3.14.0"
 colorlog = "^6.9.0"
 llama-cpp-python = "^0.3.8"
+pytest-lazy-fixture = "^0.6.3"
 
 [tool.poetry.group.dev.dependencies]
 mypy = "^1.0"
