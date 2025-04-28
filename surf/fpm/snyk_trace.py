@@ -160,6 +160,10 @@ class SnykTraceFpmConfig(ProprietaryConfig):
         description="Operating mode for the trace analysis. 'local' uses a local model, "
         "'remote' uses a remote API, and 'cache-only' uses cached results only.",
     )
+    narrow_down_module_search: bool = Field(
+        default=False,
+        description="Whether to narrow down the search pattern when a module is a submodule of the package.",
+    )
     max_retries: int = Field(default=3, description="Maximum number of retry attempts for failed operations.")
     temperature: float = Field(
         default=0.0,
@@ -200,10 +204,6 @@ class SnykTraceFpm(FPM):
     def __init__(self, pipeline: PipelineProxy, config: SnykTraceFpmConfig, name: str, weight: float) -> None:
         super().__init__(pipeline=pipeline, config=config, name=name, weight=weight)
 
-        if pipeline.accessor is None or not isinstance(pipeline.accessor, TraceAccessor):
-            raise ConfigError(f"'{pipeline.accessor.__class__.__name__}' does not support trace running.")
-        self.accessor = pipeline.accessor
-
         self.cache: ResponseCache = ResponseCache(self.config.cache_path)
         self.llm = None
         self.trace = None
@@ -213,8 +213,13 @@ class SnykTraceFpm(FPM):
         self.run_cache = set()
         self.n_effective_filters = 0
 
+        if pipeline.accessor is None or not isinstance(pipeline.accessor, TraceAccessor):
+            raise ConfigError(f"'{pipeline.accessor.__class__.__name__}' does not support trace running.")
+        self.accessor = pipeline.accessor
+
     def __del__(self, **args: Any) -> None:
-        self.cache.close()
+        if self.cache:
+            self.cache.close()
         if self.llm:
             self.llm.close()
 
@@ -233,7 +238,7 @@ class SnykTraceFpm(FPM):
         elif self.config.mode == "cache-only":
             pass
         else:
-            raise ConfigError("Invalid mode. Choose 'local' or 'remote'.")
+            raise ConfigError("Invalid mode. Choose 'local' or 'remote'.")  # pragma: no cover
 
     @staticmethod
     def get_config_model() -> Type[ProprietaryConfig]:
@@ -390,19 +395,22 @@ class SnykTraceFpm(FPM):
             self._compute_method_ids()
 
         if self.method_ids is None:
-            raise SurfException("Failed to compute method IDs")
+            raise SurfException("Failed to compute method IDs.")
 
         self.filters = {}
         for warning in self.pipeline.report.warnings:
             package_name = warning.extra.get("packageName", "").split(":")[0]
-            if not package_name and not isinstance(package_name, str):
+            if not package_name or not isinstance(package_name, str):
+                self.filters[warning.unique_id] = [empty_filter()]
                 continue
             package_name = str(package_name)
 
             method_ids = self.method_ids[warning.unique_id]
             basic_filter = empty_filter()
-            basic_filter["package_pattern"] = re.compile(f"{re.escape(package_name + ".")}.*")
+            package_pattern = re.compile(f"{re.escape(package_name + ".")}.*")
+            basic_filter["package_pattern"] = package_pattern
             if not method_ids or method_ids == INVALID_ANSWER:
+                self.trace_filters.add(package_pattern.pattern)
                 self.filters[warning.unique_id] = [basic_filter]
                 continue
 
@@ -414,9 +422,7 @@ class SnykTraceFpm(FPM):
                 if method_id["module_name"] and package_name != method_id["module_name"]:
                     filter["module_pattern"] = re.compile(f"{re.escape(method_id["module_name"] + ".")}.*")
                     if method_id["module_name"].startswith(package_name):
-                        # If module is a submodule of the package, do we narrow down the search?
-                        narrow_down = False
-                        if narrow_down:
+                        if self.config.narrow_down_module_search:
                             pattern = re.escape(method_id["module_name"] + ".")
                         else:
                             pattern = re.escape(package_name + ".")
@@ -458,7 +464,7 @@ class SnykTraceFpm(FPM):
             self._compute_filters()
 
         if self.filters is None:
-            raise SurfException("Failed to compute filters")
+            raise SurfException("Failed to compute filters.")
 
         trace_data = self.accessor.run_with_trace(self.trace_filters)
         # with open(self.pipeline.config.accessor.config.trace_file, "r") as f:
