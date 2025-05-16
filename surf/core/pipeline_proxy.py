@@ -70,6 +70,6 @@ class FakePipelineProxy(PipelineProxy):
         return self.pipeline.accessor
 
     @accessor.setter
-    def accessor(self, accessor: "Accessor") -> None:
+    def accessor(self, accessor: Optional["Accessor"]) -> None:
         """Sets the current accessor."""
         self.pipeline.accessor = accessor

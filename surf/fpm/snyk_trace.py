@@ -86,8 +86,6 @@ RESPONSE_FORMAT: ChatCompletionRequestResponseFormat = {
     },
 }
 
-INVALID_ANSWER: Literal["<INVALID_ANSWER>"] = "<INVALID_ANSWER>"
-
 
 class Filter(TypedDict):
     package_pattern: Optional[re.Pattern[str]]
@@ -132,16 +130,13 @@ class ResponseCache:
         )
         self.conn.commit()
 
-    def get(self, id: str) -> Optional[List[MethodID]] | Literal["<INVALID_ANSWER>"]:
+    def get(self, id: str) -> Optional[List[MethodID]]:
         self.cursor.execute("SELECT response FROM responses WHERE id = ?", (id,))
         result = self.cursor.fetchone()
         if not result:
             return None
 
         result = result[0]
-        if result == INVALID_ANSWER:
-            return INVALID_ANSWER
-
         return cast(List[MethodID], json.loads(result))
 
     def set(self, id: str, response: str) -> None:
@@ -161,7 +156,7 @@ class SnykTraceFpmConfig(ProprietaryConfig):
         "'remote' uses a remote API, and 'cache-only' uses cached results only.",
     )
     narrow_down_module_search: bool = Field(
-        default=False,
+        default=True,
         description="Whether to narrow down the search pattern when a module is a submodule of the package.",
     )
     max_retries: int = Field(default=3, description="Maximum number of retry attempts for failed operations.")
@@ -185,7 +180,7 @@ class SnykTraceFpmConfig(ProprietaryConfig):
     )
     cache_path: str = Field(..., description="Path to store cached results from previous analyses.")
     refresh_cache: Optional[bool] = Field(default=False, description="Whether to force refresh of cached results.")
-    cache_invalid: Optional[bool] = Field(default=True, description="Whether to cache invalid results after analysis.")
+    cache_empty: Optional[bool] = Field(default=True, description="Whether to cache empty results after analysis.")
 
 
 class SnykTraceFpm(FPM):
@@ -197,7 +192,7 @@ class SnykTraceFpm(FPM):
     trace: Optional[List[str]]
     filters: Optional[Dict[uuid.UUID, List[Filter]]]
     trace_filters: Set[str]
-    method_ids: Optional[Dict[uuid.UUID, Optional[List[MethodID]] | Literal["<INVALID_ANSWER>"]]]
+    method_ids: Optional[Dict[uuid.UUID, List[MethodID]]]
     run_cache: Set[str]
     n_effective_filters: int
 
@@ -263,12 +258,16 @@ class SnykTraceFpm(FPM):
         scores: List[float] = []
         for filter in filters:
             matches = self._count_matches(filter)
+            logger.debug(f"Matches for {filter}: {matches}")
             if matches["method_pattern"] > 0:
                 logger.debug(f"{warning.unique_id} has a method pattern match.")
                 return 0.0  # Vulnerable method used, not a false positive #NOTE: Find a way to bypass weighted sum?
             if filter["class_pattern"] and not filter["method_pattern"] and matches["class_pattern"] > 0:
                 logger.debug(f"{warning.unique_id} has a class pattern match.")
                 return 0.0  # Vulnerable class used, not a false positive #NOTE: Find a way to bypass weighted sum?
+            if matches["class_pattern"] > 0:
+                logger.debug(f"{warning.unique_id} has {matches['class_pattern']} class pattern matches.")
+                scores.append(self._score(matches["class_pattern"], min=0.0, max=0.2, easing="linear"))
             if matches["module_pattern"] > 0:
                 logger.debug(f"{warning.unique_id} has {matches['module_pattern']} module pattern matches.")
                 scores.append(
@@ -283,22 +282,18 @@ class SnykTraceFpm(FPM):
 
         return sum(scores) / len(scores)
 
-    def _return_invalid_answer(self, id: str) -> Literal["<INVALID_ANSWER>"]:
-        """Returns the invalid answer constant and caches it."""
-        if self.config.cache_invalid:
-            self.cache.set(id, INVALID_ANSWER)
-        return INVALID_ANSWER
-
     def _extract_method_ids(
         self, id: str, description: str, package: Optional[str] = None, language: Optional[str] = None
-    ) -> Optional[List[MethodID]] | Literal["<INVALID_ANSWER>"]:
+    ) -> List[MethodID]:
         """Extracts method IDs from the description using the LLM."""
+        logger.debug(f"Extracting method IDs for '{id}'")
         if not self.config.refresh_cache or id in self.run_cache:
-            cache = self.cache.get(id)
-            if cache:
-                return cache
+            cache_hit = self.cache.get(id)
+            if cache_hit is not None:
+                logger.debug(f"Cache hit: {cache_hit}")
+                return cache_hit
             elif self.config.mode == "cache-only":
-                return None
+                return []
 
         if self.llm is None:
             self._init_llm()
@@ -312,7 +307,6 @@ class SnykTraceFpm(FPM):
             .replace("{{language}}", f" written in `{language}`" if language else "")
         )
 
-        logger.debug(f"Extracting method IDs for '{id}'")
         for attempt in range(self.config.max_retries):
             logger.debug(f"Attempt {attempt + 1}/{self.config.max_retries}")
             response = self.llm.create_chat_completion(
@@ -330,57 +324,115 @@ class SnykTraceFpm(FPM):
                 temperature=clamp(self.config.temperature + attempt * 0.1, 0.0, self.config.max_retry_temperature),
             )
 
-            if isinstance(response, Dict):
-                try:
-                    answer = response["choices"][0]["message"]["content"]
-                except KeyError:
-                    continue
-            else:
+            if not isinstance(response, Dict):
                 continue
+
+            try:
+                answer = response["choices"][0]["message"]["content"]
+            except KeyError:
+                continue
+
+            logger.debug(f"LLM response: {answer}")
 
             if not answer or answer == "[]":
                 continue
 
             json_search = re.search(r"\[(.*)\]", answer, re.DOTALL)
             json_string = ""
-            if json_search:
-                if not json_search.group(1):
-                    continue
-                json_string = f"[\n{json_search.group(1)}\n]"
-            else:
+
+            if not json_search:
                 continue
+
+            if not json_search.group(1):
+                continue
+
+            json_string = f"[\n{json_search.group(1)}\n]"
 
             try:
                 json_obj = json.loads(json_string)
 
-                # Validate that json_obj fits the List[MethodID] type
-                if isinstance(json_obj, list) and all(
+            except json.JSONDecodeError:
+                continue
+
+            if not (
+                isinstance(json_obj, list)
+                and all(
                     isinstance(item, dict)
                     and set(item.keys()) == {"module_name", "class_name", "method_name"}
                     and all(isinstance(item[key], (str, type(None))) for key in item)
                     for item in json_obj
-                ):
-                    json_obj = cast(List[MethodID], json_obj)
-                    self.cache.set(id, json_string)
-                    self.run_cache.add(id)
-                    return json_obj
-                else:
-                    continue
-            except json.JSONDecodeError:
+                )
+            ):
                 continue
-        return self._return_invalid_answer(id)
+
+            json_obj = cast(List[MethodID], json_obj)
+
+            if all(
+                item["module_name"] is None and item["class_name"] is None and item["method_name"] is None
+                for item in json_obj
+            ):
+                logger.debug("LLM response is empty, skipping.")
+                continue
+
+            if all(
+                item["module_name"] == package and item["class_name"] is None and item["method_name"] is None
+                for item in json_obj
+            ):
+                logger.debug("LLM response is just the package name, skipping.")
+                continue
+
+            for item in json_obj:
+                if item["class_name"] is None and item["module_name"] is not None:
+                    parts = item["module_name"].split(".")
+                    if parts and len(parts) > 0 and (parts[-1][0].isupper()):
+                        logger.debug(f"Class name extracted from module name: {parts[-1]}")
+                        item["class_name"] = parts[-1]
+                        item["module_name"] = ".".join(parts[:-1])
+
+            self.cache.set(id, json_string)
+            self.run_cache.add(id)
+            return json_obj
+
+        if self.config.cache_empty:
+            self.cache.set(id, "[]")
+            self.run_cache.add(id)
+        return []
 
     def _compute_method_ids(self) -> None:
-        self.method_ids = {}
+        self.method_ids = {} if self.method_ids is None else self.method_ids
         for warning in self.pipeline.report.warnings:
+
             description: Optional[str] = warning.description.split("\n## Remediation")[0]
             if not description:
-                self.method_ids[warning.unique_id] = None
+                self.method_ids[warning.unique_id] = []
                 continue
-            id: str = warning.extra.get("vuln_id_from_tool", hashlib.sha256(description.encode()).hexdigest())
 
+            id: str = warning.extra.get("vuln_id_from_tool", hashlib.sha256(description.encode()).hexdigest())
             language: Optional[str] = warning.extra.get("language")
             package: str = warning.extra.get("packageName", "").split(":")[0]
+
+            if warning.extra.get("functions"):
+                self.method_ids[warning.unique_id] = [
+                    {
+                        "module_name": func["functionId"]["filePath"].rsplit("/", 1)[0].replace("/", "."),
+                        "class_name": func["functionId"]["className"],
+                        "method_name": func["functionId"]["functionName"],
+                    }
+                    for func in warning.extra["functions"]
+                ]
+                logger.debug(f"Snyk functions found: {self.method_ids[warning.unique_id]}")
+                continue
+            elif warning.extra.get("functions_new"):
+                self.method_ids[warning.unique_id] = [
+                    {
+                        "module_name": ".".join(func["functionId"]["className"].split(".")[:-1]),
+                        "class_name": func["functionId"]["className"].split(".")[-1],
+                        "method_name": func["functionId"]["functionName"],
+                    }
+                    for func in warning.extra["functions_new"]
+                ]
+                logger.debug(f"Snyk functions_new found: {self.method_ids[warning.unique_id]}")
+                continue
 
             self.method_ids[warning.unique_id] = self._extract_method_ids(
                 id=id,
@@ -409,7 +461,7 @@ class SnykTraceFpm(FPM):
             basic_filter = empty_filter()
             package_pattern = re.compile(f"{re.escape(package_name + ".")}.*")
             basic_filter["package_pattern"] = package_pattern
-            if not method_ids or method_ids == INVALID_ANSWER:
+            if not method_ids or method_ids == []:
                 self.trace_filters.add(package_pattern.pattern)
                 self.filters[warning.unique_id] = [basic_filter]
                 continue
@@ -467,13 +519,14 @@ class SnykTraceFpm(FPM):
             raise SurfException("Failed to compute filters.")
 
         trace_data = self.accessor.run_with_trace(self.trace_filters)
-        # with open(self.pipeline.config.accessor.config.trace_file, "r") as f:
+        # with open(self.pipeline.config.accessor.config.trace_file, "r") as f:  # type: ignore
         #     trace_data = json.load(f)
 
         self.trace = trace_data
 
-        if self.trace == []:
+        if self.trace == [] or self.trace is None:
             logger.warning("Trace is empty.")
+            return
 
         self.n_effective_filters = 0
         for filter in self.trace_filters:
@@ -483,7 +536,7 @@ class SnykTraceFpm(FPM):
                     break
 
         logger.debug(
-            f"Found {self.n_effective_filters} effective filters out of {len(self.trace_filters)} total filters"
+            f"Found {self.n_effective_filters} effective filters out of {len(self.trace_filters)} total filters.\n"
         )
 
     def _count_matches(self, filter: Filter) -> Matches:
@@ -546,26 +599,10 @@ class SnykTraceFpm(FPM):
         # 23 matches on a 23 calls trace currentrly has same score as 10k calls on a 10k calls trace (for 1 filter)
         # Only concrete match number ? Or weighted normalization under a certain threshold trace length ?
         score = (normalized_matches - max) / (min - max)
-        data = {
-            "matches": matches,
-            "effective_filters": self.n_effective_filters,
-            "trace_length": len(self.trace),
-            "normalizing_factor": normalizing_factor,
-            "normalized_matches": normalized_matches,
-            "min": min,
-            "max": max,
-            "score": score,
-            "eased_score": score,
-            "clamped_score": score,
-        }
 
         if easing == "exp":
             score = math.pow(score, 4)
         elif easing == "log":
             score = 1 - math.pow(1 - score, 4)
-
-        data["eased_score"] = score
-        data["clamped_score"] = clamp(score, 0.0, 1.0)
-        print(json.dumps(data, indent=2))
 
         return clamp(score, 0.0, 1.0)

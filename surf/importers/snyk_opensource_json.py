@@ -66,6 +66,8 @@ class SnykOpenSourceJsonImporter(Importer):
         surf_warnings: List[SurfWarning] = []
         vulnerabilities = project_data.get("vulnerabilities", [])
         for vuln in vulnerabilities:
+            if vuln.get("type") and vuln["type"] == "license":
+                continue
             date_str = vuln.get("creationTime")
             date: Optional[datetime] = datetime.fromisoformat(date_str) if date_str else None
 
@@ -83,6 +85,8 @@ class SnykOpenSourceJsonImporter(Importer):
                 "is_patchable": vuln.get("isPatchable"),
                 "packageName": vuln.get("packageName"),
                 "project": project_data.get("projectName"),
+                "functions": vuln.get("functions", []),
+                "functions_new": vuln.get("functions_new", []),
             }
 
             surf_warning = SurfWarning(
