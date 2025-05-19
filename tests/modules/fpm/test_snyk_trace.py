@@ -970,7 +970,6 @@ class TestSnykTraceFpm:
         fpm_false._compute_filters()
 
         expected_trace_filters_false = {
-            re.escape("org.example.") + ".*",
             f"({re.escape('com.another.module')}|{re.escape('org.example')}){re.escape('.')}.*",
         }
         assert fpm_false.trace_filters == expected_trace_filters_false
@@ -996,7 +995,6 @@ class TestSnykTraceFpm:
         fpm_true._compute_filters()
 
         expected_trace_filters_true = {
-            re.escape("org.example.sub.") + ".*",
             f"({re.escape('com.another.module')}|{re.escape('org.example')}){re.escape('.')}.*",
         }
         assert fpm_true.trace_filters == expected_trace_filters_true
@@ -1008,33 +1006,62 @@ class TestSnykTraceFpm:
         warning1_args = warning_args_base.copy()
         warning1_args["extra"] = warning_args_base["extra"].copy()
         warning1_args["extra"]["packageName"] = "org.example"
-        warning1_args["extra"]["vuln_id_from_tool"] = "SNYK-JAVA-ORGEXAMPLE-MAIN-1"
+        warning1_args["extra"]["vuln_id_from_tool"] = "SNYK-JAVA-ORGEXAMPLE-MAIN"
         warning1 = SurfWarning(**warning1_args, unique_id=uuid.uuid4())
 
         warning2_args = warning_args_base.copy()
         warning2_args["extra"] = warning_args_base["extra"].copy()
         warning2_args["extra"]["packageName"] = "org.example.sub"
-        warning2_args["extra"]["vuln_id_from_tool"] = "SNYK-JAVA-ORGEXAMPLE-SUB-2"
+        warning2_args["extra"]["vuln_id_from_tool"] = "SNYK-JAVA-ORGEXAMPLE-SUB-1"
         warning2_args["description"] = "Uses org.example.sub.Something"
         warning2 = SurfWarning(**warning2_args, unique_id=uuid.uuid4())
 
         warning3_args = warning_args_base.copy()
         warning3_args["extra"] = warning_args_base["extra"].copy()
-        warning3_args["extra"]["packageName"] = "com.another"
-        warning3_args["extra"]["vuln_id_from_tool"] = "SNYK-JAVA-COMANOTHER-3"
-        warning3_args["description"] = "Uses com.another.Thing"
+        warning3_args["extra"]["packageName"] = "org.example"
+        warning3_args["extra"]["vuln_id_from_tool"] = "SNYK-JAVA-ORGPARTIAL"
+        warning3_args["description"] = "Uses org.partial.Thing"
         warning3 = SurfWarning(**warning3_args, unique_id=uuid.uuid4())
 
+        warning4_args = warning_args_base.copy()
+        warning4_args["extra"] = warning_args_base["extra"].copy()
+        warning4_args["extra"]["packageName"] = "org.example"
+        warning4_args["extra"]["vuln_id_from_tool"] = "SNYK-JAVA-ORGPARTIAL-SUB-1"
+        warning4_args["description"] = "Uses org.partial.subpartial.Thing"
+        warning4 = SurfWarning(**warning4_args, unique_id=uuid.uuid4())
+
+        warning5_args = warning_args_base.copy()
+        warning5_args["extra"] = warning_args_base["extra"].copy()
+        warning5_args["extra"]["packageName"] = "com.another"
+        warning5_args["extra"]["vuln_id_from_tool"] = "SNYK-JAVA-COMANOTHER"
+        warning5_args["description"] = "Uses com.another.Thing"
+        warning5 = SurfWarning(**warning5_args, unique_id=uuid.uuid4())
+
+        warning6_args = warning_args_base.copy()
+        warning6_args["extra"] = warning_args_base["extra"].copy()
+        warning6_args["extra"]["packageName"] = "org.partial"
+        warning6_args["extra"]["vuln_id_from_tool"] = "SNYK-JAVA-ORGREVERSE"
+        warning6_args["description"] = "Uses org.example"
+        warning6 = SurfWarning(**warning6_args, unique_id=uuid.uuid4())
+
         assert isinstance(snyk_fpm.pipeline, FakePipelineProxy)
-        snyk_fpm.pipeline.report = SurfReport(title="Test Report", warnings=[warning1, warning2, warning3])
+        snyk_fpm.pipeline.report = SurfReport(
+            title="Test Report", warnings=[warning1, warning2, warning3, warning4, warning5, warning6]
+        )
 
         def mock_extract(id: str, **kwargs: Any) -> Optional[List[MethodID]]:
-            if id == "SNYK-JAVA-ORGEXAMPLE-MAIN-1":
+            if id == "SNYK-JAVA-ORGEXAMPLE-MAIN":
                 return [{"module_name": "org.example", "class_name": "Main", "method_name": "mainMethod"}]
-            elif id == "SNYK-JAVA-ORGEXAMPLE-SUB-2":
+            elif id == "SNYK-JAVA-ORGEXAMPLE-SUB-1":
                 return [{"module_name": "org.example.sub", "class_name": "Sub", "method_name": "subMethod"}]
-            elif id == "SNYK-JAVA-COMANOTHER-3":
+            elif id == "SNYK-JAVA-ORGPARTIAL":
+                return [{"module_name": "org.partial", "class_name": "Thing", "method_name": "doThing"}]
+            elif id == "SNYK-JAVA-ORGPARTIAL-SUB-1":
+                return [{"module_name": "org.partial.subpartial", "class_name": "Thing", "method_name": "doThing"}]
+            elif id == "SNYK-JAVA-COMANOTHER":
                 return [{"module_name": "com.another", "class_name": "Thing", "method_name": "doThing"}]
+            elif id == "SNYK-JAVA-ORGREVERSE":
+                return [{"module_name": "org.example", "class_name": "Reverse", "method_name": "reverseMethod"}]
             return None
 
         mocker.patch.object(snyk_fpm, "_extract_method_ids", side_effect=mock_extract)
@@ -1045,7 +1072,12 @@ class TestSnykTraceFpm:
 
         broader_filter = re.escape("org.example.") + ".*"
         specific_filter = re.escape("org.example.sub.") + ".*"
+        partial_filter = "(" + re.escape("org.partial") + "|" + re.escape("org.example") + ")" + re.escape(".") + ".*"
+        subpartial_filter = (
+            "(" + re.escape("org.partial.subpartial") + "|" + re.escape("org.example") + ")" + re.escape(".") + ".*"
+        )
         unrelated_filter = re.escape("com.another.") + ".*"
+        reverse_filter = "(" + re.escape("org.example") + "|" + re.escape("org.partial") + ")" + re.escape(".") + ".*"
 
         assert snyk_fpm.filters is not None
         assert specific_filter in [
@@ -1054,11 +1086,14 @@ class TestSnykTraceFpm:
             if f["package_pattern"] is not None
         ]
 
-        expected_final_trace_filters = {broader_filter, unrelated_filter}
+        expected_final_trace_filters = {reverse_filter, unrelated_filter}
         assert snyk_fpm.trace_filters == expected_final_trace_filters
 
-        assert f"Removing redundant filter: {specific_filter} is covered by {broader_filter}" in caplog.text
-        assert f"Removing redundant filter: {broader_filter}" not in caplog.text
+        assert f"Removing redundant filter: {broader_filter} is covered by" in caplog.text
+        assert f"Removing redundant filter: {specific_filter} is covered by" in caplog.text
+        assert f"Removing redundant filter: {subpartial_filter} is covered by" in caplog.text
+        assert f"Removing redundant filter: {partial_filter} is covered by" in caplog.text
+        assert f"Removing redundant filter: {reverse_filter}" not in caplog.text
         assert f"Removing redundant filter: {unrelated_filter}" not in caplog.text
 
     def test_compute_filters_error(self, snyk_fpm: SnykTraceFpm, mocker: MockerFixture) -> None:

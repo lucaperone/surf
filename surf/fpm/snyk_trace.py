@@ -29,6 +29,7 @@ from surf.core.pipeline_proxy import PipelineProxy
 from surf.core.report import SurfWarning
 from surf.fpm.base import FPM
 from surf.utils.qol import clamp
+from surf.utils.regex import get_effective_prefixes, is_covered
 from surf.utils.typing import ProprietaryConfig
 
 logger = logging.getLogger(__name__)
@@ -318,6 +319,7 @@ class SnykTraceFpm(FPM):
                 ],
                 response_format=RESPONSE_FORMAT,
                 temperature=clamp(self.config.temperature + attempt * 0.1, 0.0, self.config.max_retry_temperature),
+                # TOASK: Also change top_k ?
             )
 
             if not isinstance(response, Dict):
@@ -490,13 +492,41 @@ class SnykTraceFpm(FPM):
         # O(n^2) is better than checking two equivalent regexes on each method call
         # O(n^2 + m * (n-1)) is better than O(m * n) with m >> n
         # n = 10 and m = 1000, n^2 + m * (n-1) = 9100, m * n = 10000
+        if len(self.trace_filters) < 2:
+            return
+
         redundant_filters = set()
-        for filter1 in self.trace_filters:
-            for filter2 in self.trace_filters:
-                if filter1 != filter2 and filter1.startswith(filter2[:-2]):
-                    logger.debug(f"Removing redundant filter: {filter1} is covered by {filter2}")
-                    redundant_filters.add(filter1)
-                    break
+        filters = list(self.trace_filters)
+        prefixes = {filter: get_effective_prefixes(filter) for filter in filters}
+
+        # Can't detect if two filters make an alternation filter redundant, but it's overkill anyway
+        for i in range(len(filters)):
+            candidate = filters[i]
+            candidate_prefixes = prefixes[candidate]
+            is_candidate_redundant = False
+
+            for j in range(len(filters)):
+                if i == j:
+                    continue
+
+                checker = filters[j]
+                checker_prefixes = prefixes[checker]
+
+                if is_covered(candidate_prefixes, checker_prefixes):
+                    if is_covered(checker_prefixes, candidate_prefixes):
+                        # Both filters cover each other; they are semantically equivalent.
+                        # Remove the one that is lexicographically larger.
+                        if candidate > checker:
+                            is_candidate_redundant = True
+                            logger.debug(f"Removing redundant filter: {candidate} is covered by {checker}")
+                            break
+                    else:
+                        is_candidate_redundant = True
+                        logger.debug(f"Removing redundant filter: {candidate} is covered by {checker}")
+                        break
+
+            if is_candidate_redundant:
+                redundant_filters.add(candidate)
 
         self.trace_filters -= redundant_filters
 
