@@ -372,14 +372,14 @@ class SnykTraceFpm(FPM):
                             item["class_name"] = parts[-1]
                             item["module_name"] = ".".join(parts[:-1])
 
-                self.cache.set(id, json_string)
+                self.cache.set(id, json.dumps(json_obj))
                 self.run_cache.add(id)
                 return json_obj
 
             except (KeyError, json.JSONDecodeError):
                 continue
 
-        if self.config.cache_empty:
+        if self.config.cache_empty and (not self.config.refresh_cache or not self.cache.get(id)):
             self.cache.set(id, "[]")
             self.run_cache.add(id)
         return []
@@ -433,6 +433,10 @@ class SnykTraceFpm(FPM):
                 package=package,
                 language=language,
             )
+        if self.llm:
+            self.llm.close()
+        if self.cache:
+            self.cache.close()
 
     def _compute_filters(self) -> None:
         """Computes the filters based on the pipeline and config."""
