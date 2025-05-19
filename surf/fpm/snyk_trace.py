@@ -182,6 +182,10 @@ class SnykTraceFpmConfig(ProprietaryConfig):
     cache_path: str = Field(..., description="Path to store cached results from previous analyses.")
     refresh_cache: Optional[bool] = Field(default=False, description="Whether to force refresh of cached results.")
     cache_empty: Optional[bool] = Field(default=True, description="Whether to cache empty results after analysis.")
+    cache_snyk_functions: Optional[bool] = Field(
+        default=True,
+        description="Whether to cache the Snyk functions found in the warning.",
+    )
 
 
 class SnykTraceFpm(FPM):
@@ -410,7 +414,8 @@ class SnykTraceFpm(FPM):
                         for func in warning.extra["functions"]
                     ]
                     logger.debug(f"Snyk functions found: {self.method_ids[warning.unique_id]}")
-                    self.cache.set(id, json.dumps(self.method_ids[warning.unique_id]))
+                    if self.config.cache_snyk_functions:
+                        self.cache.set(id, json.dumps(self.method_ids[warning.unique_id]))
                     continue
                 elif warning.extra.get("functions_new"):
                     self.method_ids[warning.unique_id] = [
@@ -422,7 +427,8 @@ class SnykTraceFpm(FPM):
                         for func in warning.extra["functions_new"]
                     ]
                     logger.debug(f"Snyk functions_new found: {self.method_ids[warning.unique_id]}")
-                    self.cache.set(id, json.dumps(self.method_ids[warning.unique_id]))
+                    if self.config.cache_snyk_functions:
+                        self.cache.set(id, json.dumps(self.method_ids[warning.unique_id]))
                     continue
             except KeyError:
                 logger.debug("No functions found in Snyk warning.")
