@@ -1,0 +1,196 @@
+{
+  "vulnerabilities": [
+    {
+      "id": "SNYK-JAVA-COMMONSCODEC-561518",
+      "title": "Information Exposure",
+      "CVSSv3": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:N/A:N",
+      "credit": ["Hanson Char"],
+      "semver": {
+        "vulnerable": ["[,1.14)"]
+      },
+      "exploit": "Not Defined",
+      "fixedIn": ["1.14"],
+      "patches": [],
+      "insights": {
+        "triageAdvice": null
+      },
+      "language": "java",
+      "severity": "low",
+      "cvssScore": 3.7,
+      "functions": [
+        {
+          "version": ["[1.5,1.13)"],
+          "functionId": {
+            "filePath": "org/apache/commons/codec/binary/Base32.java",
+            "className": "Base32",
+            "functionName": "decode"
+          }
+        },
+        {
+          "version": ["[,1.13)"],
+          "functionId": {
+            "filePath": "org/apache/commons/codec/binary/Base64.java",
+            "className": "Base64",
+            "functionName": "decode"
+          }
+        }
+      ],
+      "malicious": false,
+      "isDisputed": false,
+      "moduleName": "commons-codec:commons-codec",
+      "references": [
+        {
+          "url": "https://github.com/apache/commons-codec/commit/3c212236e30fce82ed34f1eba0f667054face92b",
+          "title": "GitHub Commit"
+        },
+        {
+          "url": "https://github.com/apache/commons-codec/commit/52396f8136b0328b17afd715b1c3f5a1f7e94608",
+          "title": "GitHub Commit"
+        },
+        {
+          "url": "https://github.com/apache/commons-codec/commit/7b1961506509391ec847bb1dc3783a87f8069057",
+          "title": "GitHub Commit"
+        },
+        {
+          "url": "https://github.com/apache/commons-codec/pull/19",
+          "title": "GitHub PR"
+        },
+        {
+          "url": "https://issues.apache.org/jira/browse/CODEC-134",
+          "title": "Jira Issue"
+        }
+      ],
+      "cvssDetails": [],
+      "cvssSources": [
+        {
+          "type": "primary",
+          "vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:N/A:N",
+          "assigner": "Snyk",
+          "severity": "low",
+          "baseScore": 3.7,
+          "cvssVersion": "3.1",
+          "modificationTime": "2024-08-20T13:29:23.554747Z"
+        }
+      ],
+      "description": "## Overview\n[commons-codec:commons-codec](https://commons.apache.org/proper/commons-codec) is a package that contains simple encoder and decoders for various formats such as Base64 and Hexadecimal.\n\nAffected versions of this package are vulnerable to Information Exposure. When there is no byte array value that can be encoded into a string the Base32 implementation does not reject it, and instead decodes it into an arbitrary value which can be re-encoded again using the same implementation. This allows for information exposure exploits such as tunneling additional information via seemingly valid base 32 strings.\n## Remediation\nUpgrade `commons-codec:commons-codec` to version 1.14 or higher.\n## References\n- [GitHub Commit](https://github.com/apache/commons-codec/commit/3c212236e30fce82ed34f1eba0f667054face92b)\n- [GitHub Commit](https://github.com/apache/commons-codec/commit/52396f8136b0328b17afd715b1c3f5a1f7e94608)\n- [GitHub Commit](https://github.com/apache/commons-codec/commit/7b1961506509391ec847bb1dc3783a87f8069057)\n- [GitHub PR](https://github.com/apache/commons-codec/pull/19)\n- [Jira Issue](https://issues.apache.org/jira/browse/CODEC-134)\n",
+      "epssDetails": null,
+      "identifiers": {
+        "CVE": [],
+        "CWE": ["CWE-200"]
+      },
+      "packageName": "commons-codec:commons-codec",
+      "proprietary": false,
+      "creationTime": "2020-03-30T17:22:24.164713Z",
+      "functions_new": [
+        {
+          "version": ["[1.5,1.13)"],
+          "functionId": {
+            "className": "org.apache.commons.codec.binary.Base32",
+            "functionName": "decode"
+          }
+        },
+        {
+          "version": ["[,1.13)"],
+          "functionId": {
+            "className": "org.apache.commons.codec.binary.Base64",
+            "functionName": "decode"
+          }
+        }
+      ],
+      "alternativeIds": [],
+      "disclosureTime": "2020-03-30T17:20:23Z",
+      "exploitDetails": {
+        "sources": [],
+        "maturityLevels": [
+          {
+            "type": "secondary",
+            "level": "Not Defined",
+            "format": "CVSSv3"
+          },
+          {
+            "type": "primary",
+            "level": "Not Defined",
+            "format": "CVSSv4"
+          }
+        ]
+      },
+      "packageManager": "maven",
+      "mavenModuleName": {
+        "groupId": "commons-codec",
+        "artifactId": "commons-codec"
+      },
+      "publicationTime": "2012-03-03T17:20:25Z",
+      "severityBasedOn": "CVSS",
+      "modificationTime": "2024-08-20T13:29:23.554747Z",
+      "socialTrendAlert": false,
+      "severityWithCritical": "low",
+      "from": [
+        "org.openmrs.api:openmrs-api@2.8.0-SNAPSHOT",
+        "org.apache.lucene:lucene-analyzers-phonetic@5.5.5",
+        "commons-codec:commons-codec@1.10"
+      ],
+      "upgradePath": [
+        false,
+        "org.apache.lucene:lucene-analyzers-phonetic@8.11.3",
+        "commons-codec:commons-codec@1.15"
+      ],
+      "isUpgradable": true,
+      "isPatchable": false,
+      "name": "commons-codec:commons-codec",
+      "version": "1.10"
+    },
+    {
+      "id": "snyk:lic:maven:com.mchange:c3p0:(EPL-1.0_OR_LGPL-2.1)",
+      "type": "license",
+      "title": "Dual license: EPL-1.0, LGPL-2.1",
+      "semver": {
+        "vulnerable": ["[0.9.2.1,)"]
+      },
+      "license": "(EPL-1.0 OR LGPL-2.1)",
+      "language": "java",
+      "description": "Dual license: EPL-1.0, LGPL-2.1",
+      "packageName": "com.mchange:c3p0",
+      "creationTime": "2025-03-29T22:38:47.376Z",
+      "packageManager": "maven",
+      "publicationTime": "2025-03-29T22:38:47.376Z",
+      "severity": "medium",
+      "severityWithCritical": "medium",
+      "from": [
+        "org.openmrs.api:openmrs-api@2.8.0-SNAPSHOT",
+        "org.hibernate:hibernate-c3p0@5.6.15.Final",
+        "com.mchange:c3p0@0.9.5.5"
+      ],
+      "upgradePath": [],
+      "isUpgradable": false,
+      "isPatchable": false,
+      "name": "com.mchange:c3p0",
+      "version": "0.9.5.5"
+    }
+  ],
+  "ok": false,
+  "dependencyCount": 101,
+  "org": "code-security-master-thesis",
+  "policy": "# Snyk (https://snyk.io) policy file, patches or ignores known vulnerabilities.\nversion: v1.25.1\nignore: {}\npatch: {}\n",
+  "isPrivate": true,
+  "licensesPolicy": {},
+  "packageManager": "maven",
+  "ignoreSettings": {
+    "adminOnly": false,
+    "reasonRequired": false,
+    "disregardFilesystemIgnores": false,
+    "autoApproveIgnores": false
+  },
+  "summary": "2 vulnerable dependency paths",
+  "remediation": {},
+  "filesystemPolicy": false,
+  "filtered": {
+    "ignore": [],
+    "patch": []
+  },
+  "uniqueCount": 2,
+  "projectName": "org.openmrs.api:openmrs-api",
+  "foundProjectCount": 6,
+  "displayTargetFile": "api\\pom.xml",
+  "hasUnknownVersions": false,
+  "path": "C:\\dev\\SURF\\openmrs-core"
+}

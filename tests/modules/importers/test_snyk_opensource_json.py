@@ -39,6 +39,13 @@ def test_multiple_project_import() -> None:
     assert len(report.warnings) == 4
 
 
+def test_license_vuln_import() -> None:
+    config = SnykOpenSourceJsonImporterConfig(file="tests/inputs/openmrs.json")
+    importer = SnykOpenSourceJsonImporter(pipeline=FakePipelineProxy(), config=config)
+    report = importer.import_report()
+    assert len(report.warnings) == 1
+
+
 def test_empty_report() -> None:
     config = SnykOpenSourceJsonImporterConfig(file="tests/inputs/empty_report.json")
     importer = SnykOpenSourceJsonImporter(pipeline=FakePipelineProxy(), config=config)

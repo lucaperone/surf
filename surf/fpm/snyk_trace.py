@@ -286,7 +286,9 @@ class SnykTraceFpm(FPM):
         self, id: str, description: str, package: Optional[str] = None, language: Optional[str] = None
     ) -> List[MethodID]:
         """Extracts method IDs from the description using the LLM."""
+        # TODO: extract this logic to a DescriptionMethodIDExtractor class
         logger.debug(f"Extracting method IDs for '{id}'")
+
         if not self.config.refresh_cache or id in self.run_cache:
             cache_hit = self.cache.get(id)
             if cache_hit is not None:
@@ -297,9 +299,8 @@ class SnykTraceFpm(FPM):
 
         if self.llm is None:
             self._init_llm()
-
-        if self.llm is None:
-            raise SurfException("Failed to initialize the LLM.")
+            if self.llm is None:
+                raise SurfException("Failed to initialize the LLM.")
 
         prompt = (
             PROMPT.replace("{{description}}", description)
@@ -309,16 +310,11 @@ class SnykTraceFpm(FPM):
 
         for attempt in range(self.config.max_retries):
             logger.debug(f"Attempt {attempt + 1}/{self.config.max_retries}")
+
             response = self.llm.create_chat_completion(
                 messages=[
-                    {
-                        "role": "system",
-                        "content": ROLE,
-                    },
-                    {
-                        "role": "user",
-                        "content": prompt,
-                    },
+                    {"role": "system", "content": ROLE},
+                    {"role": "user", "content": prompt},
                 ],
                 response_format=RESPONSE_FORMAT,
                 temperature=clamp(self.config.temperature + attempt * 0.1, 0.0, self.config.max_retry_temperature),
@@ -329,69 +325,57 @@ class SnykTraceFpm(FPM):
 
             try:
                 answer = response["choices"][0]["message"]["content"]
-            except KeyError:
-                continue
+                if not answer or answer == "[]":
+                    continue
 
-            logger.debug(f"LLM response: {answer}")
+                # Extract the JSON array from the response
+                json_search = re.search(r"\[(.*)\]", answer, re.DOTALL)
+                if not json_search or not json_search.group(1):
+                    continue
 
-            if not answer or answer == "[]":
-                continue
-
-            json_search = re.search(r"\[(.*)\]", answer, re.DOTALL)
-            json_string = ""
-
-            if not json_search:
-                continue
-
-            if not json_search.group(1):
-                continue
-
-            json_string = f"[\n{json_search.group(1)}\n]"
-
-            try:
+                json_string = f"[\n{json_search.group(1)}\n]"
                 json_obj = json.loads(json_string)
 
-            except json.JSONDecodeError:
-                continue
+                # Validate the structure of parsed JSON -> List[MethodID]
+                if not (
+                    isinstance(json_obj, list)
+                    and all(
+                        isinstance(item, dict)
+                        and set(item.keys()) == {"module_name", "class_name", "method_name"}
+                        and all(isinstance(item[key], (str, type(None))) for key in item)
+                        for item in json_obj
+                    )
+                ):
+                    continue
 
-            if not (
-                isinstance(json_obj, list)
-                and all(
-                    isinstance(item, dict)
-                    and set(item.keys()) == {"module_name", "class_name", "method_name"}
-                    and all(isinstance(item[key], (str, type(None))) for key in item)
+                json_obj = cast(List[MethodID], json_obj)
+
+                # Skip responses that don't provide useful information
+                if all(
+                    (item["module_name"] is None or item["module_name"] == package)
+                    and item["class_name"] is None
+                    and item["method_name"] is None
                     for item in json_obj
-                )
-            ):
+                ):
+                    logger.debug("LLM response contains no useful information, skipping.")
+                    continue
+
+                # Infer class names from module names when appropriate
+                # (When module ends with CamelCase name, it's likely a class)
+                for item in json_obj:
+                    if item["class_name"] is None and item["module_name"] is not None:
+                        parts = item["module_name"].split(".")
+                        if parts and len(parts) > 0 and (parts[-1][0].isupper()):
+                            logger.debug(f"Class name extracted from module name: {parts[-1]}")
+                            item["class_name"] = parts[-1]
+                            item["module_name"] = ".".join(parts[:-1])
+
+                self.cache.set(id, json_string)
+                self.run_cache.add(id)
+                return json_obj
+
+            except (KeyError, json.JSONDecodeError):
                 continue
-
-            json_obj = cast(List[MethodID], json_obj)
-
-            if all(
-                item["module_name"] is None and item["class_name"] is None and item["method_name"] is None
-                for item in json_obj
-            ):
-                logger.debug("LLM response is empty, skipping.")
-                continue
-
-            if all(
-                item["module_name"] == package and item["class_name"] is None and item["method_name"] is None
-                for item in json_obj
-            ):
-                logger.debug("LLM response is just the package name, skipping.")
-                continue
-
-            for item in json_obj:
-                if item["class_name"] is None and item["module_name"] is not None:
-                    parts = item["module_name"].split(".")
-                    if parts and len(parts) > 0 and (parts[-1][0].isupper()):
-                        logger.debug(f"Class name extracted from module name: {parts[-1]}")
-                        item["class_name"] = parts[-1]
-                        item["module_name"] = ".".join(parts[:-1])
-
-            self.cache.set(id, json_string)
-            self.run_cache.add(id)
-            return json_obj
 
         if self.config.cache_empty:
             self.cache.set(id, "[]")
@@ -401,6 +385,8 @@ class SnykTraceFpm(FPM):
     def _compute_method_ids(self) -> None:
         self.method_ids = {} if self.method_ids is None else self.method_ids
         for warning in self.pipeline.report.warnings:
+            # TODO: extract this logic to a SnykMethodIDExtractor class
+            # NOTE: this class becomes TraceFPM
 
             description: Optional[str] = warning.description.split("\n## Remediation")[0]
             if not description:
@@ -411,28 +397,33 @@ class SnykTraceFpm(FPM):
             language: Optional[str] = warning.extra.get("language")
             package: str = warning.extra.get("packageName", "").split(":")[0]
 
-            if warning.extra.get("functions"):
-                self.method_ids[warning.unique_id] = [
-                    {
-                        "module_name": func["functionId"]["filePath"].rsplit("/", 1)[0].replace("/", "."),
-                        "class_name": func["functionId"]["className"],
-                        "method_name": func["functionId"]["functionName"],
-                    }
-                    for func in warning.extra["functions"]
-                ]
-                logger.debug(f"Snyk functions found: {self.method_ids[warning.unique_id]}")
-                continue
-            elif warning.extra.get("functions_new"):
-                self.method_ids[warning.unique_id] = [
-                    {
-                        "module_name": ".".join(func["functionId"]["className"].split(".")[:-1]),
-                        "class_name": func["functionId"]["className"].split(".")[-1],
-                        "method_name": func["functionId"]["functionName"],
-                    }
-                    for func in warning.extra["functions_new"]
-                ]
-                logger.debug(f"Snyk functions_new found: {self.method_ids[warning.unique_id]}")
-                continue
+            try:
+                if warning.extra.get("functions"):
+                    self.method_ids[warning.unique_id] = [
+                        {
+                            "module_name": func["functionId"]["filePath"].rsplit("/", 1)[0].replace("/", "."),
+                            "class_name": func["functionId"]["className"],
+                            "method_name": func["functionId"]["functionName"],
+                        }
+                        for func in warning.extra["functions"]
+                    ]
+                    logger.debug(f"Snyk functions found: {self.method_ids[warning.unique_id]}")
+                    self.cache.set(id, json.dumps(self.method_ids[warning.unique_id]))
+                    continue
+                elif warning.extra.get("functions_new"):
+                    self.method_ids[warning.unique_id] = [
+                        {
+                            "module_name": ".".join(func["functionId"]["className"].split(".")[:-1]),
+                            "class_name": func["functionId"]["className"].split(".")[-1],
+                            "method_name": func["functionId"]["functionName"],
+                        }
+                        for func in warning.extra["functions_new"]
+                    ]
+                    logger.debug(f"Snyk functions_new found: {self.method_ids[warning.unique_id]}")
+                    self.cache.set(id, json.dumps(self.method_ids[warning.unique_id]))
+                    continue
+            except KeyError:
+                logger.debug("No functions found in Snyk warning.")
 
             self.method_ids[warning.unique_id] = self._extract_method_ids(
                 id=id,
@@ -445,9 +436,8 @@ class SnykTraceFpm(FPM):
         """Computes the filters based on the pipeline and config."""
         if self.method_ids is None:
             self._compute_method_ids()
-
-        if self.method_ids is None:
-            raise SurfException("Failed to compute method IDs.")
+            if self.method_ids is None:
+                raise SurfException("Failed to compute method IDs.")
 
         self.filters = {}
         for warning in self.pipeline.report.warnings:
@@ -514,9 +504,8 @@ class SnykTraceFpm(FPM):
         """Computes the trace based on the pipeline and config."""
         if self.filters is None:
             self._compute_filters()
-
-        if self.filters is None:
-            raise SurfException("Failed to compute filters.")
+            if self.filters is None:
+                raise SurfException("Failed to compute filters.")
 
         trace_data = self.accessor.run_with_trace(self.trace_filters)
         # with open(self.pipeline.config.accessor.config.trace_file, "r") as f:  # type: ignore
