@@ -117,6 +117,7 @@ class MethodID(TypedDict):
     method_name: Optional[str]
 
 
+# TODO: Extract this to an external MethodIDCache class
 class ResponseCache:
     def __init__(self, db_path: str) -> None:
         self.conn = sqlite3.connect(db_path)
@@ -165,10 +166,27 @@ class SnykTraceFpmConfig(ProprietaryConfig):
         default=0.0,
         description="Initial sampling temperature for the model. Lower values make output more deterministic.",
     )
+    temperature_increment: float = Field(
+        default=0.1,
+        description="Amount to increase temperature by on each retry attempt.",
+    )
     max_retry_temperature: float = Field(
         default=0.3,
         description="Maximum temperature to use during retries. "
         "Temperature will be increased during retries to introduce more variability in responses.",
+    )
+    top_k: int = Field(
+        default=40,
+        description="Initial top_k parameter for the model. Controls diversity of token selection.",
+    )
+    top_k_increment: int = Field(
+        default=20,
+        description="Amount to increase top_k by on each retry attempt.",
+    )
+    max_retry_top_k: int = Field(
+        default=100,
+        description="Maximum top_k to use during retries. "
+        "top_k will be increased during retries to introduce more diversity in responses.",
     )
     local_model_path: Optional[str] = Field(
         default=None, description="Path to the local model files if using 'local' mode."
@@ -261,28 +279,60 @@ class SnykTraceFpm(FPM):
             return None
 
         scores: List[float] = []
+        matched: Set[re.Pattern[str]] = set()
         for filter in filters:
             matches = self._count_matches(filter)
-            logger.debug(f"Matches for {filter}: {matches}")
+            # TODO: Handle case where len(filters) > 1 and they share the same package/module/class/method pattern
+            # TODO: Handle Java inner classes where class_name contains a '$'
+            # TODO: add scoring parameters to config and tune them
+
             if matches["method_pattern"] > 0:
-                logger.debug(f"{warning.unique_id} has a method pattern match.")
-                return 0.0  # Vulnerable method used, not a false positive #NOTE: Find a way to bypass weighted sum?
-            if filter["class_pattern"] and not filter["method_pattern"] and matches["class_pattern"] > 0:
-                logger.debug(f"{warning.unique_id} has a class pattern match.")
-                return 0.0  # Vulnerable class used, not a false positive #NOTE: Find a way to bypass weighted sum?
-            if matches["class_pattern"] > 0:
-                logger.debug(f"{warning.unique_id} has {matches['class_pattern']} class pattern matches.")
-                scores.append(self._score(matches["class_pattern"], min=0.0, max=0.2, easing="linear"))
-            if matches["module_pattern"] > 0:
-                logger.debug(f"{warning.unique_id} has {matches['module_pattern']} module pattern matches.")
-                scores.append(
-                    self._score(matches["module_pattern"], min=0.0, max=0.2, easing="linear")
-                )  # TODO: add options to config
-            if matches["package_pattern"] > 0:
-                scores.append(self._score(matches["package_pattern"], min=0.5, max=2.0, easing="exp"))
-            # NOTE: min and max values are arbitrary, need to be tuned
+                logger.debug(f"{warning.unique_id} has a method pattern match: '{filter['method_pattern']}'.")
+                return 0.0
+
+            if filter["class_pattern"] and matches["class_pattern"] > 0 and not filter["method_pattern"]:
+                logger.debug(f"{warning.unique_id} has a class pattern match: '{filter['class_pattern']}'.")
+                return 0.0
+
+            if filter["class_pattern"] and matches["class_pattern"] > 0 and filter["class_pattern"] not in matched:
+                logger.debug(
+                    f"{warning.unique_id} has {matches['class_pattern']} class pattern matches: "
+                    f"'{filter['class_pattern']}'."
+                )
+                logger.debug("Adding 0.0 score for class pattern match with weight 5.")
+                matched.add(filter["class_pattern"])
+                # Matching a class pattern but not its method pattern is not a guaranteed true-positive,
+                # so we still score it as 0.0, but let it go through the rest of the scoring
+                scores.extend([0.0] * 5)  # NOTE: 5 is an arbitrary weight for class pattern matches
+
+            if filter["module_pattern"] and matches["module_pattern"] > 0 and filter["module_pattern"] not in matched:
+                logger.debug(
+                    f"{warning.unique_id} has {matches['module_pattern']} module pattern matches: "
+                    f"'{filter['module_pattern']}'."
+                )
+                matched.add(filter["module_pattern"])
+                score = self._score(matches["module_pattern"], min=0, max=10, easing="easeOut")
+                logger.debug(f"Adding {score} score for module pattern match with weight 3.")
+                scores.extend([score] * 3)  # NOTE: 3 is an arbitrary weight for module pattern matches
+
+            if (
+                filter["package_pattern"]
+                and matches["package_pattern"] > 0
+                and filter["package_pattern"] not in matched
+            ):
+                logger.debug(
+                    f"{warning.unique_id} has {matches['package_pattern']} package pattern matches: "
+                    f"'{filter['package_pattern']}'."
+                )
+                matched.add(filter["package_pattern"])
+                # FIXME: kinda meh, if only package pattern exists, maybe just return a default score
+                # and display count to dev
+                threshold = int(len(self.trace) / self.n_effective_filters)
+                scores.append(self._score(matches["package_pattern"], min=0, max=threshold, easing="easeIn"))
+                logger.debug(f"Adding {scores[-1]} score for package pattern match with threshold {threshold}.")
+
         if not scores:
-            logger.debug(f"Warning {warning.unique_id} has no matches.")
+            logger.debug(f"{warning.unique_id} has no matches.")
             return 1.0  # NOTE: Default value for no matches ?
 
         return sum(scores) / len(scores)
@@ -322,8 +372,16 @@ class SnykTraceFpm(FPM):
                     {"role": "user", "content": prompt},
                 ],
                 response_format=RESPONSE_FORMAT,
-                temperature=clamp(self.config.temperature + attempt * 0.1, 0.0, self.config.max_retry_temperature),
-                # TOASK: Also change top_k ?
+                temperature=clamp(
+                    self.config.temperature + attempt * self.config.temperature_increment,
+                    0.0,
+                    self.config.max_retry_temperature,
+                ),
+                top_k=clamp(
+                    self.config.top_k + attempt * self.config.top_k_increment,
+                    1,
+                    self.config.max_retry_top_k,
+                ),
             )
 
             if not isinstance(response, Dict):
@@ -404,6 +462,19 @@ class SnykTraceFpm(FPM):
             package: str = warning.extra.get("packageName", "").split(":")[0]
 
             try:
+                if warning.extra.get("functions_new"):
+                    self.method_ids[warning.unique_id] = [
+                        {
+                            "module_name": ".".join(func["functionId"]["className"].split(".")[:-1]),
+                            "class_name": func["functionId"]["className"].split(".")[-1],
+                            "method_name": func["functionId"]["functionName"],
+                        }
+                        for func in warning.extra["functions_new"]
+                    ]
+                    logger.debug(f"Snyk functions_new found: {self.method_ids[warning.unique_id]}")
+                    if self.config.cache_snyk_functions:
+                        self.cache.set(id, json.dumps(self.method_ids[warning.unique_id]))
+                    continue
                 if warning.extra.get("functions"):
                     self.method_ids[warning.unique_id] = [
                         {
@@ -414,19 +485,6 @@ class SnykTraceFpm(FPM):
                         for func in warning.extra["functions"]
                     ]
                     logger.debug(f"Snyk functions found: {self.method_ids[warning.unique_id]}")
-                    if self.config.cache_snyk_functions:
-                        self.cache.set(id, json.dumps(self.method_ids[warning.unique_id]))
-                    continue
-                elif warning.extra.get("functions_new"):
-                    self.method_ids[warning.unique_id] = [
-                        {
-                            "module_name": ".".join(func["functionId"]["className"].split(".")[:-1]),
-                            "class_name": func["functionId"]["className"].split(".")[-1],
-                            "method_name": func["functionId"]["functionName"],
-                        }
-                        for func in warning.extra["functions_new"]
-                    ]
-                    logger.debug(f"Snyk functions_new found: {self.method_ids[warning.unique_id]}")
                     if self.config.cache_snyk_functions:
                         self.cache.set(id, json.dumps(self.method_ids[warning.unique_id]))
                     continue
@@ -547,9 +605,9 @@ class SnykTraceFpm(FPM):
             if self.filters is None:
                 raise SurfException("Failed to compute filters.")
 
-        trace_data = self.accessor.run_with_trace(self.trace_filters)
-        # with open(self.pipeline.config.accessor.config.trace_file, "r") as f:  # type: ignore
-        #     trace_data = json.load(f)
+        # trace_data = self.accessor.run_with_trace(self.trace_filters)
+        with open(self.pipeline.config.accessor.config.trace_file, "r") as f:  # type: ignore
+            trace_data = json.load(f)
 
         self.trace = trace_data
 
@@ -592,18 +650,20 @@ class SnykTraceFpm(FPM):
 
         return matches
 
-    def _score(self, matches: int, min: float, max: float, easing: Literal["linear", "exp", "log"] = "linear") -> float:
+    def _score(
+        self, matches: int, min: int, max: int, easing: Literal["linear", "easeOut", "easeIn"] = "linear"
+    ) -> float:
         """
-        Scores the warning based on the matches.
+        Scores the warning based on the matches. It is an inverted inverse linear interpolation between min and max
 
         Args:
             matches (int): The number of matches for the pattern.
-            max (float, optional): The maxium normalized value over which a pattern gets a score of 1.0.
-            min (float, optional): The minimum normalized value under which a pattern gets a score of 0.0.
-            easing (Literal["linear","exp","log"], optional): The easing function to apply to the score calculation.
+            max (int): The number of matches over which a pattern is fully flagged as true-positive.
+            min (int): The number of matches below which a pattern is fully flagged as false-positive.
+            easing (Literal["linear","easeOut","easeIn"], optional): The easing function to apply to the score calculation.
                 - "linear": No easing, score is returned directly.
-                - "exp": "Exponential" easing (easeInQuart).
-                - "log": "Logarithmic" easing (easeOutQuart).
+                - "easeOut": Score increase slows down as matches grow (easeInQuart on our inverted LERP).
+                - "easeIn": Score increase speeds up as matches grow (easeOutQuart on our inverted LERP).
                 Defaults to "linear".
 
         Returns:
@@ -612,26 +672,20 @@ class SnykTraceFpm(FPM):
         if matches == 0 or max <= min or self.trace is None or len(self.trace) == 0:
             return 0.0
 
-        # Ratio of filters to traced methods, inverse of the average number of traced methods per filter
-        normalizing_factor = self.n_effective_filters / len(self.trace)
+        # NOTE: Only concrete match number ? Or weighted normalization under a certain threshold trace length ?
+        score = clamp((matches - max) / (min - max), 0.0, 1.0)
+        data = {
+            "matches": matches,
+            "min": min,
+            "max": max,
+            "score": score,
+        }
 
-        # Normalize the matches to remove the impact of the app size and number of filters
-        normalized_matches = matches * normalizing_factor
-
-        """
-        Score is an inverted inverse linear interpolation between min and max
-
-        min is when we start considering the number of "uses" of a vulnerable package/module as relevant
-        max is when we consider the number of uses as sufficient to fully flag the warning as true positive
-        """
-        # TODO: add concrete match number to computation.
-        # 23 matches on a 23 calls trace currentrly has same score as 10k calls on a 10k calls trace (for 1 filter)
-        # Only concrete match number ? Or weighted normalization under a certain threshold trace length ?
-        score = (normalized_matches - max) / (min - max)
-
-        if easing == "exp":
+        if easing == "easeOut":
             score = math.pow(score, 4)
-        elif easing == "log":
+        elif easing == "easeIn":
             score = 1 - math.pow(1 - score, 4)
+        data["eased_score"] = score
+        logger.debug(f"Scoring data: {data}")
 
         return clamp(score, 0.0, 1.0)
