@@ -141,8 +141,8 @@ cython_debug/
 .vscode/
 
 # SURF
-surf/fpm/models
-surf/fpm/caches
+surf/fpm/llm/models
+surf/fpm/caches/db
 
 # Personnal
 notes.md

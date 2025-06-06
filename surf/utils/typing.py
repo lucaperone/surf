@@ -1,6 +1,7 @@
 import logging
+import re
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional, TypedDict
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -80,3 +81,35 @@ class SorterConfig(SurfModuleConfig):
 
 class ExporterConfig(SurfModuleConfig):
     pass
+
+
+# == FPM types ==
+
+
+class Filter(TypedDict):
+    package_pattern: Optional[re.Pattern[str]]
+    module_pattern: Optional[re.Pattern[str]]
+    class_pattern: Optional[re.Pattern[str]]
+    method_pattern: Optional[re.Pattern[str]]
+
+
+class Matches(TypedDict):
+    package_pattern: int
+    module_pattern: int
+    class_pattern: int
+    method_pattern: int
+
+
+def empty_filter() -> Filter:
+    return {
+        "package_pattern": None,
+        "module_pattern": None,
+        "class_pattern": None,
+        "method_pattern": None,
+    }
+
+
+class MethodID(TypedDict):
+    module_name: Optional[str]
+    class_name: Optional[str]
+    method_name: Optional[str]

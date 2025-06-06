@@ -22,10 +22,10 @@ black = "^23.0"
 isort = "^5.0"
 flake8 = "^6.0"
 types-pyyaml = "^6.0.12.20241230"
-tox = "^4.24.2"
 flake8-pyproject = "^1.2.3"
 pytest-cov = "^6.0.0"
 autoflake = "^2.3.1"
+tox = "^4.26.0"
 
 [tool.poetry.scripts]
 surf = "main:main"

@@ -15,10 +15,11 @@ from surf.core.config import ConfigModel, load_config
 from surf.core.exceptions import ConfigError, SurfException
 from surf.core.pipeline_proxy import FakePipelineProxy, PipelineProxy
 from surf.core.report import SurfReport, SurfWarning
+from surf.fpm.llm.description_extractor import DescriptionExtractorConfig
 from surf.fpm.snyk_trace import (
     Matches,
     MethodID,
-    ResponseCache,
+    MethodIdCache,
     SnykTraceFpm,
     SnykTraceFpmConfig,
     empty_filter,
@@ -59,9 +60,9 @@ def temp_db_path(tmp_path: Path) -> str:
 
 
 @pytest.fixture
-def response_cache(temp_db_path: str) -> Generator[ResponseCache, None, None]:
-    """Fixture to create and close a ResponseCache instance."""
-    cache = ResponseCache(temp_db_path)
+def response_cache(temp_db_path: str) -> Generator[MethodIdCache, None, None]:
+    """Fixture to create and close a MethodIdCache instance."""
+    cache = MethodIdCache(temp_db_path)
     yield cache
     cache.close()
 
@@ -90,9 +91,11 @@ def mock_pipeline_proxy(mocker: MockerFixture, tmp_path: Path) -> PipelineProxy:
             {
                 "module": "surf.fpm.snyk_trace.SnykTraceFpm",
                 "config": {
-                    "mode": "local",
-                    "local_model_path": str(tmp_path / "dummy_model.gguf"),
                     "cache_path": str(tmp_path / "fpm_cache.db"),
+                    "extractor_config": {
+                        "mode": "local",
+                        "local_model_path": str(tmp_path / "dummy_model.gguf"),
+                    },
                 },
             }
         ],
@@ -126,7 +129,7 @@ def mock_pipeline_proxy_no_accessor(mocker: MockerFixture) -> PipelineProxy:
 @pytest.fixture
 def mock_llama(mocker: MockerFixture) -> MagicMock:
     """Fixture to mock the Llama instance."""
-    mock = mocker.patch("surf.fpm.snyk_trace.Llama", autospec=True)
+    mock = mocker.patch("surf.fpm.llm.description_extractor.Llama", autospec=True)
     mock_instance = mock.return_value
     mock_instance.create_chat_completion = mocker.MagicMock()
     return cast(MagicMock, mock_instance)
@@ -148,11 +151,13 @@ class TestSnykTraceFpmConfig:
                 {
                     "module": "surf.fpm.snyk_trace.SnykTraceFpm",
                     "config": {
-                        "mode": "local",
-                        "local_model_path": model_path,
                         "cache_path": temp_db_path,
-                        "llama_config": {"n_ctx": 4096},
-                        "max_retries": 5,
+                        "extractor_config": {
+                            "mode": "local",
+                            "llama_config": {"n_ctx": 4096},
+                            "max_retries": 5,
+                            "local_model_path": model_path,
+                        },
                     },
                 }
             ],
@@ -165,12 +170,12 @@ class TestSnykTraceFpmConfig:
         fpm_config = config.fpm[0]
         assert isinstance(fpm_config.config, SnykTraceFpmConfig)
         assert fpm_config.module == "surf.fpm.snyk_trace.SnykTraceFpm"
-        assert fpm_config.config.mode == "local"
-        assert fpm_config.config.local_model_path == model_path
+        assert fpm_config.config.extractor_config.mode == "local"
+        assert fpm_config.config.extractor_config.local_model_path == model_path
         assert fpm_config.config.cache_path == temp_db_path
-        assert fpm_config.config.llama_config == {"n_ctx": 4096}
-        assert fpm_config.config.max_retries == 5
-        assert fpm_config.config.temperature == 0.0
+        assert fpm_config.config.extractor_config.llama_config == {"n_ctx": 4096}
+        assert fpm_config.config.extractor_config.max_retries == 5
+        assert fpm_config.config.extractor_config.temperature == 0.0
         assert fpm_config.config.refresh_cache is False
         assert fpm_config.config.cache_empty is True
 
@@ -185,11 +190,13 @@ class TestSnykTraceFpmConfig:
                 {
                     "module": "surf.fpm.snyk_trace.SnykTraceFpm",
                     "config": {
-                        "mode": "remote",
-                        "remote_model_token": "dummy_token",
                         "cache_path": temp_db_path,
                         "refresh_cache": True,
                         "cache_empty": False,
+                        "extractor_config": {
+                            "mode": "remote",
+                            "remote_model_token": "dummy_token",
+                        },
                     },
                 }
             ],
@@ -200,9 +207,9 @@ class TestSnykTraceFpmConfig:
         assert config.fpm is not None
         fpm_config = config.fpm[0]
         assert isinstance(fpm_config.config, SnykTraceFpmConfig)
-        assert fpm_config.config.mode == "remote"
-        assert fpm_config.config.remote_model_token == "dummy_token"
-        assert fpm_config.config.local_model_path is None
+        assert fpm_config.config.extractor_config.mode == "remote"
+        assert fpm_config.config.extractor_config.remote_model_token == "dummy_token"
+        assert fpm_config.config.extractor_config.local_model_path is None
         assert fpm_config.config.cache_path == temp_db_path
         assert fpm_config.config.refresh_cache is True
         assert fpm_config.config.cache_empty is False
@@ -217,7 +224,12 @@ class TestSnykTraceFpmConfig:
             "fpm": [
                 {
                     "module": "surf.fpm.snyk_trace.SnykTraceFpm",
-                    "config": {"mode": "cache-only", "cache_path": temp_db_path},
+                    "config": {
+                        "cache_path": temp_db_path,
+                        "extractor_config": {
+                            "mode": "cache-only",
+                        },
+                    },
                 }
             ],
         }
@@ -227,9 +239,9 @@ class TestSnykTraceFpmConfig:
         assert config.fpm is not None
         fpm_config = config.fpm[0]
         assert isinstance(fpm_config.config, SnykTraceFpmConfig)
-        assert fpm_config.config.mode == "cache-only"
-        assert fpm_config.config.local_model_path is None
-        assert fpm_config.config.remote_model_token is None
+        assert fpm_config.config.extractor_config.mode == "cache-only"
+        assert fpm_config.config.extractor_config.local_model_path is None
+        assert fpm_config.config.extractor_config.remote_model_token is None
 
     def test_missing_required_fields(self, tmp_path: Path) -> None:
         """Tests config validation for missing required fields."""
@@ -238,7 +250,9 @@ class TestSnykTraceFpmConfig:
                 "module": "surf.importers.snyk_opensource_json.SnykOpenSourceJsonImporter",
                 "config": {"file": "dummy_snyk.json"},
             },
-            "fpm": [{"module": "surf.fpm.snyk_trace.SnykTraceFpm", "config": {"mode": "cache-only"}}],
+            "fpm": [
+                {"module": "surf.fpm.snyk_trace.SnykTraceFpm", "config": {"extractor_config": {"mode": "cache-only"}}}
+            ],
         }
         config_file_no_cache = create_temp_config(config_data_no_cache, str(tmp_path))
         with pytest.raises(ConfigError, match=r"cache_path\s+Field required"):
@@ -249,7 +263,12 @@ class TestSnykTraceFpmConfig:
                 "module": "surf.importers.snyk_opensource_json.SnykOpenSourceJsonImporter",
                 "config": {"file": "dummy_snyk.json"},
             },
-            "fpm": [{"module": "surf.fpm.snyk_trace.SnykTraceFpm", "config": {"mode": "local", "cache_path": "dummy"}}],
+            "fpm": [
+                {
+                    "module": "surf.fpm.snyk_trace.SnykTraceFpm",
+                    "config": {"extractor_config": {"mode": "local"}, "cache_path": "dummy"},
+                }
+            ],
         }
         config_file_no_local = create_temp_config(config_data_no_local, str(tmp_path))
         try:
@@ -263,7 +282,10 @@ class TestSnykTraceFpmConfig:
                 "config": {"file": "dummy_snyk.json"},
             },
             "fpm": [
-                {"module": "surf.fpm.snyk_trace.SnykTraceFpm", "config": {"mode": "remote", "cache_path": "dummy"}}
+                {
+                    "module": "surf.fpm.snyk_trace.SnykTraceFpm",
+                    "config": {"extractor_config": {"mode": "remote"}, "cache_path": "dummy"},
+                }
             ],
         }
         config_file_no_remote = create_temp_config(config_data_no_remote, str(tmp_path))
@@ -276,17 +298,17 @@ class TestSnykTraceFpmConfig:
 # --- Cache Tests ---
 
 
-class TestResponseCache:
+class TestMethodIdCache:
     def test_cache_init(self, temp_db_path: str) -> None:
         """Test cache initialization creates the table."""
-        cache = ResponseCache(temp_db_path)
+        cache = MethodIdCache(temp_db_path)
         assert Path(temp_db_path).is_file()
         cursor = cache.conn.cursor()
         cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='responses';")
         assert cursor.fetchone() is not None
         cache.close()
 
-    def test_cache_set_get(self, response_cache: ResponseCache) -> None:
+    def test_cache_set_get(self, response_cache: MethodIdCache) -> None:
         """Test setting and getting a valid JSON response."""
         test_id = "vuln1"
         test_data: List[MethodID] = [{"module_name": "a.b", "class_name": "C", "method_name": "m"}]
@@ -296,11 +318,11 @@ class TestResponseCache:
         retrieved_data = response_cache.get(test_id)
         assert retrieved_data == test_data
 
-    def test_cache_get_nonexistent(self, response_cache: ResponseCache) -> None:
+    def test_cache_get_nonexistent(self, response_cache: MethodIdCache) -> None:
         """Test getting a non-existent ID."""
         assert response_cache.get("nonexistent_id") is None
 
-    def test_cache_set_get_empty_answer(self, response_cache: ResponseCache) -> None:
+    def test_cache_set_get_empty_answer(self, response_cache: MethodIdCache) -> None:
         """Test setting and getting the invalid answer marker."""
         test_id = "vuln_invalid"
         response_cache.set(test_id, "[]")
@@ -308,7 +330,7 @@ class TestResponseCache:
         retrieved_data = response_cache.get(test_id)
         assert retrieved_data == []
 
-    def test_cache_overwrite(self, response_cache: ResponseCache) -> None:
+    def test_cache_overwrite(self, response_cache: MethodIdCache) -> None:
         """Test overwriting an existing cache entry."""
         test_id = "vuln_overwrite"
         initial_data: List[MethodID] = [{"module_name": "old", "class_name": "Old", "method_name": "old"}]
@@ -331,7 +353,7 @@ class TestSnykTraceFpm:
         assert mock_pipeline_proxy.config.fpm is not None
         fpm_config_dict = mock_pipeline_proxy.config.fpm[0].config.model_dump()
         fpm_config_dict["cache_path"] = temp_db_path
-        fpm_config_dict["local_model_path"] = "dummy_model.gguf"
+        fpm_config_dict["extractor_config"]["local_model_path"] = "dummy_model.gguf"
         fpm_config_obj = SnykTraceFpmConfig(**fpm_config_dict)
 
         fpm = SnykTraceFpm(
@@ -340,19 +362,19 @@ class TestSnykTraceFpm:
             name="test_snyk_trace",
             weight=1.0,
         )
-        fpm.llm = mock_llama
+        fpm.extractor.llm = mock_llama
         return fpm
 
     def test_init_no_accessor(self, tmp_path: Path) -> None:
         proxy = FakePipelineProxy()
-        config = SnykTraceFpmConfig(mode="cache-only", cache_path=str(tmp_path / "cache.db"))
+        config = SnykTraceFpmConfig(cache_path=str(tmp_path / "cache.db"))
         with pytest.raises(ConfigError, match="'NoneType' does not support trace running."):
             SnykTraceFpm(pipeline=proxy, config=config, name="test", weight=1.0)
 
     def test_init_wrong_accessor_type(self, tmp_path: Path, mocker: MockerFixture) -> None:
         proxy = FakePipelineProxy()
         proxy.accessor = mocker.MagicMock(spec=object)
-        config = SnykTraceFpmConfig(mode="cache-only", cache_path=str(tmp_path / "cache.db"))
+        config = SnykTraceFpmConfig(cache_path=str(tmp_path / "cache.db"))
         with pytest.raises(ConfigError, match="does not support trace running."):
             SnykTraceFpm(pipeline=proxy, config=config, name="test", weight=1.0)
 
@@ -360,23 +382,23 @@ class TestSnykTraceFpm:
         assert mock_pipeline_proxy.config.fpm is not None
         fpm_config_dict = mock_pipeline_proxy.config.fpm[0].config.model_dump()
         fpm_config_dict["cache_path"] = temp_db_path
-        fpm_config_dict["mode"] = "local"
-        fpm_config_dict["local_model_path"] = None
+        fpm_config_dict["extractor_config"]["mode"] = "local"
+        fpm_config_dict["extractor_config"]["local_model_path"] = None
         fpm_config_obj = SnykTraceFpmConfig(**fpm_config_dict)
         fpm = SnykTraceFpm(pipeline=mock_pipeline_proxy, config=fpm_config_obj, name="test", weight=1.0)
         with pytest.raises(ConfigError, match="Local model path is required for local mode."):
-            fpm._init_llm()
+            fpm.extractor._init_llm()
 
     def test_init_llm_remote_mode_missing_token(self, mock_pipeline_proxy: PipelineProxy, temp_db_path: str) -> None:
         assert mock_pipeline_proxy.config.fpm is not None
         fpm_config_dict = mock_pipeline_proxy.config.fpm[0].config.model_dump()
         fpm_config_dict["cache_path"] = temp_db_path
-        fpm_config_dict["mode"] = "remote"
-        fpm_config_dict["remote_model_token"] = None
+        fpm_config_dict["extractor_config"]["mode"] = "remote"
+        fpm_config_dict["extractor_config"]["remote_model_token"] = None
         fpm_config_obj = SnykTraceFpmConfig(**fpm_config_dict)
         fpm = SnykTraceFpm(pipeline=mock_pipeline_proxy, config=fpm_config_obj, name="test", weight=1.0)
         with pytest.raises(ConfigError, match="Remote model token is required for remote mode."):
-            fpm._init_llm()
+            fpm.extractor._init_llm()
 
     def test_init_llm_local_mode_instantiation(
         self, mock_pipeline_proxy: PipelineProxy, temp_db_path: str, mocker: MockerFixture
@@ -385,11 +407,11 @@ class TestSnykTraceFpm:
         assert mock_pipeline_proxy.config.fpm is not None
         fpm_config_dict = mock_pipeline_proxy.config.fpm[0].config.model_dump()
         fpm_config_dict["cache_path"] = temp_db_path
-        fpm_config_dict["mode"] = "local"
+        fpm_config_dict["extractor_config"]["mode"] = "local"
         dummy_model_path = "path/to/dummy_model.gguf"
-        fpm_config_dict["local_model_path"] = dummy_model_path
+        fpm_config_dict["extractor_config"]["local_model_path"] = dummy_model_path
         dummy_llama_config = {"n_ctx": 2048, "verbose": False, "n_gpu_layers": 10}
-        fpm_config_dict["llama_config"] = dummy_llama_config
+        fpm_config_dict["extractor_config"]["llama_config"] = dummy_llama_config
         fpm_config_obj = SnykTraceFpmConfig(**fpm_config_dict)
 
         fpm = SnykTraceFpm(
@@ -399,39 +421,39 @@ class TestSnykTraceFpm:
             weight=1.0,
         )
 
-        mock_llama_class = mocker.patch("surf.fpm.snyk_trace.Llama", autospec=True)
+        mock_llama_class = mocker.patch("surf.fpm.llm.description_extractor.Llama", autospec=True)
 
-        fpm._init_llm()
+        fpm.extractor._init_llm()
 
-        assert fpm.llm is not None
+        assert fpm.extractor.llm is not None
         mock_llama_class.assert_called_once()
 
         expected_call_args = call(model_path=dummy_model_path, n_ctx=2048, verbose=False, n_gpu_layers=10)
         mock_llama_class.assert_has_calls([expected_call_args])
 
-        assert fpm.llm == mock_llama_class.return_value
+        assert fpm.extractor.llm == mock_llama_class.return_value
 
     def test_init_llm_cache_only_mode(self, snyk_fpm: SnykTraceFpm, mock_llama: MagicMock) -> None:
         """Test _init_llm does nothing and doesn't raise error in cache-only mode."""
-        original_mode = snyk_fpm.config.mode
-        object.__setattr__(snyk_fpm.config, "mode", "cache-only")
-        snyk_fpm.llm = None
+        original_mode = snyk_fpm.config.extractor_config.mode
+        object.__setattr__(snyk_fpm.config.extractor_config, "mode", "cache-only")
+        snyk_fpm.extractor.llm = None
 
         try:
-            snyk_fpm._init_llm()
+            snyk_fpm.extractor._init_llm()
         except ConfigError as e:
             pytest.fail(f"_init_llm raised ConfigError unexpectedly in cache-only mode: {e}")
 
-        assert snyk_fpm.llm is None
+        assert snyk_fpm.extractor.llm is None
         mock_llama.assert_not_called()
 
-        object.__setattr__(snyk_fpm.config, "mode", original_mode)
+        object.__setattr__(snyk_fpm.config.extractor_config, "mode", original_mode)
 
     def test_extract_method_ids_initializes_llm(self, snyk_fpm: SnykTraceFpm, mocker: MockerFixture) -> None:
         """Test that _init_llm is called by _extract_method_ids if llm is None."""
-        snyk_fpm.llm = None
+        snyk_fpm.extractor.llm = None
 
-        mock_init_llm = mocker.patch.object(snyk_fpm, "_init_llm", autospec=True)
+        mock_init_llm = mocker.patch.object(snyk_fpm.extractor, "_init_llm", autospec=True)
 
         mock_llama_instance = mocker.MagicMock()
         mock_llama_instance.create_chat_completion.return_value = {
@@ -439,14 +461,14 @@ class TestSnykTraceFpm:
         }
 
         def side_effect_for_init(*args: Any, **kwargs: Any) -> None:
-            snyk_fpm.llm = mock_llama_instance
+            snyk_fpm.extractor.llm = mock_llama_instance
 
         mock_init_llm.side_effect = side_effect_for_init
 
         original_refresh_cache = snyk_fpm.config.refresh_cache
         object.__setattr__(snyk_fpm.config, "refresh_cache", True)
         try:
-            snyk_fpm._extract_method_ids("test_id_init", "test description init")
+            snyk_fpm.extractor.extract_method_ids("test_id_init", "test description init")
         finally:
             object.__setattr__(snyk_fpm.config, "refresh_cache", original_refresh_cache)
 
@@ -454,36 +476,36 @@ class TestSnykTraceFpm:
 
     def test_extract_method_ids_initializes_llm_error(self, snyk_fpm: SnykTraceFpm, mocker: MockerFixture) -> None:
         """Test that predict raises SurfException if self.llm is None."""
-        snyk_fpm.llm = None
+        snyk_fpm.extractor.llm = None
 
-        mocker.patch.object(snyk_fpm, "_init_llm")
+        mocker.patch.object(snyk_fpm.extractor, "_init_llm")
 
         with pytest.raises(SurfException, match="Failed to initialize the LLM."):
-            snyk_fpm._extract_method_ids("vuln", "Some description")
+            snyk_fpm.extractor.extract_method_ids("vuln", "Some description")
 
-        cast(MagicMock, snyk_fpm._init_llm).assert_called_once()
+        cast(MagicMock, snyk_fpm.extractor._init_llm).assert_called_once()
 
-    def test_extract_method_ids_cache_hit(self, snyk_fpm: SnykTraceFpm, response_cache: ResponseCache) -> None:
+    def test_extract_method_ids_cache_hit(self, snyk_fpm: SnykTraceFpm, response_cache: MethodIdCache) -> None:
         test_id = "cached_vuln"
         cached_data: List[MethodID] = [
             {"module_name": "cached.module", "class_name": "CachedClass", "method_name": "cachedMethod"}
         ]
         response_cache.set(test_id, json.dumps(cached_data))
-        result = snyk_fpm._extract_method_ids(test_id, "Some description")
+        result = snyk_fpm.extractor.extract_method_ids(test_id, "Some description")
         assert result == cached_data
-        assert snyk_fpm.llm is not None
-        cast(MagicMock, snyk_fpm.llm.create_chat_completion).assert_not_called()
+        assert snyk_fpm.extractor.llm is not None
+        cast(MagicMock, snyk_fpm.extractor.llm.create_chat_completion).assert_not_called()
 
-    def test_extract_method_ids_cache_hit_empty(self, snyk_fpm: SnykTraceFpm, response_cache: ResponseCache) -> None:
+    def test_extract_method_ids_cache_hit_empty(self, snyk_fpm: SnykTraceFpm, response_cache: MethodIdCache) -> None:
         test_id = "cached_empty_vuln"
         response_cache.set(test_id, "[]")
-        result = snyk_fpm._extract_method_ids(test_id, "Some description")
+        result = snyk_fpm.extractor.extract_method_ids(test_id, "Some description")
         assert result == []
-        assert snyk_fpm.llm is not None
-        cast(MagicMock, snyk_fpm.llm.create_chat_completion).assert_not_called()
+        assert snyk_fpm.extractor.llm is not None
+        cast(MagicMock, snyk_fpm.extractor.llm.create_chat_completion).assert_not_called()
 
     def test_extract_method_ids_cache_miss_llm_success(
-        self, snyk_fpm: SnykTraceFpm, response_cache: ResponseCache, mock_llama: MagicMock
+        self, snyk_fpm: SnykTraceFpm, response_cache: MethodIdCache, mock_llama: MagicMock
     ) -> None:
         test_id = "new_vuln"
         description = "Uses `new.package.NewClass.newMethod`"
@@ -492,14 +514,14 @@ class TestSnykTraceFpm:
         ]
         llm_response = {"choices": [{"message": {"content": f"```json\n{json.dumps(expected_data)}\n```"}}]}
         mock_llama.create_chat_completion.return_value = llm_response
-        result = snyk_fpm._extract_method_ids(test_id, description, package="new.package", language="java")
+        result = snyk_fpm.extractor.extract_method_ids(test_id, description, package="new.package", language="java")
         assert result == expected_data
         mock_llama.create_chat_completion.assert_called_once()
         cached_result = response_cache.get(test_id)
         assert cached_result == expected_data
 
     def test_extract_method_ids_classname_inference(
-        self, snyk_fpm: SnykTraceFpm, response_cache: ResponseCache, mock_llama: MagicMock
+        self, snyk_fpm: SnykTraceFpm, response_cache: MethodIdCache, mock_llama: MagicMock
     ) -> None:
         test_id = "new_vuln"
         description = "Uses `new.package.NewClass.newMethod`"
@@ -511,26 +533,26 @@ class TestSnykTraceFpm:
         ]
         llm_response = {"choices": [{"message": {"content": f"```json\n{json.dumps(llm_data)}\n```"}}]}
         mock_llama.create_chat_completion.return_value = llm_response
-        result = snyk_fpm._extract_method_ids(test_id, description, package="new.package", language="java")
+        result = snyk_fpm.extractor.extract_method_ids(test_id, description, package="new.package", language="java")
         assert result == expected_data
         mock_llama.create_chat_completion.assert_called_once()
 
     def test_extract_method_ids_llm_fails_all_retries(
-        self, snyk_fpm: SnykTraceFpm, response_cache: ResponseCache, mock_llama: MagicMock
+        self, snyk_fpm: SnykTraceFpm, response_cache: MethodIdCache, mock_llama: MagicMock
     ) -> None:
         test_id = "failing_vuln"
         description = "Failing description"
         mock_llama.create_chat_completion.return_value = {"choices": [{"message": {"content": "invalid response"}}]}
         object.__setattr__(snyk_fpm.config, "cache_empty", True)
-        result = snyk_fpm._extract_method_ids(test_id, description)
+        result = snyk_fpm.extractor.extract_method_ids(test_id, description)
         assert result == []
-        assert mock_llama.create_chat_completion.call_count == snyk_fpm.config.max_retries
+        assert mock_llama.create_chat_completion.call_count == snyk_fpm.config.extractor_config.max_retries
         cached_result = response_cache.get(test_id)
         assert cached_result == []
         object.__setattr__(snyk_fpm.config, "cache_empty", SnykTraceFpmConfig.model_fields["cache_empty"].default)
 
     def test_extract_method_ids_llm_json_decode_error(
-        self, snyk_fpm: SnykTraceFpm, response_cache: ResponseCache, mock_llama: MagicMock
+        self, snyk_fpm: SnykTraceFpm, response_cache: MethodIdCache, mock_llama: MagicMock
     ) -> None:
         test_id = "json_error_vuln"
         description = "JSON error description"
@@ -538,26 +560,28 @@ class TestSnykTraceFpm:
             "choices": [{"message": {"content": '```json\n[{"key": invalid json}]\n```'}}]
         }
         object.__setattr__(snyk_fpm.config, "cache_empty", True)
-        result = snyk_fpm._extract_method_ids(test_id, description)
+        result = snyk_fpm.extractor.extract_method_ids(test_id, description)
         assert result == []
-        assert mock_llama.create_chat_completion.call_count == snyk_fpm.config.max_retries
+        assert mock_llama.create_chat_completion.call_count == snyk_fpm.config.extractor_config.max_retries
         cached_result = response_cache.get(test_id)
         assert cached_result == []
         object.__setattr__(snyk_fpm.config, "cache_empty", SnykTraceFpmConfig.model_fields["cache_empty"].default)
 
     def test_extract_method_ids_cache_only_mode(
-        self, snyk_fpm: SnykTraceFpm, response_cache: ResponseCache, mock_llama: MagicMock
+        self, snyk_fpm: SnykTraceFpm, response_cache: MethodIdCache, mock_llama: MagicMock
     ) -> None:
-        object.__setattr__(snyk_fpm.config, "mode", "cache-only")
+        object.__setattr__(snyk_fpm.config.extractor_config, "mode", "cache-only")
         test_id = "cache_only_miss"
-        result = snyk_fpm._extract_method_ids(test_id, "Description")
+        result = snyk_fpm.extractor.extract_method_ids(test_id, "Description")
         assert result == []
-        assert snyk_fpm.llm is not None
-        cast(MagicMock, snyk_fpm.llm.create_chat_completion).assert_not_called()
-        object.__setattr__(snyk_fpm.config, "mode", SnykTraceFpmConfig.model_fields["mode"].default)
+        assert snyk_fpm.extractor.llm is not None
+        cast(MagicMock, snyk_fpm.extractor.llm.create_chat_completion).assert_not_called()
+        object.__setattr__(
+            snyk_fpm.config.extractor_config, "mode", DescriptionExtractorConfig.model_fields["mode"].default
+        )
 
     def test_extract_method_ids_llm_non_dict_response(
-        self, snyk_fpm: SnykTraceFpm, response_cache: ResponseCache, mock_llama: MagicMock
+        self, snyk_fpm: SnykTraceFpm, response_cache: MethodIdCache, mock_llama: MagicMock
     ) -> None:
         """Test handling of LLM response that is not a dictionary."""
         test_id = "non_dict_response_vuln"
@@ -566,16 +590,16 @@ class TestSnykTraceFpm:
         mock_llama.create_chat_completion.return_value = "This is not a dictionary"
 
         object.__setattr__(snyk_fpm.config, "cache_empty", True)
-        result = snyk_fpm._extract_method_ids(test_id, description)
+        result = snyk_fpm.extractor.extract_method_ids(test_id, description)
 
         assert result == []
-        assert mock_llama.create_chat_completion.call_count == snyk_fpm.config.max_retries
+        assert mock_llama.create_chat_completion.call_count == snyk_fpm.config.extractor_config.max_retries
         assert response_cache.get(test_id) == []
 
         object.__setattr__(snyk_fpm.config, "cache_empty", SnykTraceFpmConfig.model_fields["cache_empty"].default)
 
     def test_extract_method_ids_llm_empty_answers(
-        self, snyk_fpm: SnykTraceFpm, response_cache: ResponseCache, mock_llama: MagicMock
+        self, snyk_fpm: SnykTraceFpm, response_cache: MethodIdCache, mock_llama: MagicMock
     ) -> None:
         """
         Test that _extract_method_ids handles empty string or '[]' string responses
@@ -584,7 +608,7 @@ class TestSnykTraceFpm:
         test_id = "empty_answer_vuln"
         description = "Empty answer description"
 
-        original_max_retries = snyk_fpm.config.max_retries
+        original_max_retries = snyk_fpm.config.extractor_config.max_retries
         object.__setattr__(snyk_fpm.config, "max_retries", 4)
 
         llm_responses = [
@@ -597,17 +621,17 @@ class TestSnykTraceFpm:
 
         object.__setattr__(snyk_fpm.config, "cache_empty", True)
 
-        result = snyk_fpm._extract_method_ids(test_id, description)
+        result = snyk_fpm.extractor.extract_method_ids(test_id, description)
 
         assert result == []
-        assert mock_llama.create_chat_completion.call_count == snyk_fpm.config.max_retries
+        assert mock_llama.create_chat_completion.call_count == snyk_fpm.config.extractor_config.max_retries
         assert response_cache.get(test_id) == []
 
         object.__setattr__(snyk_fpm.config, "max_retries", original_max_retries)
         object.__setattr__(snyk_fpm.config, "cache_empty", SnykTraceFpmConfig.model_fields["cache_empty"].default)
 
     def test_extract_method_ids_llm_malformed_response(
-        self, snyk_fpm: SnykTraceFpm, response_cache: ResponseCache, mock_llama: MagicMock
+        self, snyk_fpm: SnykTraceFpm, response_cache: MethodIdCache, mock_llama: MagicMock
     ) -> None:
         """Test handling of LLM response missing expected keys."""
         test_id = "malformed_response_vuln"
@@ -620,19 +644,19 @@ class TestSnykTraceFpm:
         ]
 
         mock_llama.create_chat_completion.side_effect = malformed_responses * (
-            snyk_fpm.config.max_retries // len(malformed_responses) + 1
+            snyk_fpm.config.extractor_config.max_retries // len(malformed_responses) + 1
         )
 
         object.__setattr__(snyk_fpm.config, "cache_empty", True)
-        result = snyk_fpm._extract_method_ids(test_id, description)
+        result = snyk_fpm.extractor.extract_method_ids(test_id, description)
 
         assert result == []
-        assert mock_llama.create_chat_completion.call_count == snyk_fpm.config.max_retries
+        assert mock_llama.create_chat_completion.call_count == snyk_fpm.config.extractor_config.max_retries
         assert response_cache.get(test_id) == []
         object.__setattr__(snyk_fpm.config, "cache_empty", SnykTraceFpmConfig.model_fields["cache_empty"].default)
 
     def test_extract_method_ids_llm_useless(
-        self, snyk_fpm: SnykTraceFpm, response_cache: ResponseCache, mock_llama: MagicMock
+        self, snyk_fpm: SnykTraceFpm, response_cache: MethodIdCache, mock_llama: MagicMock
     ) -> None:
         """Test handling of LLM useless response."""
         test_id = "useless_vuln"
@@ -640,12 +664,12 @@ class TestSnykTraceFpm:
         expected_data: List[MethodID] = [{"module_name": "test.package", "class_name": None, "method_name": None}]
         llm_response = {"choices": [{"message": {"content": f"```json\n{json.dumps(expected_data)}\n```"}}]}
         mock_llama.create_chat_completion.return_value = llm_response
-        result = snyk_fpm._extract_method_ids(test_id, description, package="test.package", language="java")
+        result = snyk_fpm.extractor.extract_method_ids(test_id, description, package="test.package", language="java")
         assert result == []
         mock_llama.create_chat_completion.assert_called()
 
     def test_extract_method_ids_llm_invalid_structure(
-        self, snyk_fpm: SnykTraceFpm, response_cache: ResponseCache, mock_llama: MagicMock
+        self, snyk_fpm: SnykTraceFpm, response_cache: MethodIdCache, mock_llama: MagicMock
     ) -> None:
         """
         Test the else branch in _extract_method_ids when LLM returns JSON
@@ -677,11 +701,11 @@ class TestSnykTraceFpm:
             original_cache_empty = snyk_fpm.config.cache_empty
             object.__setattr__(snyk_fpm.config, "cache_empty", True)
 
-            result = snyk_fpm._extract_method_ids(test_id + str(invalid_structure), description)
+            result = snyk_fpm.extractor.extract_method_ids(test_id + str(invalid_structure), description)
 
             assert result == [], f"Failed for structure: {invalid_structure}"
             assert (
-                mock_llama.create_chat_completion.call_count == snyk_fpm.config.max_retries
+                mock_llama.create_chat_completion.call_count == snyk_fpm.config.extractor_config.max_retries
             ), f"Failed for structure: {invalid_structure}"
             cached_result = response_cache.get(test_id + str(invalid_structure))
             assert cached_result == [], f"Failed for structure: {invalid_structure}"
@@ -702,7 +726,7 @@ class TestSnykTraceFpm:
         warning = SurfWarning(**warning_args, unique_id=uuid.uuid4())
         assert isinstance(snyk_fpm.pipeline, FakePipelineProxy)
         snyk_fpm.pipeline.report = SurfReport(title="Test Report", warnings=[warning])
-        mock_extract = mocker.patch.object(snyk_fpm, "_extract_method_ids")
+        mock_extract = mocker.patch.object(snyk_fpm.extractor, "extract_method_ids")
 
         snyk_fpm._compute_method_ids()
 
@@ -725,7 +749,7 @@ class TestSnykTraceFpm:
         warning = SurfWarning(**warning_args, unique_id=uuid.uuid4())
         assert isinstance(snyk_fpm.pipeline, FakePipelineProxy)
         snyk_fpm.pipeline.report = SurfReport(title="Test Report", warnings=[warning])
-        mock_extract = mocker.patch.object(snyk_fpm, "_extract_method_ids")
+        mock_extract = mocker.patch.object(snyk_fpm.extractor, "extract_method_ids")
 
         snyk_fpm._compute_method_ids()
 
@@ -748,7 +772,7 @@ class TestSnykTraceFpm:
         warning = SurfWarning(**warning_args, unique_id=uuid.uuid4())
         assert isinstance(snyk_fpm.pipeline, FakePipelineProxy)
         snyk_fpm.pipeline.report = SurfReport(title="Test Report", warnings=[warning])
-        mock_extract = mocker.patch.object(snyk_fpm, "_extract_method_ids")
+        mock_extract = mocker.patch.object(snyk_fpm.extractor, "extract_method_ids")
 
         snyk_fpm._compute_method_ids()
 
@@ -761,7 +785,7 @@ class TestSnykTraceFpm:
         warning_empty_desc = SurfWarning(**warning_args, description="", unique_id=uuid.uuid4())
         assert isinstance(snyk_fpm.pipeline, FakePipelineProxy)
         snyk_fpm.pipeline.report = SurfReport(title="Test Report", warnings=[warning_empty_desc])
-        mock_extract = mocker.patch.object(snyk_fpm, "_extract_method_ids")
+        mock_extract = mocker.patch.object(snyk_fpm.extractor, "extract_method_ids")
 
         snyk_fpm._compute_method_ids()
 
@@ -816,7 +840,7 @@ class TestSnykTraceFpm:
                 return method_ids_w2
             return []
 
-        mocker.patch.object(snyk_fpm, "_extract_method_ids", side_effect=mock_extract)
+        mocker.patch.object(snyk_fpm.extractor, "extract_method_ids", side_effect=mock_extract)
 
         snyk_fpm._compute_method_ids()
         snyk_fpm._compute_filters()
@@ -869,7 +893,7 @@ class TestSnykTraceFpm:
         warning = SurfWarning(**warning_args_base)
         assert isinstance(snyk_fpm.pipeline, FakePipelineProxy)
         snyk_fpm.pipeline.report = SurfReport(title="Test Report", warnings=[warning])
-        mocker.patch.object(snyk_fpm, "_extract_method_ids", return_value=None)
+        mocker.patch.object(snyk_fpm.extractor, "extract_method_ids", return_value=None)
         snyk_fpm._compute_method_ids()
         snyk_fpm._compute_filters()
         assert snyk_fpm.filters is not None
@@ -888,7 +912,7 @@ class TestSnykTraceFpm:
         warning = SurfWarning(**warning_args_base)
         assert isinstance(snyk_fpm.pipeline, FakePipelineProxy)
         snyk_fpm.pipeline.report = SurfReport(title="Test Report", warnings=[warning])
-        mocker.patch.object(snyk_fpm, "_extract_method_ids", return_value=[])
+        mocker.patch.object(snyk_fpm.extractor, "extract_method_ids", return_value=[])
         snyk_fpm._compute_method_ids()
         snyk_fpm._compute_filters()
         assert snyk_fpm.filters is not None
@@ -946,12 +970,14 @@ class TestSnykTraceFpm:
                 return method_id_diff_module
             return None
 
-        mocker.patch("surf.fpm.snyk_trace.SnykTraceFpm._extract_method_ids", side_effect=mock_extract)
+        mocker.patch(
+            "surf.fpm.llm.description_extractor.DescriptionExtractor.extract_method_ids", side_effect=mock_extract
+        )
 
         assert mock_pipeline_proxy.config.fpm is not None
         fpm_config_dict_false = mock_pipeline_proxy.config.fpm[0].config.model_dump()
         fpm_config_dict_false["cache_path"] = temp_db_path + "_false"
-        fpm_config_dict_false["local_model_path"] = "dummy_model.gguf"
+        fpm_config_dict_false["extractor_config"]["local_model_path"] = "dummy_model.gguf"
         fpm_config_dict_false["narrow_down_module_search"] = False
         config_false = SnykTraceFpmConfig(**fpm_config_dict_false)
 
@@ -976,7 +1002,7 @@ class TestSnykTraceFpm:
 
         fpm_config_dict_true = mock_pipeline_proxy.config.fpm[0].config.model_dump()
         fpm_config_dict_true["cache_path"] = temp_db_path + "_true"
-        fpm_config_dict_true["local_model_path"] = "dummy_model.gguf"
+        fpm_config_dict_true["extractor_config"]["local_model_path"] = "dummy_model.gguf"
         fpm_config_dict_true["narrow_down_module_search"] = True
         config_true = SnykTraceFpmConfig(**fpm_config_dict_true)
 
@@ -1064,7 +1090,7 @@ class TestSnykTraceFpm:
                 return [{"module_name": "org.example", "class_name": "Reverse", "method_name": "reverseMethod"}]
             return None
 
-        mocker.patch.object(snyk_fpm, "_extract_method_ids", side_effect=mock_extract)
+        mocker.patch.object(snyk_fpm.extractor, "extract_method_ids", side_effect=mock_extract)
 
         caplog.set_level(logging.DEBUG)
         snyk_fpm._compute_method_ids()
@@ -1127,7 +1153,7 @@ class TestSnykTraceFpm:
         method_ids: List[MethodID] = [
             {"module_name": "org.example.vuln", "class_name": "VulnClass", "method_name": "vulnerableMethod"}
         ]
-        mocker.patch.object(snyk_fpm, "_extract_method_ids", return_value=method_ids)
+        mocker.patch.object(snyk_fpm.extractor, "extract_method_ids", return_value=method_ids)
         assert snyk_fpm.accessor is not None
         mocker.patch.object(snyk_fpm.accessor, "run_with_trace", return_value=sample_trace_data)
         score = snyk_fpm.predict(warning)
@@ -1142,7 +1168,7 @@ class TestSnykTraceFpm:
         method_ids: List[MethodID] = [
             {"module_name": "org.example.vuln", "class_name": "VulnClass", "method_name": None}
         ]
-        mocker.patch.object(snyk_fpm, "_extract_method_ids", return_value=method_ids)
+        mocker.patch.object(snyk_fpm.extractor, "extract_method_ids", return_value=method_ids)
         trace_data = ["org.example.vuln.VulnClass.safeMethod()V", "org.example.vuln.AnotherClass.anotherMethod()Z"]
         assert snyk_fpm.accessor is not None
         mocker.patch.object(snyk_fpm.accessor, "run_with_trace", return_value=trace_data)
@@ -1158,12 +1184,12 @@ class TestSnykTraceFpm:
         method_ids: List[MethodID] = [
             {"module_name": "org.example.vuln", "class_name": "VulnClass", "method_name": "unsafeMethod"}
         ]
-        mocker.patch.object(snyk_fpm, "_extract_method_ids", return_value=method_ids)
+        mocker.patch.object(snyk_fpm.extractor, "extract_method_ids", return_value=method_ids)
         trace_data = ["org.example.vuln.VulnClass.safeMethod()V", "org.example.vuln.AnotherClass.anotherMethod()Z"]
         assert snyk_fpm.accessor is not None
         mocker.patch.object(snyk_fpm.accessor, "run_with_trace", return_value=trace_data)
         score = snyk_fpm.predict(warning)
-        assert score != 0.0 and score is not None and score < 1.0
+        assert score == 0.0
 
     def test_predict_module_match(self, snyk_fpm: SnykTraceFpm, mocker: MockerFixture) -> None:
         warning_args = warning_args_base.copy()
@@ -1172,7 +1198,7 @@ class TestSnykTraceFpm:
         assert isinstance(snyk_fpm.pipeline, FakePipelineProxy)
         snyk_fpm.pipeline.report = SurfReport(title="Test Report", warnings=[warning])
         method_ids: List[MethodID] = [{"module_name": "org.module.vuln", "class_name": None, "method_name": None}]
-        mocker.patch.object(snyk_fpm, "_extract_method_ids", return_value=method_ids)
+        mocker.patch.object(snyk_fpm.extractor, "extract_method_ids", return_value=method_ids)
         trace_data = [
             "org.example.vuln.SomeClass.someMethod()Z",
             "org.module.vuln.AnotherClass.anotherMethod()Z",
@@ -1192,7 +1218,7 @@ class TestSnykTraceFpm:
         method_ids: List[MethodID] = [
             {"module_name": "org.example.vuln", "class_name": "VulnClass", "method_name": "vulnerableMethod"}
         ]
-        mocker.patch.object(snyk_fpm, "_extract_method_ids", return_value=method_ids)
+        mocker.patch.object(snyk_fpm.extractor, "extract_method_ids", return_value=method_ids)
         trace_data = ["org.example.safe.SafeClass.safeMethod()V", "com.unrelated.package.Class.method()V"]
         assert snyk_fpm.accessor is not None
         mocker.patch.object(snyk_fpm.accessor, "run_with_trace", return_value=trace_data)
@@ -1208,7 +1234,7 @@ class TestSnykTraceFpm:
         method_ids: List[MethodID] = [
             {"module_name": "org.example.vuln", "class_name": "VulnClass", "method_name": "vulnerableMethod"}
         ]
-        mocker.patch.object(snyk_fpm, "_extract_method_ids", return_value=method_ids)
+        mocker.patch.object(snyk_fpm.extractor, "extract_method_ids", return_value=method_ids)
         assert snyk_fpm.accessor is not None
         mocker.patch.object(snyk_fpm.accessor, "run_with_trace", return_value=[])
         score = snyk_fpm.predict(warning)
@@ -1222,7 +1248,7 @@ class TestSnykTraceFpm:
         warning.extra.pop("packageName")
         assert isinstance(snyk_fpm.pipeline, FakePipelineProxy)
         snyk_fpm.pipeline.report = SurfReport(title="Test Report", warnings=[warning])
-        mocker.patch.object(snyk_fpm, "_extract_method_ids", return_value=None)
+        mocker.patch.object(snyk_fpm.extractor, "extract_method_ids", return_value=None)
         assert snyk_fpm.accessor is not None
         mocker.patch.object(snyk_fpm.accessor, "run_with_trace", return_value=sample_trace_data)
         snyk_fpm._compute_method_ids()
@@ -1252,7 +1278,7 @@ class TestSnykTraceFpm:
         assert isinstance(snyk_fpm.pipeline, FakePipelineProxy)
         snyk_fpm.pipeline.report = SurfReport(title="Test Report", warnings=[])
 
-        mocker.patch.object(snyk_fpm, "_extract_method_ids", return_value=None)
+        mocker.patch.object(snyk_fpm.extractor, "extract_method_ids", return_value=None)
         assert snyk_fpm.accessor is not None
         mocker.patch.object(snyk_fpm.accessor, "run_with_trace", return_value=sample_trace_data)
         snyk_fpm._compute_method_ids()
@@ -1268,7 +1294,7 @@ class TestSnykTraceFpm:
         assert isinstance(snyk_fpm.pipeline, FakePipelineProxy)
         snyk_fpm.pipeline.report = SurfReport(title="Test Report", warnings=[warning])
 
-        mocker.patch.object(snyk_fpm, "_extract_method_ids", return_value=None)
+        mocker.patch.object(snyk_fpm.extractor, "extract_method_ids", return_value=None)
         assert snyk_fpm.accessor is not None
         mocker.patch.object(snyk_fpm.accessor, "run_with_trace", return_value=sample_trace_data)
         snyk_fpm._compute_method_ids()
@@ -1286,7 +1312,7 @@ class TestSnykTraceFpm:
         assert isinstance(snyk_fpm.pipeline, FakePipelineProxy)
         snyk_fpm.pipeline.report = SurfReport(title="Test Report", warnings=[warning])
 
-        mocker.patch.object(snyk_fpm, "_extract_method_ids", return_value=None)
+        mocker.patch.object(snyk_fpm.extractor, "extract_method_ids", return_value=None)
         assert snyk_fpm.accessor is not None
         mocker.patch.object(snyk_fpm.accessor, "run_with_trace", return_value=sample_trace_data)
         snyk_fpm._compute_method_ids()
@@ -1302,17 +1328,17 @@ class TestSnykTraceFpm:
         """Test _score returns 0.0 when matches is 0."""
         snyk_fpm.trace = sample_trace_data
         snyk_fpm.n_effective_filters = 1
-        score = snyk_fpm._score(matches=0, min=0.1, max=0.6)
+        score = snyk_fpm._score(matches=0, min=10, max=600)
         assert score == 0.0
 
     def test_score_empty_trace(self, snyk_fpm: SnykTraceFpm) -> None:
         """Test _score returns 0.0 when trace is None or empty."""
         snyk_fpm.trace = None
-        score_none = snyk_fpm._score(matches=10, min=0.1, max=0.6)
+        score_none = snyk_fpm._score(matches=10, min=10, max=600)
         assert score_none == 0.0
 
         snyk_fpm.trace = []
-        score_empty = snyk_fpm._score(matches=10, min=0.1, max=0.6)
+        score_empty = snyk_fpm._score(matches=10, min=10, max=600)
         assert score_empty == 0.0
 
     def test_score_invalid_min_max(self, snyk_fpm: SnykTraceFpm) -> None:
@@ -1320,33 +1346,32 @@ class TestSnykTraceFpm:
         snyk_fpm.trace = sample_trace_data
         snyk_fpm.n_effective_filters = 1
 
-        score_equal = snyk_fpm._score(matches=10, min=0.5, max=0.5)
+        score_equal = snyk_fpm._score(matches=10, min=50, max=50)
         assert score_equal == 0.0
 
-        score_inverted = snyk_fpm._score(matches=10, min=0.6, max=0.1)
+        score_inverted = snyk_fpm._score(matches=10, min=60, max=1)
         assert score_inverted == 0.0
 
-    def test_score_exp_easing(self, snyk_fpm: SnykTraceFpm) -> None:
-        """Test _score with exponential easing."""
+    def test_score_linear(self, snyk_fpm: SnykTraceFpm) -> None:
+        """Test _score with linear easing."""
         snyk_fpm.trace = ["a"] * 100
         snyk_fpm.n_effective_filters = 10
-        score = snyk_fpm._score(matches=2, min=0.1, max=0.6, easing="exp")
-        assert score == pytest.approx(math.pow(0.8, 4))
+        score = snyk_fpm._score(matches=300, min=0, max=600, easing="linear")
+        assert score == pytest.approx(0.5)
 
-    def test_score_log_easing(self, snyk_fpm: SnykTraceFpm) -> None:
-        """Test _score with logarithmic easing."""
+    def test_score_ease_out(self, snyk_fpm: SnykTraceFpm) -> None:
+        """Test _score with easeOut easing."""
         snyk_fpm.trace = ["a"] * 100
         snyk_fpm.n_effective_filters = 10
+        score = snyk_fpm._score(matches=300, min=0, max=600, easing="easeOut")
+        assert score == pytest.approx(math.pow(0.5, 4))
 
-        score_linear_0_4 = snyk_fpm._score(matches=4, min=0.1, max=0.6, easing="linear")
-        assert score_linear_0_4 == pytest.approx(0.4)
-        score_log_0_4 = snyk_fpm._score(matches=4, min=0.1, max=0.6, easing="log")
-        assert score_log_0_4 == pytest.approx(1 - math.pow(1 - 0.4, 4))
-
-        score_linear_0_8 = snyk_fpm._score(matches=2, min=0.1, max=0.6, easing="linear")
-        assert score_linear_0_8 == pytest.approx(0.8)
-        score_log_0_8 = snyk_fpm._score(matches=2, min=0.1, max=0.6, easing="log")
-        assert score_log_0_8 == pytest.approx(1 - math.pow(1 - 0.8, 4))
+    def test_score_ease_in(self, snyk_fpm: SnykTraceFpm) -> None:
+        """Test _score with easeIn easing."""
+        snyk_fpm.trace = ["a"] * 100
+        snyk_fpm.n_effective_filters = 10
+        score = snyk_fpm._score(matches=300, min=0, max=600, easing="easeIn")
+        assert score == pytest.approx(1 - math.pow(1 - 0.5, 4))
 
     def test_extract_method_ids_llm_temperature_retry(
         self, snyk_fpm: SnykTraceFpm, mock_llama: MagicMock, mocker: MockerFixture
@@ -1357,13 +1382,13 @@ class TestSnykTraceFpm:
 
         mock_llama.create_chat_completion.return_value = {"choices": [{"message": {"content": "invalid"}}]}
 
-        spy_create_chat = mocker.spy(snyk_fpm.llm, "create_chat_completion")
+        spy_create_chat = mocker.spy(snyk_fpm.extractor.llm, "create_chat_completion")
 
-        object.__setattr__(snyk_fpm.config, "temperature", 0.1)
-        object.__setattr__(snyk_fpm.config, "max_retry_temperature", 0.5)
-        object.__setattr__(snyk_fpm.config, "max_retries", 3)
+        object.__setattr__(snyk_fpm.config.extractor_config, "temperature", 0.1)
+        object.__setattr__(snyk_fpm.config.extractor_config, "max_retry_temperature", 0.5)
+        object.__setattr__(snyk_fpm.config.extractor_config, "max_retries", 3)
 
-        snyk_fpm._extract_method_ids(test_id, description)
+        snyk_fpm.extractor.extract_method_ids(test_id, description)
 
         assert spy_create_chat.call_count == 3
 
@@ -1375,13 +1400,25 @@ class TestSnykTraceFpm:
             clamp(0.1 + 2 * 0.1, 0.0, 0.5),
         ]
 
-        assert temps_used == expected_temps[: snyk_fpm.config.max_retries]
+        assert temps_used[0] == pytest.approx(expected_temps[0])
+        assert temps_used[1] == pytest.approx(expected_temps[1])
+        assert temps_used[2] == pytest.approx(expected_temps[2])
 
-        object.__setattr__(snyk_fpm.config, "temperature", SnykTraceFpmConfig.model_fields["temperature"].default)
         object.__setattr__(
-            snyk_fpm.config, "max_retry_temperature", SnykTraceFpmConfig.model_fields["max_retry_temperature"].default
+            snyk_fpm.config.extractor_config,
+            "temperature",
+            DescriptionExtractorConfig.model_fields["temperature"].default,
         )
-        object.__setattr__(snyk_fpm.config, "max_retries", SnykTraceFpmConfig.model_fields["max_retries"].default)
+        object.__setattr__(
+            snyk_fpm.config.extractor_config,
+            "max_retry_temperature",
+            DescriptionExtractorConfig.model_fields["max_retry_temperature"].default,
+        )
+        object.__setattr__(
+            snyk_fpm.config.extractor_config,
+            "max_retries",
+            DescriptionExtractorConfig.model_fields["max_retries"].default,
+        )
 
     def test_count_matches_no_trace(self, snyk_fpm: SnykTraceFpm) -> None:
         """Test that count_matches returns an empty Matches object if trace is None."""
