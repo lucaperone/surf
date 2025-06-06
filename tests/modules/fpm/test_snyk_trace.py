@@ -15,16 +15,14 @@ from surf.core.config import ConfigModel, load_config
 from surf.core.exceptions import ConfigError, SurfException
 from surf.core.pipeline_proxy import FakePipelineProxy, PipelineProxy
 from surf.core.report import SurfReport, SurfWarning
+from surf.fpm.caches.method_id_cache import MethodIdCache
 from surf.fpm.llm.description_extractor import DescriptionExtractorConfig
 from surf.fpm.snyk_trace import (
-    Matches,
-    MethodID,
-    MethodIdCache,
     SnykTraceFpm,
     SnykTraceFpmConfig,
-    empty_filter,
 )
 from surf.utils.qol import clamp
+from surf.utils.typing import Matches, MethodID, empty_filter
 from tests.utils import create_temp_config
 
 # --- Test Data ---

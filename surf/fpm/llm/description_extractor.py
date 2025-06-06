@@ -126,7 +126,7 @@ class DescriptionExtractor:
         self.cache: MethodIdCache = cache
         self.refresh_cache: bool = refresh_cache
         self.cache_empty: bool = cache_empty
-        self.llm = None
+        self.llm: Optional[Llama] = None
         self.method_ids = None
         self.run_cache: Set[str] = set()
 
