@@ -5,31 +5,28 @@
   <modelVersion>4.0.0</modelVersion>
 
   <groupId>surf</groupId>
-  <artifactId>TraceAgent</artifactId>
+  <artifactId>FusionAgent</artifactId>
   <version>1.0-SNAPSHOT</version>
 
   <properties>
     <maven.compiler.source>11</maven.compiler.source>
     <maven.compiler.target>11</maven.compiler.target>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <byte-buddy.version>1.14.12</byte-buddy.version>
+    <javassist.version>3.29.2-GA</javassist.version>
+    <jackson.version>2.15.2</jackson.version>
   </properties>
 
   <dependencies>
     <dependency>
-      <groupId>net.bytebuddy</groupId>
-      <artifactId>byte-buddy</artifactId>
-      <version>${byte-buddy.version}</version>
+      <groupId>org.javassist</groupId>
+      <artifactId>javassist</artifactId>
+      <version>${javassist.version}</version>
     </dependency>
-    <dependency>
-      <groupId>net.bytebuddy</groupId>
-      <artifactId>byte-buddy-agent</artifactId>
-      <version>${byte-buddy.version}</version>
-    </dependency>
+
     <dependency>
       <groupId>com.fasterxml.jackson.core</groupId>
       <artifactId>jackson-databind</artifactId>
-      <version>2.13.4.1</version>
+      <version>${jackson.version}</version>
     </dependency>
   </dependencies>
 
@@ -50,8 +47,7 @@
                 <transformer
                   implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
                   <manifestEntries>
-                    <Premain-Class>surf.TraceAgent</Premain-Class>
-                    <Boot-Class-Path>${project.build.finalName}.jar</Boot-Class-Path>
+                    <Premain-Class>surf.FusionAgent</Premain-Class>
                     <Can-Redefine-Classes>true</Can-Redefine-Classes>
                     <Can-Retransform-Classes>true</Can-Retransform-Classes>
                   </manifestEntries>
