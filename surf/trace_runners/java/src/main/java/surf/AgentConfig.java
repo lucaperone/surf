@@ -7,6 +7,7 @@ public class AgentConfig {
 
     private String outputFile = "java_trace.json";
     private String filtersFile = null;
+    private boolean debug = false; // New field
 
     public AgentConfig(String agentArgs) {
         if (agentArgs != null && !agentArgs.trim().isEmpty()) {
@@ -20,11 +21,12 @@ public class AgentConfig {
                         this.outputFile = value;
                     } else if ("filtersFile".equalsIgnoreCase(key) && !value.isEmpty()) {
                         this.filtersFile = value;
+                    } else if ("debug".equalsIgnoreCase(key)) {
+                        this.debug = "true".equalsIgnoreCase(value);
                     }
                 }
             }
         }
-        // Ensure default output file if not specified
         if (this.outputFile == null || this.outputFile.trim().isEmpty()) {
             this.outputFile = "java_trace.json";
         }
@@ -42,11 +44,16 @@ public class AgentConfig {
         return (this.filtersFile != null) ? Paths.get(this.filtersFile) : null;
     }
 
+    public boolean isDebug() {
+        return debug;
+    }
+
     @Override
     public String toString() {
         return "AgentConfig{" +
                 "outputFile='" + outputFile + '\'' +
                 ", filtersFile='" + filtersFile + '\'' +
+                ", debug=" + debug +
                 '}';
     }
 }

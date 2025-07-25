@@ -18,9 +18,11 @@ import java.util.regex.Pattern;
 
 public class JavassistTransformer implements ClassFileTransformer {
 
+  private final AgentConfig config;
   private final List<String> filters;
 
-  public JavassistTransformer(List<String> filters) {
+  public JavassistTransformer(AgentConfig config, List<String> filters) {
+    this.config = config;
     this.filters = filters;
   }
 
@@ -65,7 +67,7 @@ public class JavassistTransformer implements ClassFileTransformer {
     };
 
     if (filters.isEmpty()) {
-      return !isJdkClass; // Default behavior: Instrument non-JDK classes if no filters are provided
+      return !isJdkClass;
     }
 
     return filters.stream().anyMatch(classNameMatchesFilter);
@@ -73,7 +75,9 @@ public class JavassistTransformer implements ClassFileTransformer {
 
   private byte[] enhanceClass(String className, byte[] originalBytes)
       throws IOException, CannotCompileException, NotFoundException {
-    System.err.println("[JavassistTransformer] Instrumenting class: " + className);
+    if (config.isDebug()) {
+      System.err.println("[JavassistTransformer] Instrumenting class: " + className);
+    }
     ClassPool pool = ClassPool.getDefault();
     CtClass ctClass = pool.makeClass(new ByteArrayInputStream(originalBytes));
 
@@ -82,7 +86,6 @@ public class JavassistTransformer implements ClassFileTransformer {
     }
 
     for (CtBehavior behavior : ctClass.getDeclaredBehaviors()) {
-      // Filter out abstract methods, constructors, and static initializers
       if (!Modifier.isAbstract(behavior.getModifiers()) && !behavior.isEmpty()) {
         enhanceMethod(behavior);
       }
@@ -95,7 +98,6 @@ public class JavassistTransformer implements ClassFileTransformer {
     String methodName = method.getName();
     String signature = method.getSignature();
 
-    // Escape strings for insertion into Java code
     String escapedClassName = "\"" + className + "\"";
     String escapedMethodName = "\"" + methodName.replace("\"", "\\\"") + "\"";
     String escapedSignature = "\"" + signature.replace("\"", "\\\"") + "\"";
@@ -106,9 +108,10 @@ public class JavassistTransformer implements ClassFileTransformer {
     try {
       method.insertBefore(insertBeforeCode);
     } catch (CannotCompileException e) {
-      System.err.println(
-          "[JavassistTransformer] WARN: Cannot instrument method " + methodName + ". Reason: " + e.getMessage());
-      // This can happen for some complex methods or synthetics, often safe to ignore.
+      if (config.isDebug()) {
+        System.err.println("[JavassistTransformer] WARN: Cannot instrument method " + methodName + " in class "
+            + className + ". Reason: " + e.getMessage());
+      }
     }
   }
 }

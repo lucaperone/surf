@@ -20,7 +20,7 @@ public class FusionAgent {
 
     List<String> loadedFilters = loadFilters(config);
 
-    inst.addTransformer(new JavassistTransformer(loadedFilters));
+    inst.addTransformer(new JavassistTransformer(config, loadedFilters));
 
     Runtime.getRuntime().addShutdownHook(new Thread(() -> {
       System.err.println("[FusionAgent] JVM shutting down. Writing trace...");

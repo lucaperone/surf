@@ -31,6 +31,10 @@ class SimpleJavaAccessorConfig(ProprietaryConfig):
         description="Mode of operation. Currently only 'tests' is supported.",
         examples=["tests", "fuzz"],
     )
+    debug: bool = Field(
+        default=False,
+        description="Enable debug mode.",
+    )
     agent_jar_path: str = Field(..., description="Absolute path to the compiled Java TraceAgent JAR file.")
     test_command: List[str] = Field(
         ..., description="Command list to run the tests.", examples=[["mvn", "test"], ["./gradlew", "test"]]
@@ -117,6 +121,8 @@ class SimpleJavaAccessor(TraceAccessor):
         options = []
         options.append(f"outputFile={self.output_path}")
         options.append(f"filtersFile={self.filters_file}")
+        if self.config.debug:
+            options.append("debug=true")
 
         agent_string = f"-javaagent:{self.agent_path}"
         if options:
