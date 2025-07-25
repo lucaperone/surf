@@ -1,6 +1,6 @@
 import importlib
 import logging
-from typing import Any, Dict, List, Optional, Type, TypeVar
+from typing import List, Optional, Type, TypeVar
 
 import yaml
 from pydantic import BaseModel, Field, ValidationError
@@ -14,6 +14,8 @@ from surf.utils.typing import (
     FpmConfig,
     ImporterConfig,
     ProprietaryConfig,
+    RawBaseConfig,
+    RawConfigModel,
     SorterConfig,
     SurfModuleConfig,
     TaggerConfig,
@@ -32,22 +34,6 @@ class ConfigModel(BaseModel):
     filters: Optional[List[FilterConfig]] = Field(default=[], description="List of filter configurations.")
     sorter: Optional[SorterConfig] = Field(default=None, description="Sorter configuration.")
     exporters: Optional[List[ExporterConfig]] = Field(default=[], description="List of exporter configurations.")
-
-
-class RawBaseConfig(BaseModel):
-    module: str
-    config: Dict[str, Any] = {}
-    model_config = {"extra": "allow"}
-
-
-class RawConfigModel(BaseModel):
-    accessor: Optional[RawBaseConfig] = None
-    importer: RawBaseConfig
-    taggers: Optional[List[RawBaseConfig]] = []
-    fpm: Optional[List[RawBaseConfig]] = []
-    filters: Optional[List[RawBaseConfig]] = []
-    sorter: Optional[RawBaseConfig] = None
-    exporters: Optional[List[RawBaseConfig]] = []
 
 
 T = TypeVar("T", bound=SurfModuleConfig)

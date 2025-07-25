@@ -1,13 +1,29 @@
 import logging
 import re
 from pathlib import Path
-from typing import Any, Optional, TypedDict
+from typing import Any, Dict, List, Optional, TypedDict
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from surf.core.exceptions import ConfigError
 
 logger = logging.getLogger(__name__)
+
+
+class RawBaseConfig(BaseModel):
+    module: str
+    config: Dict[str, Any] = {}
+    model_config = {"extra": "allow"}
+
+
+class RawConfigModel(BaseModel):
+    accessor: Optional[RawBaseConfig] = None
+    importer: RawBaseConfig
+    taggers: Optional[List[RawBaseConfig]] = []
+    fpm: Optional[List[RawBaseConfig]] = []
+    filters: Optional[List[RawBaseConfig]] = []
+    sorter: Optional[RawBaseConfig] = None
+    exporters: Optional[List[RawBaseConfig]] = []
 
 
 class ProprietaryConfig(BaseModel):
@@ -84,6 +100,10 @@ class ExporterConfig(SurfModuleConfig):
 
 
 # == FPM types ==
+
+
+class ExtractorConfig(SurfModuleConfig):
+    pass
 
 
 class Filter(TypedDict):

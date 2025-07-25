@@ -1,53 +1,22 @@
 import json
 import logging
 import re
-from typing import Any, Dict, List, Literal, Optional, Set, cast
+from typing import Any, Dict, List, Literal, Optional, Set, Type, cast
 
 from llama_cpp import ChatCompletionRequestResponseFormat, Llama
-from pydantic import BaseModel, Field
+from pydantic import Field
 
 from surf.core.exceptions import ConfigError, SurfException
-from surf.fpm.caches.method_id_cache import MethodIdCache
+from surf.core.pipeline_proxy import PipelineProxy
+from surf.core.report import SurfWarning
+from surf.fpm.method_ids.cache import MethodIdCache
+from surf.fpm.method_ids.extractors.base import Extractor
+from surf.fpm.snyk_trace import get_warning_info
+from surf.utils.llm import ROLE, create_prompt
 from surf.utils.qol import clamp
-from surf.utils.typing import MethodID
+from surf.utils.typing import MethodID, ProprietaryConfig
 
 logger = logging.getLogger(__name__)
-
-ROLE = """
-You are a helpful assistant that outputs in JSON.
-You are an expert in Snyk Open-Source vulnerabilities.
-Your goal is to extract the method IDs from the description of a Snyk Open-Source vulnerability.
-Please format it as an array of JSON objects with three keys "module_name", "class_name", and "func_name", each filled with the correct value or left null.
-When possible extrapolate the full id of a method.
-Here is a short example:
-For the description: "Affected versions of this package are vulnerable to Regular Expression Denial of Service (ReDoS) via the `chars()` and `words()` methods in the `django.utils.text.Truncator` function."
-You need to answer with:
-
-```json
-[
-  {
-    "module_name": "django.utils.text",
-    "class_name": "Truncator",
-    "method_name": "chars"
-  },
-  {
-    "module_name": "django.utils.text",
-    "class_name": "Truncator",
-    "method_name": "words"
-  }
-]
-```
-
-If you're not sure of your answer, you can answer with "null".
-"""  # noqa: E501
-
-PROMPT = """
-Here is the description for the vulnerability{{package}}{{language}}, please extract the method IDs from it:
-
-```md
-{{description}}
-```
-"""  # noqa: E501
 
 RESPONSE_FORMAT: ChatCompletionRequestResponseFormat = {
     "type": "json_object",
@@ -66,15 +35,15 @@ RESPONSE_FORMAT: ChatCompletionRequestResponseFormat = {
 }
 
 
-class DescriptionExtractorConfig(BaseModel):
+class DescriptionLocalExtractorConfig(ProprietaryConfig):
     """
-    Configuration for the DescriptionExtractor.
+    Configuration for the DescriptionLocalExtractor.
     """
 
-    mode: Literal["local", "remote", "cache-only"] = Field(
-        default="local",
-        description="Operating mode for the trace analysis. 'local' uses a local model, "
-        "'remote' uses a remote API, and 'cache-only' uses cached results only.",
+    mode: Literal["llm", "cache-only"] = Field(
+        default="llm",
+        description="Operating mode for the trace analysis. 'llm' uses a local model,"
+        " 'cache-only' uses cached results only.",
     )
     max_retries: int = Field(default=3, description="Maximum number of retry attempts for failed operations.")
     temperature: float = Field(
@@ -103,26 +72,26 @@ class DescriptionExtractorConfig(BaseModel):
         description="Maximum top_k to use during retries. "
         "top_k will be increased during retries to introduce more diversity in responses.",
     )
-    local_model_path: Optional[str] = Field(
-        default=None, description="Path to the local model files if using 'local' mode."
-    )
-    remote_model_token: Optional[str] = Field(
-        default=None, description="Authentication token for the remote API if using 'remote' mode."
-    )
+    local_model_path: str = Field(default=..., description="Path to the local model files if using 'local' mode.")
     llama_config: Optional[Dict[str, Any]] = Field(
         default=None, description="Additional configuration parameters for the LLama model."
     )
 
 
-class DescriptionExtractor:
+class DescriptionLocalExtractor(Extractor):
     """
     Extracts Method IDs from a given description.
     """
 
     def __init__(
-        self, config: DescriptionExtractorConfig, cache: MethodIdCache, refresh_cache: bool, cache_empty: bool
+        self,
+        pipeline: PipelineProxy,
+        config: DescriptionLocalExtractorConfig,
+        cache: MethodIdCache,
+        refresh_cache: bool = False,
+        cache_empty: bool = True,
     ) -> None:
-        self.config: DescriptionExtractorConfig = config
+        self.config: DescriptionLocalExtractorConfig = config
         self.cache: MethodIdCache = cache
         self.refresh_cache: bool = refresh_cache
         self.cache_empty: bool = cache_empty
@@ -131,17 +100,11 @@ class DescriptionExtractor:
         self.run_cache: Set[str] = set()
 
     def _init_llm(self) -> None:
-        print(self.config.mode)
-        if self.config.mode == "local":
-            if not self.config.local_model_path:
-                raise ConfigError("Local model path is required for local mode.")
+        if self.config.mode == "llm":
             self.llm = Llama(
                 model_path=self.config.local_model_path,
                 **self.config.llama_config if self.config.llama_config else {},
             )
-        elif self.config.mode == "remote":
-            if not self.config.remote_model_token:
-                raise ConfigError("Remote model token is required for remote mode.")
         elif self.config.mode == "cache-only":
             pass
         else:
@@ -153,11 +116,14 @@ class DescriptionExtractor:
         if self.llm:
             self.llm.close()
 
-    def extract_method_ids(
-        self, id: str, description: str, package: Optional[str] = None, language: Optional[str] = None
-    ) -> List[MethodID]:
+    @staticmethod
+    def get_config_model() -> Type[ProprietaryConfig]:
+        return DescriptionLocalExtractorConfig
+
+    def extract(self, warning: SurfWarning) -> List[MethodID]:
         """Extracts method IDs from the description using the LLM."""
-        # TODO: extract this logic to a DescriptionMethodIDExtractor class
+        description, id, package, language = get_warning_info(warning)
+
         logger.debug(f"Extracting method IDs for '{id}'")
 
         if not self.refresh_cache or id in self.run_cache:
@@ -173,11 +139,7 @@ class DescriptionExtractor:
             if self.llm is None:
                 raise SurfException("Failed to initialize the LLM.")
 
-        prompt = (
-            PROMPT.replace("{{description}}", description)
-            .replace("{{package}}", f" affecting the package `{package}`" if package else "")
-            .replace("{{language}}", f" written in `{language}`" if language else "")
-        )
+        prompt = create_prompt(description, package, language)
 
         for attempt in range(self.config.max_retries):
             logger.debug(f"Attempt {attempt + 1}/{self.config.max_retries}")
