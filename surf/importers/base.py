@@ -5,7 +5,7 @@ from surf.accessors.base import Accessor
 from surf.core.module import SurfModule
 from surf.core.pipeline_proxy import PipelineProxy
 from surf.core.report import SurfReport
-from surf.utils.typing import ProprietaryConfig
+from surf.utils.typing import ImporterConfig, ProprietaryConfig, SurfModuleConfig
 
 
 class Importer(SurfModule):
@@ -16,8 +16,12 @@ class Importer(SurfModule):
         super().__init__(pipeline=pipeline, config=config)
 
     @staticmethod
+    def get_module_config() -> Type[SurfModuleConfig]:
+        return ImporterConfig
+
+    @staticmethod
     @abstractmethod
-    def get_config_model() -> Type[ProprietaryConfig]:
+    def get_proprietary_config() -> Type[ProprietaryConfig]:
         """Returns the importer's configuration model."""
 
     @abstractmethod

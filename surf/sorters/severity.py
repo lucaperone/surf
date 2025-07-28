@@ -26,7 +26,7 @@ class SeveritySorter(Sorter):
         super().__init__(pipeline=pipeline, config=config)
 
     @staticmethod
-    def get_config_model() -> Type[ProprietaryConfig]:
+    def get_proprietary_config() -> Type[ProprietaryConfig]:
         return SeveritySorterConfig
 
     def sort_key(self, warning: SurfWarning) -> int:

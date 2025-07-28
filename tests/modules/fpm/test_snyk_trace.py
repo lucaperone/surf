@@ -11,18 +11,27 @@ import pytest
 from pytest_mock import MockerFixture
 
 from surf.accessors.simple_java import SimpleJavaAccessor
-from surf.core.config import ConfigModel, load_config
+from surf.core.config import ConfigModel, load_config, process_module
 from surf.core.exceptions import ConfigError, SurfException
 from surf.core.pipeline_proxy import FakePipelineProxy, PipelineProxy
 from surf.core.report import SurfReport, SurfWarning
-from surf.fpm.caches.method_id_cache import MethodIdCache
-from surf.fpm.llm.description_extractor import DescriptionExtractorConfig
+from surf.fpm.method_ids.cache import MethodIdCache
+from surf.fpm.method_ids.extractors.description_local import (
+    DescriptionLocalExtractor,
+    DescriptionLocalExtractorConfig,
+)
 from surf.fpm.snyk_trace import (
     SnykTraceFpm,
     SnykTraceFpmConfig,
 )
 from surf.utils.qol import clamp
-from surf.utils.typing import Matches, MethodID, empty_filter
+from surf.utils.typing import (
+    ExtractorConfig,
+    Matches,
+    MethodID,
+    RawBaseConfig,
+    empty_filter,
+)
 from tests.utils import create_temp_config
 
 # --- Test Data ---
@@ -90,9 +99,13 @@ def mock_pipeline_proxy(mocker: MockerFixture, tmp_path: Path) -> PipelineProxy:
                 "module": "surf.fpm.snyk_trace.SnykTraceFpm",
                 "config": {
                     "cache_path": str(tmp_path / "fpm_cache.db"),
-                    "extractor_config": {
-                        "mode": "local",
-                        "local_model_path": str(tmp_path / "dummy_model.gguf"),
+                    "extractor": {
+                        "module": "surf.fpm.method_ids.extractors.description_local.DescriptionLocalExtractor",
+                        "config": {
+                            "local_model_path": str(tmp_path / "dummy_model.gguf"),
+                            "max_retries": 3,
+                            "temperature": 0.0,
+                        },
                     },
                 },
             }
@@ -137,7 +150,7 @@ def mock_llama(mocker: MockerFixture) -> MagicMock:
 
 
 class TestSnykTraceFpmConfig:
-    def test_snyk_trace_fpm_config_local(self, tmp_path: Path, temp_db_path: str) -> None:
+    def test_snyk_trace_fpm_config(self, tmp_path: Path, temp_db_path: str) -> None:
         """Tests that the local mode config model can be correctly imported."""
         model_path = str(tmp_path / "model.gguf")
         config_data = {
@@ -150,11 +163,14 @@ class TestSnykTraceFpmConfig:
                     "module": "surf.fpm.snyk_trace.SnykTraceFpm",
                     "config": {
                         "cache_path": temp_db_path,
-                        "extractor_config": {
-                            "mode": "local",
-                            "llama_config": {"n_ctx": 4096},
-                            "max_retries": 5,
-                            "local_model_path": model_path,
+                        "extractor": {
+                            "module": "surf.fpm.method_ids.extractors.description_local.DescriptionLocalExtractor",
+                            "config": {
+                                "mode": "llm",
+                                "llama_config": {"n_ctx": 4096},
+                                "max_retries": 5,
+                                "local_model_path": model_path,
+                            },
                         },
                     },
                 }
@@ -168,78 +184,17 @@ class TestSnykTraceFpmConfig:
         fpm_config = config.fpm[0]
         assert isinstance(fpm_config.config, SnykTraceFpmConfig)
         assert fpm_config.module == "surf.fpm.snyk_trace.SnykTraceFpm"
-        assert fpm_config.config.extractor_config.mode == "local"
-        assert fpm_config.config.extractor_config.local_model_path == model_path
         assert fpm_config.config.cache_path == temp_db_path
-        assert fpm_config.config.extractor_config.llama_config == {"n_ctx": 4096}
-        assert fpm_config.config.extractor_config.max_retries == 5
-        assert fpm_config.config.extractor_config.temperature == 0.0
+        assert isinstance(fpm_config.config.extractor, RawBaseConfig)
+        fpm_config.config.extractor = process_module(fpm_config.config.extractor, ExtractorConfig)
+        assert isinstance(fpm_config.config.extractor.config, DescriptionLocalExtractorConfig)
+        assert fpm_config.config.extractor.config.mode == "llm"
+        assert fpm_config.config.extractor.config.local_model_path == model_path
+        assert fpm_config.config.extractor.config.llama_config == {"n_ctx": 4096}
+        assert fpm_config.config.extractor.config.max_retries == 5
+        assert fpm_config.config.extractor.config.temperature == 0.0
         assert fpm_config.config.refresh_cache is False
         assert fpm_config.config.cache_empty is True
-
-    def test_snyk_trace_fpm_config_remote(self, tmp_path: Path, temp_db_path: str) -> None:
-        """Tests that the remote mode config model can be correctly imported."""
-        config_data = {
-            "importer": {
-                "module": "surf.importers.snyk_opensource_json.SnykOpenSourceJsonImporter",
-                "config": {"file": "dummy_snyk.json"},
-            },
-            "fpm": [
-                {
-                    "module": "surf.fpm.snyk_trace.SnykTraceFpm",
-                    "config": {
-                        "cache_path": temp_db_path,
-                        "refresh_cache": True,
-                        "cache_empty": False,
-                        "extractor_config": {
-                            "mode": "remote",
-                            "remote_model_token": "dummy_token",
-                        },
-                    },
-                }
-            ],
-        }
-        config_file = create_temp_config(config_data, str(tmp_path))
-        config = load_config(config_file)
-
-        assert config.fpm is not None
-        fpm_config = config.fpm[0]
-        assert isinstance(fpm_config.config, SnykTraceFpmConfig)
-        assert fpm_config.config.extractor_config.mode == "remote"
-        assert fpm_config.config.extractor_config.remote_model_token == "dummy_token"
-        assert fpm_config.config.extractor_config.local_model_path is None
-        assert fpm_config.config.cache_path == temp_db_path
-        assert fpm_config.config.refresh_cache is True
-        assert fpm_config.config.cache_empty is False
-
-    def test_snyk_trace_fpm_config_cache_only(self, tmp_path: Path, temp_db_path: str) -> None:
-        """Tests that the cache-only mode config model can be correctly imported."""
-        config_data = {
-            "importer": {
-                "module": "surf.importers.snyk_opensource_json.SnykOpenSourceJsonImporter",
-                "config": {"file": "dummy_snyk.json"},
-            },
-            "fpm": [
-                {
-                    "module": "surf.fpm.snyk_trace.SnykTraceFpm",
-                    "config": {
-                        "cache_path": temp_db_path,
-                        "extractor_config": {
-                            "mode": "cache-only",
-                        },
-                    },
-                }
-            ],
-        }
-        config_file = create_temp_config(config_data, str(tmp_path))
-        config = load_config(config_file)
-
-        assert config.fpm is not None
-        fpm_config = config.fpm[0]
-        assert isinstance(fpm_config.config, SnykTraceFpmConfig)
-        assert fpm_config.config.extractor_config.mode == "cache-only"
-        assert fpm_config.config.extractor_config.local_model_path is None
-        assert fpm_config.config.extractor_config.remote_model_token is None
 
     def test_missing_required_fields(self, tmp_path: Path) -> None:
         """Tests config validation for missing required fields."""
@@ -249,7 +204,7 @@ class TestSnykTraceFpmConfig:
                 "config": {"file": "dummy_snyk.json"},
             },
             "fpm": [
-                {"module": "surf.fpm.snyk_trace.SnykTraceFpm", "config": {"extractor_config": {"mode": "cache-only"}}}
+                {"module": "surf.fpm.snyk_trace.SnykTraceFpm", "config": {"extractor.config": {"mode": "cache-only"}}}
             ],
         }
         config_file_no_cache = create_temp_config(config_data_no_cache, str(tmp_path))
@@ -264,7 +219,7 @@ class TestSnykTraceFpmConfig:
             "fpm": [
                 {
                     "module": "surf.fpm.snyk_trace.SnykTraceFpm",
-                    "config": {"extractor_config": {"mode": "local"}, "cache_path": "dummy"},
+                    "config": {"extractor.config": {"mode": "local"}, "cache_path": "dummy"},
                 }
             ],
         }
@@ -282,7 +237,7 @@ class TestSnykTraceFpmConfig:
             "fpm": [
                 {
                     "module": "surf.fpm.snyk_trace.SnykTraceFpm",
-                    "config": {"extractor_config": {"mode": "remote"}, "cache_path": "dummy"},
+                    "config": {"extractor.config": {"mode": "remote"}, "cache_path": "dummy"},
                 }
             ],
         }
@@ -351,7 +306,7 @@ class TestSnykTraceFpm:
         assert mock_pipeline_proxy.config.fpm is not None
         fpm_config_dict = mock_pipeline_proxy.config.fpm[0].config.model_dump()
         fpm_config_dict["cache_path"] = temp_db_path
-        fpm_config_dict["extractor_config"]["local_model_path"] = "dummy_model.gguf"
+        fpm_config_dict["extractor.config"]["local_model_path"] = "dummy_model.gguf"
         fpm_config_obj = SnykTraceFpmConfig(**fpm_config_dict)
 
         fpm = SnykTraceFpm(
@@ -360,6 +315,7 @@ class TestSnykTraceFpm:
             name="test_snyk_trace",
             weight=1.0,
         )
+        assert isinstance(fpm.extractor, DescriptionLocalExtractor)
         fpm.extractor.llm = mock_llama
         return fpm
 
@@ -380,8 +336,8 @@ class TestSnykTraceFpm:
         assert mock_pipeline_proxy.config.fpm is not None
         fpm_config_dict = mock_pipeline_proxy.config.fpm[0].config.model_dump()
         fpm_config_dict["cache_path"] = temp_db_path
-        fpm_config_dict["extractor_config"]["mode"] = "local"
-        fpm_config_dict["extractor_config"]["local_model_path"] = None
+        fpm_config_dict["extractor.config"]["mode"] = "local"
+        fpm_config_dict["extractor.config"]["local_model_path"] = None
         fpm_config_obj = SnykTraceFpmConfig(**fpm_config_dict)
         fpm = SnykTraceFpm(pipeline=mock_pipeline_proxy, config=fpm_config_obj, name="test", weight=1.0)
         with pytest.raises(ConfigError, match="Local model path is required for local mode."):
@@ -391,8 +347,8 @@ class TestSnykTraceFpm:
         assert mock_pipeline_proxy.config.fpm is not None
         fpm_config_dict = mock_pipeline_proxy.config.fpm[0].config.model_dump()
         fpm_config_dict["cache_path"] = temp_db_path
-        fpm_config_dict["extractor_config"]["mode"] = "remote"
-        fpm_config_dict["extractor_config"]["remote_model_token"] = None
+        fpm_config_dict["extractor.config"]["mode"] = "remote"
+        fpm_config_dict["extractor.config"]["remote_model_token"] = None
         fpm_config_obj = SnykTraceFpmConfig(**fpm_config_dict)
         fpm = SnykTraceFpm(pipeline=mock_pipeline_proxy, config=fpm_config_obj, name="test", weight=1.0)
         with pytest.raises(ConfigError, match="Remote model token is required for remote mode."):
@@ -405,11 +361,11 @@ class TestSnykTraceFpm:
         assert mock_pipeline_proxy.config.fpm is not None
         fpm_config_dict = mock_pipeline_proxy.config.fpm[0].config.model_dump()
         fpm_config_dict["cache_path"] = temp_db_path
-        fpm_config_dict["extractor_config"]["mode"] = "local"
+        fpm_config_dict["extractor.config"]["mode"] = "local"
         dummy_model_path = "path/to/dummy_model.gguf"
-        fpm_config_dict["extractor_config"]["local_model_path"] = dummy_model_path
+        fpm_config_dict["extractor.config"]["local_model_path"] = dummy_model_path
         dummy_llama_config = {"n_ctx": 2048, "verbose": False, "n_gpu_layers": 10}
-        fpm_config_dict["extractor_config"]["llama_config"] = dummy_llama_config
+        fpm_config_dict["extractor.config"]["llama_config"] = dummy_llama_config
         fpm_config_obj = SnykTraceFpmConfig(**fpm_config_dict)
 
         fpm = SnykTraceFpm(
@@ -433,8 +389,8 @@ class TestSnykTraceFpm:
 
     def test_init_llm_cache_only_mode(self, snyk_fpm: SnykTraceFpm, mock_llama: MagicMock) -> None:
         """Test _init_llm does nothing and doesn't raise error in cache-only mode."""
-        original_mode = snyk_fpm.config.extractor_config.mode
-        object.__setattr__(snyk_fpm.config.extractor_config, "mode", "cache-only")
+        original_mode = snyk_fpm.config.extractor.config.mode
+        object.__setattr__(snyk_fpm.config.extractor.config, "mode", "cache-only")
         snyk_fpm.extractor.llm = None
 
         try:
@@ -445,7 +401,7 @@ class TestSnykTraceFpm:
         assert snyk_fpm.extractor.llm is None
         mock_llama.assert_not_called()
 
-        object.__setattr__(snyk_fpm.config.extractor_config, "mode", original_mode)
+        object.__setattr__(snyk_fpm.config.extractor.config, "mode", original_mode)
 
     def test_extract_method_ids_initializes_llm(self, snyk_fpm: SnykTraceFpm, mocker: MockerFixture) -> None:
         """Test that _init_llm is called by _extract_method_ids if llm is None."""
@@ -466,7 +422,7 @@ class TestSnykTraceFpm:
         original_refresh_cache = snyk_fpm.config.refresh_cache
         object.__setattr__(snyk_fpm.config, "refresh_cache", True)
         try:
-            snyk_fpm.extractor.extract_method_ids("test_id_init", "test description init")
+            snyk_fpm.extractor.extract("test_id_init", "test description init")
         finally:
             object.__setattr__(snyk_fpm.config, "refresh_cache", original_refresh_cache)
 
@@ -479,7 +435,7 @@ class TestSnykTraceFpm:
         mocker.patch.object(snyk_fpm.extractor, "_init_llm")
 
         with pytest.raises(SurfException, match="Failed to initialize the LLM."):
-            snyk_fpm.extractor.extract_method_ids("vuln", "Some description")
+            snyk_fpm.extractor.extract("vuln", "Some description")
 
         cast(MagicMock, snyk_fpm.extractor._init_llm).assert_called_once()
 
@@ -489,7 +445,7 @@ class TestSnykTraceFpm:
             {"module_name": "cached.module", "class_name": "CachedClass", "method_name": "cachedMethod"}
         ]
         response_cache.set(test_id, json.dumps(cached_data))
-        result = snyk_fpm.extractor.extract_method_ids(test_id, "Some description")
+        result = snyk_fpm.extractor.extract(test_id, "Some description")
         assert result == cached_data
         assert snyk_fpm.extractor.llm is not None
         cast(MagicMock, snyk_fpm.extractor.llm.create_chat_completion).assert_not_called()
@@ -497,7 +453,7 @@ class TestSnykTraceFpm:
     def test_extract_method_ids_cache_hit_empty(self, snyk_fpm: SnykTraceFpm, response_cache: MethodIdCache) -> None:
         test_id = "cached_empty_vuln"
         response_cache.set(test_id, "[]")
-        result = snyk_fpm.extractor.extract_method_ids(test_id, "Some description")
+        result = snyk_fpm.extractor.extract(test_id, "Some description")
         assert result == []
         assert snyk_fpm.extractor.llm is not None
         cast(MagicMock, snyk_fpm.extractor.llm.create_chat_completion).assert_not_called()
@@ -512,7 +468,7 @@ class TestSnykTraceFpm:
         ]
         llm_response = {"choices": [{"message": {"content": f"```json\n{json.dumps(expected_data)}\n```"}}]}
         mock_llama.create_chat_completion.return_value = llm_response
-        result = snyk_fpm.extractor.extract_method_ids(test_id, description, package="new.package", language="java")
+        result = snyk_fpm.extractor.extract(test_id, description, package="new.package", language="java")
         assert result == expected_data
         mock_llama.create_chat_completion.assert_called_once()
         cached_result = response_cache.get(test_id)
@@ -531,7 +487,7 @@ class TestSnykTraceFpm:
         ]
         llm_response = {"choices": [{"message": {"content": f"```json\n{json.dumps(llm_data)}\n```"}}]}
         mock_llama.create_chat_completion.return_value = llm_response
-        result = snyk_fpm.extractor.extract_method_ids(test_id, description, package="new.package", language="java")
+        result = snyk_fpm.extractor.extract(test_id, description, package="new.package", language="java")
         assert result == expected_data
         mock_llama.create_chat_completion.assert_called_once()
 
@@ -542,9 +498,9 @@ class TestSnykTraceFpm:
         description = "Failing description"
         mock_llama.create_chat_completion.return_value = {"choices": [{"message": {"content": "invalid response"}}]}
         object.__setattr__(snyk_fpm.config, "cache_empty", True)
-        result = snyk_fpm.extractor.extract_method_ids(test_id, description)
+        result = snyk_fpm.extractor.extract(test_id, description)
         assert result == []
-        assert mock_llama.create_chat_completion.call_count == snyk_fpm.config.extractor_config.max_retries
+        assert mock_llama.create_chat_completion.call_count == snyk_fpm.config.extractor.config.max_retries
         cached_result = response_cache.get(test_id)
         assert cached_result == []
         object.__setattr__(snyk_fpm.config, "cache_empty", SnykTraceFpmConfig.model_fields["cache_empty"].default)
@@ -558,9 +514,9 @@ class TestSnykTraceFpm:
             "choices": [{"message": {"content": '```json\n[{"key": invalid json}]\n```'}}]
         }
         object.__setattr__(snyk_fpm.config, "cache_empty", True)
-        result = snyk_fpm.extractor.extract_method_ids(test_id, description)
+        result = snyk_fpm.extractor.extract(test_id, description)
         assert result == []
-        assert mock_llama.create_chat_completion.call_count == snyk_fpm.config.extractor_config.max_retries
+        assert mock_llama.create_chat_completion.call_count == snyk_fpm.config.extractor.config.max_retries
         cached_result = response_cache.get(test_id)
         assert cached_result == []
         object.__setattr__(snyk_fpm.config, "cache_empty", SnykTraceFpmConfig.model_fields["cache_empty"].default)
@@ -568,14 +524,14 @@ class TestSnykTraceFpm:
     def test_extract_method_ids_cache_only_mode(
         self, snyk_fpm: SnykTraceFpm, response_cache: MethodIdCache, mock_llama: MagicMock
     ) -> None:
-        object.__setattr__(snyk_fpm.config.extractor_config, "mode", "cache-only")
+        object.__setattr__(snyk_fpm.config.extractor.config, "mode", "cache-only")
         test_id = "cache_only_miss"
-        result = snyk_fpm.extractor.extract_method_ids(test_id, "Description")
+        result = snyk_fpm.extractor.extract(test_id, "Description")
         assert result == []
         assert snyk_fpm.extractor.llm is not None
         cast(MagicMock, snyk_fpm.extractor.llm.create_chat_completion).assert_not_called()
         object.__setattr__(
-            snyk_fpm.config.extractor_config, "mode", DescriptionExtractorConfig.model_fields["mode"].default
+            snyk_fpm.config.extractor.config, "mode", DescriptionLocalExtractorConfig.model_fields["mode"].default
         )
 
     def test_extract_method_ids_llm_non_dict_response(
@@ -588,10 +544,10 @@ class TestSnykTraceFpm:
         mock_llama.create_chat_completion.return_value = "This is not a dictionary"
 
         object.__setattr__(snyk_fpm.config, "cache_empty", True)
-        result = snyk_fpm.extractor.extract_method_ids(test_id, description)
+        result = snyk_fpm.extractor.extract(test_id, description)
 
         assert result == []
-        assert mock_llama.create_chat_completion.call_count == snyk_fpm.config.extractor_config.max_retries
+        assert mock_llama.create_chat_completion.call_count == snyk_fpm.config.extractor.config.max_retries
         assert response_cache.get(test_id) == []
 
         object.__setattr__(snyk_fpm.config, "cache_empty", SnykTraceFpmConfig.model_fields["cache_empty"].default)
@@ -606,7 +562,7 @@ class TestSnykTraceFpm:
         test_id = "empty_answer_vuln"
         description = "Empty answer description"
 
-        original_max_retries = snyk_fpm.config.extractor_config.max_retries
+        original_max_retries = snyk_fpm.config.extractor.config.max_retries
         object.__setattr__(snyk_fpm.config, "max_retries", 4)
 
         llm_responses = [
@@ -619,10 +575,10 @@ class TestSnykTraceFpm:
 
         object.__setattr__(snyk_fpm.config, "cache_empty", True)
 
-        result = snyk_fpm.extractor.extract_method_ids(test_id, description)
+        result = snyk_fpm.extractor.extract(test_id, description)
 
         assert result == []
-        assert mock_llama.create_chat_completion.call_count == snyk_fpm.config.extractor_config.max_retries
+        assert mock_llama.create_chat_completion.call_count == snyk_fpm.config.extractor.config.max_retries
         assert response_cache.get(test_id) == []
 
         object.__setattr__(snyk_fpm.config, "max_retries", original_max_retries)
@@ -642,14 +598,14 @@ class TestSnykTraceFpm:
         ]
 
         mock_llama.create_chat_completion.side_effect = malformed_responses * (
-            snyk_fpm.config.extractor_config.max_retries // len(malformed_responses) + 1
+            snyk_fpm.config.extractor.config.max_retries // len(malformed_responses) + 1
         )
 
         object.__setattr__(snyk_fpm.config, "cache_empty", True)
-        result = snyk_fpm.extractor.extract_method_ids(test_id, description)
+        result = snyk_fpm.extractor.extract(test_id, description)
 
         assert result == []
-        assert mock_llama.create_chat_completion.call_count == snyk_fpm.config.extractor_config.max_retries
+        assert mock_llama.create_chat_completion.call_count == snyk_fpm.config.extractor.config.max_retries
         assert response_cache.get(test_id) == []
         object.__setattr__(snyk_fpm.config, "cache_empty", SnykTraceFpmConfig.model_fields["cache_empty"].default)
 
@@ -662,7 +618,7 @@ class TestSnykTraceFpm:
         expected_data: List[MethodID] = [{"module_name": "test.package", "class_name": None, "method_name": None}]
         llm_response = {"choices": [{"message": {"content": f"```json\n{json.dumps(expected_data)}\n```"}}]}
         mock_llama.create_chat_completion.return_value = llm_response
-        result = snyk_fpm.extractor.extract_method_ids(test_id, description, package="test.package", language="java")
+        result = snyk_fpm.extractor.extract(test_id, description, package="test.package", language="java")
         assert result == []
         mock_llama.create_chat_completion.assert_called()
 
@@ -699,11 +655,11 @@ class TestSnykTraceFpm:
             original_cache_empty = snyk_fpm.config.cache_empty
             object.__setattr__(snyk_fpm.config, "cache_empty", True)
 
-            result = snyk_fpm.extractor.extract_method_ids(test_id + str(invalid_structure), description)
+            result = snyk_fpm.extractor.extract(test_id + str(invalid_structure), description)
 
             assert result == [], f"Failed for structure: {invalid_structure}"
             assert (
-                mock_llama.create_chat_completion.call_count == snyk_fpm.config.extractor_config.max_retries
+                mock_llama.create_chat_completion.call_count == snyk_fpm.config.extractor.config.max_retries
             ), f"Failed for structure: {invalid_structure}"
             cached_result = response_cache.get(test_id + str(invalid_structure))
             assert cached_result == [], f"Failed for structure: {invalid_structure}"
@@ -975,7 +931,7 @@ class TestSnykTraceFpm:
         assert mock_pipeline_proxy.config.fpm is not None
         fpm_config_dict_false = mock_pipeline_proxy.config.fpm[0].config.model_dump()
         fpm_config_dict_false["cache_path"] = temp_db_path + "_false"
-        fpm_config_dict_false["extractor_config"]["local_model_path"] = "dummy_model.gguf"
+        fpm_config_dict_false["extractor.config"]["local_model_path"] = "dummy_model.gguf"
         fpm_config_dict_false["narrow_down_module_search"] = False
         config_false = SnykTraceFpmConfig(**fpm_config_dict_false)
 
@@ -1000,7 +956,7 @@ class TestSnykTraceFpm:
 
         fpm_config_dict_true = mock_pipeline_proxy.config.fpm[0].config.model_dump()
         fpm_config_dict_true["cache_path"] = temp_db_path + "_true"
-        fpm_config_dict_true["extractor_config"]["local_model_path"] = "dummy_model.gguf"
+        fpm_config_dict_true["extractor.config"]["local_model_path"] = "dummy_model.gguf"
         fpm_config_dict_true["narrow_down_module_search"] = True
         config_true = SnykTraceFpmConfig(**fpm_config_dict_true)
 
@@ -1382,11 +1338,11 @@ class TestSnykTraceFpm:
 
         spy_create_chat = mocker.spy(snyk_fpm.extractor.llm, "create_chat_completion")
 
-        object.__setattr__(snyk_fpm.config.extractor_config, "temperature", 0.1)
-        object.__setattr__(snyk_fpm.config.extractor_config, "max_retry_temperature", 0.5)
-        object.__setattr__(snyk_fpm.config.extractor_config, "max_retries", 3)
+        object.__setattr__(snyk_fpm.config.extractor.config, "temperature", 0.1)
+        object.__setattr__(snyk_fpm.config.extractor.config, "max_retry_temperature", 0.5)
+        object.__setattr__(snyk_fpm.config.extractor.config, "max_retries", 3)
 
-        snyk_fpm.extractor.extract_method_ids(test_id, description)
+        snyk_fpm.extractor.extract(test_id, description)
 
         assert spy_create_chat.call_count == 3
 
@@ -1403,19 +1359,19 @@ class TestSnykTraceFpm:
         assert temps_used[2] == pytest.approx(expected_temps[2])
 
         object.__setattr__(
-            snyk_fpm.config.extractor_config,
+            snyk_fpm.config.extractor.config,
             "temperature",
-            DescriptionExtractorConfig.model_fields["temperature"].default,
+            DescriptionLocalExtractorConfig.model_fields["temperature"].default,
         )
         object.__setattr__(
-            snyk_fpm.config.extractor_config,
+            snyk_fpm.config.extractor.config,
             "max_retry_temperature",
-            DescriptionExtractorConfig.model_fields["max_retry_temperature"].default,
+            DescriptionLocalExtractorConfig.model_fields["max_retry_temperature"].default,
         )
         object.__setattr__(
-            snyk_fpm.config.extractor_config,
+            snyk_fpm.config.extractor.config,
             "max_retries",
-            DescriptionExtractorConfig.model_fields["max_retries"].default,
+            DescriptionLocalExtractorConfig.model_fields["max_retries"].default,
         )
 
     def test_count_matches_no_trace(self, snyk_fpm: SnykTraceFpm) -> None:

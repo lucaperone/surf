@@ -18,5 +18,5 @@ class FileSystemAccessor(Accessor):
         super().__init__(pipeline=pipeline, config=config, target_app_path=target_app_path)
 
     @staticmethod
-    def get_config_model() -> Type[ProprietaryConfig]:
+    def get_proprietary_config() -> Type[ProprietaryConfig]:
         return FileSystemAccessorConfig

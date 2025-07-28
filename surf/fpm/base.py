@@ -4,7 +4,7 @@ from typing import Optional, Type
 from surf.core.module import SurfModule
 from surf.core.pipeline_proxy import PipelineProxy
 from surf.core.report import SurfWarning
-from surf.utils.typing import ProprietaryConfig
+from surf.utils.typing import FpmConfig, ProprietaryConfig, SurfModuleConfig
 
 
 class FPM(SurfModule):
@@ -19,8 +19,12 @@ class FPM(SurfModule):
         self.weight = weight
 
     @staticmethod
+    def get_module_config() -> Type[SurfModuleConfig]:
+        return FpmConfig
+
+    @staticmethod
     @abstractmethod
-    def get_config_model() -> Type[ProprietaryConfig]:
+    def get_proprietary_config() -> Type[ProprietaryConfig]:
         """Returns the FPM module's configuration model."""
 
     @abstractmethod

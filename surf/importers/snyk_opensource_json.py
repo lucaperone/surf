@@ -31,7 +31,7 @@ class SnykOpenSourceJsonImporter(Importer):
         super().__init__(pipeline=pipeline, config=config)
 
     @staticmethod
-    def get_config_model() -> Type[ProprietaryConfig]:
+    def get_proprietary_config() -> Type[ProprietaryConfig]:
         return SnykOpenSourceJsonImporterConfig
 
     def import_report(self, accessor: Optional[Accessor] = None) -> SurfReport:

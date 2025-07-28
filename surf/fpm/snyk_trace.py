@@ -1,5 +1,3 @@
-import hashlib
-import importlib
 import json
 import logging
 import math
@@ -11,54 +9,31 @@ from typing import (
     Literal,
     Optional,
     Set,
-    Tuple,
     Type,
 )
 
 from pydantic import Field
 
 from surf.accessors.trace import TraceAccessor
-from surf.core.config import process_module
 from surf.core.exceptions import ConfigError, SurfException
 from surf.core.pipeline_proxy import PipelineProxy
 from surf.core.report import SurfWarning
 from surf.fpm.base import FPM
-from surf.fpm.method_ids.cache import MethodIdCache
 from surf.fpm.method_ids.extractors.base import Extractor
+from surf.utils.modules import init_module
 from surf.utils.qol import clamp
 from surf.utils.regex import get_effective_prefixes, is_covered
+from surf.utils.snyk import get_warning_info
 from surf.utils.typing import (
     ExtractorConfig,
     Filter,
     Matches,
     MethodID,
     ProprietaryConfig,
-    RawBaseConfig,
     empty_filter,
 )
 
 logger = logging.getLogger(__name__)
-
-
-def get_warning_info(warning: SurfWarning) -> Tuple[str, str, str, Optional[str]]:
-    """
-    Extracts warning information for method ID extraction.
-
-    Args:
-        warning (SurfWarning): The warning to extract information from.
-
-    Returns:
-        tuple: A tuple containing the warning description, vulnerability ID, package name, and language.
-    """
-    description: Optional[str] = warning.description.split("\n## Remediation")[0]
-    if not description:
-        return "", "", "", None
-
-    id: str = warning.extra.get("vuln_id_from_tool", hashlib.sha256(description.encode()).hexdigest())
-    language: Optional[str] = warning.extra.get("language")
-    package: str = warning.extra.get("packageName", "").split(":")[0]
-
-    return description, id, package, language
 
 
 class SnykTraceFpmConfig(ProprietaryConfig):
@@ -68,14 +43,11 @@ class SnykTraceFpmConfig(ProprietaryConfig):
         default=True,
         description="Whether to narrow down the search pattern when a module is a submodule of the package.",
     )
-    cache_path: str = Field(..., description="Path to store cached results from previous analyses.")
-    refresh_cache: Optional[bool] = Field(default=False, description="Whether to force refresh of cached results.")
-    cache_empty: Optional[bool] = Field(default=True, description="Whether to cache empty results after analysis.")
     cache_snyk_functions: Optional[bool] = Field(
         default=True,
         description="Whether to cache the Snyk functions found in the warning.",
     )
-    extractor: RawBaseConfig = Field(
+    extractor: ExtractorConfig = Field(
         ...,
         description="Configuration for the extractor.",
     )
@@ -85,12 +57,10 @@ class SnykTraceFpm(FPM):
     """Scores warnings."""
 
     config: SnykTraceFpmConfig
-    cache: MethodIdCache
     trace: Optional[List[str]]
     filters: Optional[Dict[uuid.UUID, List[Filter]]]
     trace_filters: Set[str]
     method_ids: Optional[Dict[uuid.UUID, List[MethodID]]]
-    run_cache: Set[str]
     n_effective_filters: int
     accessor: TraceAccessor
     extractor: Extractor
@@ -98,31 +68,20 @@ class SnykTraceFpm(FPM):
     def __init__(self, pipeline: PipelineProxy, config: SnykTraceFpmConfig, name: str, weight: float) -> None:
         super().__init__(pipeline=pipeline, config=config, name=name, weight=weight)
 
-        self.cache: MethodIdCache = MethodIdCache(self.config.cache_path)
         self.trace = None
         self.filters = None
         self.trace_filters = set()
         self.method_ids = None
-        self.run_cache = set()
         self.n_effective_filters = 0
 
-        module_name, class_name = self.config.extractor.module.rsplit(".", 1)
-        module = importlib.import_module(module_name)
-        extractor_class: Type[Extractor] = getattr(module, class_name)
-        self.extractor: Extractor = extractor_class(
-            pipeline=pipeline,
-            config=process_module(self.config.extractor, ExtractorConfig).config,
-            cache=self.cache,
-            refresh_cache=bool(self.config.refresh_cache),
-            cache_empty=bool(self.config.cache_empty),
-        )
+        self.extractor = init_module(Extractor, pipeline, self.config.extractor)
 
         if pipeline.accessor is None or not isinstance(pipeline.accessor, TraceAccessor):
             raise ConfigError(f"'{pipeline.accessor.__class__.__name__}' does not support trace running.")
         self.accessor = pipeline.accessor
 
     @staticmethod
-    def get_config_model() -> Type[ProprietaryConfig]:
+    def get_proprietary_config() -> Type[ProprietaryConfig]:
         return SnykTraceFpmConfig
 
     def predict(self, warning: SurfWarning) -> Optional[float]:
@@ -204,7 +163,7 @@ class SnykTraceFpm(FPM):
         self.method_ids = {} if self.method_ids is None else self.method_ids
         for warning in self.pipeline.report.warnings:
 
-            description, id, package, language = get_warning_info(warning)
+            description, id, _package, _language = get_warning_info(warning)
             if not description:
                 self.method_ids[warning.unique_id] = []
                 continue
@@ -220,8 +179,8 @@ class SnykTraceFpm(FPM):
                         for func in warning.extra["functions_new"]
                     ]
                     logger.debug(f"Snyk functions_new found: {self.method_ids[warning.unique_id]}")
-                    if self.config.cache_snyk_functions:
-                        self.cache.set(id, json.dumps(self.method_ids[warning.unique_id]))
+                    if self.extractor.cache is not None and self.config.cache_snyk_functions:
+                        self.extractor.cache.set(id, json.dumps(self.method_ids[warning.unique_id]))
                     continue
                 if warning.extra.get("functions"):
                     self.method_ids[warning.unique_id] = [
@@ -233,8 +192,8 @@ class SnykTraceFpm(FPM):
                         for func in warning.extra["functions"]
                     ]
                     logger.debug(f"Snyk functions found: {self.method_ids[warning.unique_id]}")
-                    if self.config.cache_snyk_functions:
-                        self.cache.set(id, json.dumps(self.method_ids[warning.unique_id]))
+                    if self.extractor.cache is not None and self.config.cache_snyk_functions:
+                        self.extractor.cache.set(id, json.dumps(self.method_ids[warning.unique_id]))
                     continue
             except KeyError:
                 logger.debug("No functions found in Snyk warning.")
@@ -242,8 +201,8 @@ class SnykTraceFpm(FPM):
             self.method_ids[warning.unique_id] = self.extractor.extract(
                 warning=warning,
             )
-        if self.cache:
-            self.cache.close()
+        if self.extractor is not None:
+            del self.extractor
 
     def _compute_filters(self) -> None:
         """Computes the filters based on the pipeline and config."""

@@ -1,19 +1,17 @@
-import importlib
 import logging
-from typing import TYPE_CHECKING, List, Type
+from typing import List
 
+from surf.accessors.base import Accessor
+from surf.core.config import ConfigModel
 from surf.core.pipeline_proxy import PipelineProxy
 from surf.core.report import SurfReport
-
-if TYPE_CHECKING:  # pragma: no cover
-    from surf.accessors.base import Accessor
-    from surf.core.config import ConfigModel
-    from surf.exporters.base import Exporter
-    from surf.filters.base import Filter
-    from surf.fpm.base import FPM
-    from surf.importers.base import Importer
-    from surf.sorters.base import Sorter
-    from surf.taggers.base import Tagger
+from surf.exporters.base import Exporter
+from surf.filters.base import Filter
+from surf.fpm.base import FPM
+from surf.importers.base import Importer
+from surf.sorters.base import Sorter
+from surf.taggers.base import Tagger
+from surf.utils.modules import init_module
 
 
 class Pipeline:
@@ -27,22 +25,16 @@ class Pipeline:
         self.proxy: PipelineProxy = PipelineProxy(self)
 
         if self.config.accessor is None:
-            self.accessor = None
+            self.accessor: Accessor | None = None
             return
 
         self.logger.info(f"Initializing accessor '{self.config.accessor.module}'")
-        module_name, class_name = self.config.accessor.module.rsplit(".", 1)
-        module = importlib.import_module(module_name)
-        accessor_class: Type[Accessor] = getattr(module, class_name)
-        self.accessor = accessor_class(self.proxy, self.config.accessor.config, self.config.accessor.target_app_path)
+        self.accessor = init_module(Accessor, self.proxy, self.config.accessor)
 
     def _import(self) -> SurfReport:
         self.logger.info("==| Import phase |==")
         self.logger.info(f"Importing report with '{self.config.importer.module}'")
-        module_name, class_name = self.config.importer.module.rsplit(".", 1)
-        module = importlib.import_module(module_name)
-        importer_class: Type[Importer] = getattr(module, class_name)
-        importer = importer_class(self.proxy, self.config.importer.config)
+        importer: Importer = init_module(Importer, self.proxy, self.config.importer)
         return importer.import_report()
 
     def _tag(self, report: SurfReport) -> SurfReport:
@@ -54,10 +46,7 @@ class Pipeline:
 
         for tagger_config in taggers_config:
             self.logger.info(f"Tagging report with '{tagger_config.module}'")
-            module_name, class_name = tagger_config.module.rsplit(".", 1)
-            module = importlib.import_module(module_name)
-            tagger_class: Type[Tagger] = getattr(module, class_name)
-            tagger = tagger_class(self.proxy, tagger_config.config)
+            tagger: Tagger = init_module(Tagger, self.proxy, tagger_config)
             for warning in report.warnings:
                 warning.tag(tagger.tag_warning(warning))
 
@@ -79,10 +68,7 @@ class Pipeline:
                 self.logger.warning(f"Skipping '{fpm_config.name}' because weight is 0 or negative")
                 continue
 
-            module_name, class_name = fpm_config.module.rsplit(".", 1)
-            module = importlib.import_module(module_name)
-            fpm_class: Type[FPM] = getattr(module, class_name)
-            fpm_modules.append(fpm_class(self.proxy, fpm_config.config, fpm_config.name, fpm_config.weight))
+            fpm_modules.append(init_module(FPM, self.proxy, fpm_config))
 
         for warning in report.warnings:
             for fpm in fpm_modules:
@@ -101,10 +87,7 @@ class Pipeline:
 
         for filter_config in filters_config:
             self.logger.info(f"Filtering report with '{filter_config.module}'")
-            module_name, class_name = filter_config.module.rsplit(".", 1)
-            module = importlib.import_module(module_name)
-            filter_class: Type[Filter] = getattr(module, class_name)
-            filter = filter_class(self.proxy, filter_config.config)
+            filter: Filter = init_module(Filter, self.proxy, filter_config)
             warnings_to_remove = []
             for warning in report.warnings:
                 if not filter.filter_warning(warning):
@@ -123,10 +106,7 @@ class Pipeline:
             return report
 
         self.logger.info(f"Sorting report with '{sorter_config.module}'")
-        module_name, class_name = sorter_config.module.rsplit(".", 1)
-        module = importlib.import_module(module_name)
-        sorter_class: Type[Sorter] = getattr(module, class_name)
-        sorter = sorter_class(self.proxy, sorter_config.config)
+        sorter: Sorter = init_module(Sorter, self.proxy, sorter_config)
         report.warnings.sort(key=lambda warning: sorter.sort_key(warning))
 
         return report
@@ -140,10 +120,7 @@ class Pipeline:
 
         for exporter_config in exporters_config:
             self.logger.info(f"Exporting report with '{exporter_config.module}'")
-            module_name, class_name = exporter_config.module.rsplit(".", 1)
-            module = importlib.import_module(module_name)
-            exporter_class: Type[Exporter] = getattr(module, class_name)
-            exporter = exporter_class(self.proxy, exporter_config.config)
+            exporter: Exporter = init_module(Exporter, self.proxy, exporter_config)
             exporter.export_report()
 
     def _default_export(self) -> None:
@@ -165,19 +142,19 @@ class Pipeline:
         print()
 
         # Tagging phase
-        self.report = self._tag(self.report)
+        self.report = self._tag(self.report.model_copy())
         print()
 
         # False-positive mitigation phase
-        self.report = self._fpm(self.report)
+        self.report = self._fpm(self.report.model_copy())
         print()
 
         # Filtering phase
-        self.report = self._filter(self.report)
+        self.report = self._filter(self.report.model_copy())
         print()
 
         # Sorting phase
-        self.report = self._sort(self.report)
+        self.report = self._sort(self.report.model_copy())
         print()
 
         # Export phase

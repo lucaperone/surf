@@ -217,7 +217,7 @@ class TestModuleLoading:
 
     class NoConfigModel(SurfModule):
         @staticmethod
-        def get_config_model() -> Any:
+        def get_proprietary_config() -> Any:
             return None
 
     class NotConfigModel:
@@ -225,7 +225,7 @@ class TestModuleLoading:
 
     class ConfigModelNotSubclass(SurfModule):
         @staticmethod
-        def get_config_model() -> Any:
+        def get_proprietary_config() -> Any:
             return TestModuleLoading.NotConfigModel
 
     def test_invalid_module_path(self, tmp_path: str) -> None:
@@ -263,8 +263,8 @@ class TestModuleLoading:
         ):
             load_config(config_file)
 
-    def test_module_missing_get_config_model(self, tmp_path: str, mocker: MockerFixture) -> None:
-        """Test loading a configuration with a module that is missing get_config_model."""
+    def test_module_missing_get_proprietary_config(self, tmp_path: str, mocker: MockerFixture) -> None:
+        """Test loading a configuration with a module that is missing get_proprietary_config."""
         config_data = {
             "importer": {
                 "module": "tests.test_config.TestModuleLoading.MissingGetConfig",
@@ -288,7 +288,7 @@ class TestModuleLoading:
             ConfigError,
             match=(
                 "SurfModule class 'tests.test_config.TestModuleLoading.MissingGetConfig' does not define the"
-                " 'get_config_model' method."
+                " 'get_proprietary_config' method."
             ),
         ):
             load_config(config_file)

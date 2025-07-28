@@ -103,7 +103,18 @@ class ExporterConfig(SurfModuleConfig):
 
 
 class ExtractorConfig(SurfModuleConfig):
-    pass
+    """Configuration for method ID extractors."""
+
+    model_config = {"frozen": True}
+
+    cache_path: Optional[Path] = Field(
+        default=None, description="Path to the cache file for method IDs. If not provided, no caching will be used."
+    )
+    cache_only: bool = Field(
+        default=False, description="If True, only uses cached results and does not perform extraction."
+    )
+    refresh_cache: bool = Field(default=False, description="Whether to refresh the cache.")
+    cache_empty: bool = Field(default=True, description="Whether to cache empty results.")
 
 
 class Filter(TypedDict):

@@ -24,7 +24,7 @@ class RandomScorerFpm(FPM):
         self.rng = Random(config.seed)
 
     @staticmethod
-    def get_config_model() -> Type[ProprietaryConfig]:
+    def get_proprietary_config() -> Type[ProprietaryConfig]:
         return RandomScorerFpmConfig
 
     def predict(self, warning: SurfWarning) -> Optional[float]:

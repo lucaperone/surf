@@ -105,7 +105,7 @@ class SimpleJavaAccessor(TraceAccessor):
         self.filters_file = Path(self.config.filters_file)
 
     @staticmethod
-    def get_config_model() -> Type[ProprietaryConfig]:
+    def get_proprietary_config() -> Type[ProprietaryConfig]:
         return SimpleJavaAccessorConfig
 
     def run_with_trace(self, filters: Set[str]) -> List[str]:

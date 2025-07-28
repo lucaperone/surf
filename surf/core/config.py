@@ -42,6 +42,7 @@ T = TypeVar("T", bound=SurfModuleConfig)
 def process_module(module_config: RawBaseConfig, config_type: Type[T]) -> T:
     """Processes a single module configuration."""
     module_name = module_config.module
+    logger.debug(f"Processing module configuration: {module_name}")
 
     try:
         module_parts = module_name.rsplit(".", 1)
@@ -51,25 +52,51 @@ def process_module(module_config: RawBaseConfig, config_type: Type[T]) -> T:
         module_class_any = getattr(module, class_name)
 
     except (ImportError, AttributeError):
-        raise ConfigError(f"SurfModule class '{module_name}' not found.")
+        raise ConfigError(
+            f"Error loading SurfModule class '{module_name}'. Ensure it is correctly defined and imported."
+        )
 
     if not issubclass(module_class_any, SurfModule):
         raise ConfigError(f"SurfModule class '{module_name}' is not a subclass of SurfModule.")
     module_class: Type[SurfModule] = module_class_any  # Safe downcast
 
-    if "get_config_model" not in module_class.__dict__:
-        raise ConfigError(f"SurfModule class '{module_name}' does not define the 'get_config_model' method.")
+    if "get_proprietary_config" not in module_class.__dict__:
+        raise ConfigError(f"SurfModule class '{module_name}' does not define the 'get_proprietary_config' method.")
 
-    module_config_model_class = module_class.get_config_model()
-    if module_config_model_class is None:
+    proprietary_config_class = module_class.get_proprietary_config()
+    if proprietary_config_class is None:
         raise ConfigError(f"SurfModule class '{module_name}' does not have a config model.")
 
-    if not issubclass(module_config_model_class, ProprietaryConfig):
+    if not issubclass(proprietary_config_class, ProprietaryConfig):
         raise ConfigError(f"Proprietary config model for '{module_name}' is not a subclass of ProprietaryConfig.")
 
     config_data = module_config.config
+
+    # Handle nested module configurations
+    for key, value in config_data.items():
+        if isinstance(value, dict) and "module" in value and "config" in value:
+            nested_config_type = proprietary_config_class.model_fields[key].annotation
+            if nested_config_type is None:
+                logger.debug(
+                    f"Field '{key}' in '{module_name}' does not have a type annotation for nested module,"
+                    " not processing as nested module."
+                )
+                continue
+
+            if not issubclass(nested_config_type, SurfModuleConfig):
+                logger.debug(
+                    f"Field '{key}' in '{module_name}' does not have a valid type annotation for nested module, "
+                    "not processing as nested module."
+                )
+                continue
+
+            config_data[key] = process_module(
+                RawBaseConfig(**value),
+                nested_config_type,
+            )
+
     try:
-        module_config_model = module_config_model_class(**config_data)
+        proprietary_config = proprietary_config_class(**config_data)
 
     except ValidationError as e:
         logger.error(f"Invalid configuration format for '{module_name}'.")
@@ -79,7 +106,7 @@ def process_module(module_config: RawBaseConfig, config_type: Type[T]) -> T:
 
     args = module_config.model_dump()
     args.pop("config", None)
-    return config_type(**args, config=module_config_model)
+    return config_type(**args, config=proprietary_config)
 
 
 def process_modules(module_configs: List[RawBaseConfig], config_type: Type[T]) -> List[T]:
@@ -113,7 +140,6 @@ def load_config(config_path: str) -> ConfigModel:
             sorter=process_module(raw_config_model.sorter, SorterConfig) if raw_config_model.sorter else None,
             exporters=process_modules(raw_config_model.exporters or [], ExporterConfig),
         )
-
         return config_model
 
     except FileNotFoundError as e:
