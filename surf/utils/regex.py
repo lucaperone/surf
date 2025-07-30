@@ -1,10 +1,10 @@
 def get_effective_prefixes(filter_str: str) -> set[str]:
-    # Removes the trailing ".*"
-    prefix_part = filter_str[:-2]
+    # Removes the trailing ".*?"
+    prefix_part = filter_str[:-3]
 
     if prefix_part.startswith("(") and prefix_part.endswith(")\\."):
         inner_content = prefix_part[1:-3]
-        if not inner_content:  # Handles "()\..*" case
+        if not inner_content:  # Handles "()\..*?" case
             return {""}
         return set(inner_content.split("|"))
     else:

@@ -20,6 +20,7 @@ from surf.core.pipeline_proxy import PipelineProxy
 from surf.core.report import SurfWarning
 from surf.fpm.base import FPM
 from surf.fpm.method_ids.extractors.base import Extractor
+from surf.utils.fpm import compute_filters, count_matches
 from surf.utils.modules import init_module
 from surf.utils.qol import clamp
 from surf.utils.regex import get_effective_prefixes, is_covered
@@ -27,7 +28,6 @@ from surf.utils.snyk import get_warning_info
 from surf.utils.typing import (
     ExtractorConfig,
     Filter,
-    Matches,
     MethodID,
     ProprietaryConfig,
     empty_filter,
@@ -103,7 +103,7 @@ class SnykTraceFpm(FPM):
         scores: List[float] = []
         matched: Set[re.Pattern[str]] = set()
         for filter in filters:
-            matches = self._count_matches(filter)
+            matches = count_matches(self.trace, filter)
             # TODO: Handle case where len(filters) > 1 and they share the same package/module/class/method pattern
             # TODO: Handle Java inner classes where class_name contains a '$'
             # TODO: add scoring parameters to config and tune them
@@ -236,54 +236,15 @@ class SnykTraceFpm(FPM):
             package_name = str(package_name)
 
             method_ids = self.method_ids[warning.unique_id]
-            basic_filter = empty_filter()
-            package_pattern = re.compile(f"{re.escape(package_name + ".")}.*")
-            basic_filter["package_pattern"] = package_pattern
-            if not method_ids or method_ids == []:
-                self.trace_filters.add(package_pattern.pattern)
-                self.filters[warning.unique_id] = [basic_filter]
-                continue
 
-            method_ids_filters: List[Filter] = []
-            for method_id in method_ids:
-                filter: Filter = basic_filter.copy()
-
-                pattern = re.escape(package_name + ".")
-                if method_id["module_name"] and package_name != method_id["module_name"]:
-                    filter["module_pattern"] = re.compile(f"{re.escape(method_id["module_name"] + ".")}.*")
-                    if method_id["module_name"].startswith(package_name):
-                        if self.config.narrow_down_module_search:
-                            pattern = re.escape(method_id["module_name"] + ".")
-                        else:
-                            pattern = re.escape(package_name + ".")
-                    else:
-                        pattern = f"({re.escape(method_id['module_name'])}|{re.escape(package_name)}){re.escape(".")}"
-
-                # Add .* to allow for subdirectories, but use non-greedy matching
-                pattern += ".*?"
-                self.trace_filters.add(pattern)
-
-                if method_id["class_name"]:
-                    # Pattern for class: package.*.ClassName.*
-                    class_pattern = pattern + re.escape(method_id["class_name"]) + r"\..*"
-                    filter["class_pattern"] = re.compile(class_pattern)
-
-                if method_id["method_name"]:
-                    # Pattern for method: package.*.ClassName.methodName.*
-                    if method_id["class_name"]:
-                        method_pattern = (
-                            pattern
-                            + re.escape(method_id["class_name"])
-                            + r"\."
-                            + re.escape(method_id["method_name"])
-                            + r".*"
-                        )
-                    else:
-                        method_pattern = pattern + re.escape(method_id["method_name"]) + r".*"
-                    filter["method_pattern"] = re.compile(method_pattern)
-                method_ids_filters.append(filter)
+            method_ids_filters, trace_filters = compute_filters(
+                method_ids=method_ids,
+                package_name=package_name,
+                narrow_down_module_search=self.config.narrow_down_module_search,
+            )
 
             self.filters[warning.unique_id] = method_ids_filters
+            self.trace_filters.update(trace_filters)
 
         # O(n^2) is better than checking two equivalent regexes on each method call
         # O(n^2 + m * (n-1)) is better than O(m * n) with m >> n
@@ -307,6 +268,10 @@ class SnykTraceFpm(FPM):
 
                 checker = filters[j]
                 checker_prefixes = prefixes[checker]
+
+                print(f"Checking if '{candidate}' is redundant with '{checker}'")
+                print(f"is_covered: {is_covered(candidate_prefixes, checker_prefixes)}")
+                print(f"is_covered: {is_covered(checker_prefixes, candidate_prefixes)}")
 
                 if is_covered(candidate_prefixes, checker_prefixes):
                     if is_covered(checker_prefixes, candidate_prefixes):
@@ -354,30 +319,6 @@ class SnykTraceFpm(FPM):
         logger.debug(
             f"Found {self.n_effective_filters} effective filters out of {len(self.trace_filters)} total filters.\n"
         )
-
-    def _count_matches(self, filter: Filter) -> Matches:
-        """Counts the number of matches for each filter."""
-        matches: Matches = {
-            "package_pattern": 0,
-            "module_pattern": 0,
-            "class_pattern": 0,
-            "method_pattern": 0,
-        }
-
-        if not self.trace:
-            return matches
-
-        for call in self.trace:
-            if filter["package_pattern"] and filter["package_pattern"].match(call):
-                matches["package_pattern"] += 1
-            if filter["module_pattern"] and filter["module_pattern"].match(call):
-                matches["module_pattern"] += 1
-            if filter["class_pattern"] and filter["class_pattern"].match(call):
-                matches["class_pattern"] += 1
-            if filter["method_pattern"] and filter["method_pattern"].match(call):
-                matches["method_pattern"] += 1
-
-        return matches
 
     def _score(
         self, matches: int, min: int, max: int, easing: Literal["linear", "easeOut", "easeIn"] = "linear"

@@ -1,6 +1,5 @@
 import json
 import math
-import re
 import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Type, cast
@@ -21,12 +20,9 @@ from surf.fpm.snyk_trace import (
 )
 from surf.utils.typing import (
     ExtractorConfig,
-    Filter,
     ImporterConfig,
-    Matches,
     MethodID,
     ProprietaryConfig,
-    empty_filter,
 )
 from tests.utils_for_tests import create_temp_config
 
@@ -520,14 +516,14 @@ class TestFilterComputation:
         }
 
         # Mock the redundancy removal functions
-        mocker.patch("surf.utils.regex.get_effective_prefixes", return_value=set())
-        mocker.patch("surf.utils.regex.is_covered", return_value=False)
+        # mocker.patch("surf.utils.regex.get_effective_prefixes", return_value=set())
+        # mocker.patch("surf.utils.regex.is_covered", return_value=False)
 
         snyk_fpm._compute_filters()
 
         # Should have computed filters without errors
         assert snyk_fpm.filters is not None
-        assert len(snyk_fpm.trace_filters) > 0
+        assert len(snyk_fpm.trace_filters) == 1
 
 
 # --- Trace Computation Tests ---
@@ -588,63 +584,6 @@ class TestTraceComputation:
 
         # Should count effective filters correctly
         assert snyk_fpm.n_effective_filters == 1  # Only the example filter has matches
-
-
-# --- Count Matches Tests ---
-
-
-class TestCountMatches:
-    """Test the _count_matches method."""
-
-    def test_count_matches_no_trace(self, snyk_fpm: SnykTraceFpm) -> None:
-        """Test _count_matches when trace is None or empty."""
-        snyk_fpm.trace = None
-        result = snyk_fpm._count_matches(empty_filter())
-
-        expected = Matches(
-            package_pattern=0,
-            module_pattern=0,
-            class_pattern=0,
-            method_pattern=0,
-        )
-        assert result == expected
-
-        snyk_fpm.trace = []
-        result = snyk_fpm._count_matches(empty_filter())
-        assert result == expected
-
-    def test_count_matches_with_patterns(self, snyk_fpm: SnykTraceFpm) -> None:
-        """Test _count_matches with various pattern types."""
-        snyk_fpm.trace = sample_trace_data
-
-        filter_obj: Filter = {
-            "package_pattern": re.compile(r"org\.example\..*"),
-            "module_pattern": re.compile(r"org\.example\.vuln\..*"),
-            "class_pattern": re.compile(r".*VulnClass.*"),
-            "method_pattern": re.compile(r".*vulnerableMethod.*"),
-        }
-
-        result = snyk_fpm._count_matches(filter_obj)
-
-        # Should find matches based on sample_trace_data
-        assert result["package_pattern"] > 0
-        assert result["module_pattern"] > 0
-        assert result["class_pattern"] > 0
-        assert result["method_pattern"] > 0
-
-    def test_count_matches_no_patterns(self, snyk_fpm: SnykTraceFpm) -> None:
-        """Test _count_matches when filter has no patterns."""
-        snyk_fpm.trace = sample_trace_data
-
-        result = snyk_fpm._count_matches(empty_filter())
-
-        expected = Matches(
-            package_pattern=0,
-            module_pattern=0,
-            class_pattern=0,
-            method_pattern=0,
-        )
-        assert result == expected
 
 
 # --- Scoring Tests ---
