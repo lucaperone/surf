@@ -62,7 +62,7 @@ class Extractor(SurfModule):
     def extract(self, warning: SurfWarning) -> List[MethodID]:
         """Extracts method_ids from a warning."""
 
-        _description, id, _package, _language = get_warning_info(warning)
+        description, id, _package, _language = get_warning_info(warning)
 
         logger.debug(f"Extracting method IDs for '{id}'")
 
@@ -87,12 +87,12 @@ class Extractor(SurfModule):
         if self.cache is not None:
             if method_ids:
                 logger.debug(f"Method IDs extracted: {method_ids}")
-                self.cache.set(id, json.dumps(method_ids))
+                self.cache.set(id, json.dumps(method_ids), description=description)
             elif self.cache_empty and (self.refresh_cache or self.cache.get(id) is None):
                 # If cache_empty is True and not refreshing, we overwrite with empty
                 # only if the cache does not already contain an entry for this ID.
                 # This prevents overwriting existing entries with empty results.
-                self.cache.set(id, "[]")
+                self.cache.set(id, "[]", description=description)
         return method_ids
 
     @abstractmethod

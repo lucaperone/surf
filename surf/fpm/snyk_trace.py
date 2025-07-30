@@ -63,7 +63,7 @@ class SnykTraceFpm(FPM):
     method_ids: Optional[Dict[uuid.UUID, List[MethodID]]]
     n_effective_filters: int
     accessor: TraceAccessor
-    extractor: Extractor
+    extractor: Optional[Extractor]
 
     def __init__(self, pipeline: PipelineProxy, config: SnykTraceFpmConfig, name: str, weight: float) -> None:
         super().__init__(pipeline=pipeline, config=config, name=name, weight=weight)
@@ -74,7 +74,7 @@ class SnykTraceFpm(FPM):
         self.method_ids = None
         self.n_effective_filters = 0
 
-        self.extractor = init_module(Extractor, pipeline, self.config.extractor)
+        self.extractor = init_module(Extractor, pipeline, self.config.extractor) if self.config.extractor else None
 
         if pipeline.accessor is None or not isinstance(pipeline.accessor, TraceAccessor):
             raise ConfigError(f"'{pipeline.accessor.__class__.__name__}' does not support trace running.")
@@ -179,8 +179,10 @@ class SnykTraceFpm(FPM):
                         for func in warning.extra["functions_new"]
                     ]
                     logger.debug(f"Snyk functions_new found: {self.method_ids[warning.unique_id]}")
-                    if self.extractor.cache is not None and self.config.cache_snyk_functions:
-                        self.extractor.cache.set(id, json.dumps(self.method_ids[warning.unique_id]))
+                    if self.extractor and self.extractor.cache is not None and self.config.cache_snyk_functions:
+                        self.extractor.cache.set(
+                            id, json.dumps(self.method_ids[warning.unique_id]), description=description
+                        )
                     continue
                 if warning.extra.get("functions"):
                     self.method_ids[warning.unique_id] = [
@@ -192,15 +194,18 @@ class SnykTraceFpm(FPM):
                         for func in warning.extra["functions"]
                     ]
                     logger.debug(f"Snyk functions found: {self.method_ids[warning.unique_id]}")
-                    if self.extractor.cache is not None and self.config.cache_snyk_functions:
-                        self.extractor.cache.set(id, json.dumps(self.method_ids[warning.unique_id]))
+                    if self.extractor and self.extractor.cache is not None and self.config.cache_snyk_functions:
+                        self.extractor.cache.set(
+                            id, json.dumps(self.method_ids[warning.unique_id]), description=description
+                        )
                     continue
             except KeyError:
                 logger.debug("No functions found in Snyk warning.")
+            if self.extractor:
+                self.method_ids[warning.unique_id] = self.extractor.extract(
+                    warning=warning,
+                )
 
-            self.method_ids[warning.unique_id] = self.extractor.extract(
-                warning=warning,
-            )
         if self.extractor is not None:
             del self.extractor
 
