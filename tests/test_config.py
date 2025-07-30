@@ -13,7 +13,7 @@ from surf.core.exceptions import ConfigError
 from surf.core.module import SurfModule
 from surf.importers.sonarqube_json import SonarQubeJsonImporterConfig
 from surf.utils.typing import FpmConfig, ProprietaryConfig
-from tests.utils import create_temp_config
+from tests.utils_for_tests import create_temp_config
 
 
 class TestValidConfig:

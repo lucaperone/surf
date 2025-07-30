@@ -2,7 +2,7 @@ from surf.core.config import load_config
 from surf.core.pipeline_proxy import FakePipelineProxy
 from surf.core.report import Severity, SurfWarning
 from surf.filters.severity import SeverityFilter, SeverityFilterConfig
-from tests.utils import create_temp_config
+from tests.utils_for_tests import create_temp_config
 
 warning_args = {
     "title": "test",

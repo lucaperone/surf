@@ -15,7 +15,7 @@ from surf.accessors.simple_java import SimpleJavaAccessor, SimpleJavaAccessorCon
 from surf.core.config import ConfigModel, load_config
 from surf.core.exceptions import ConfigError
 from surf.core.pipeline_proxy import FakePipelineProxy
-from tests.utils import create_temp_config
+from tests.utils_for_tests import create_temp_config
 
 
 @pytest.fixture

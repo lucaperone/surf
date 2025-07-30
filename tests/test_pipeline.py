@@ -11,7 +11,7 @@ from surf.core.pipeline import Pipeline
 from surf.core.pipeline_proxy import FakePipelineProxy, PipelineProxy
 from surf.core.report import Severity
 from surf.exporters.surf_json import SurfJsonExporterConfig
-from tests.utils import create_temp_config
+from tests.utils_for_tests import create_temp_config
 
 logger = logging.getLogger(__name__)
 

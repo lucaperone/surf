@@ -2,7 +2,7 @@ from surf.core.config import load_config
 from surf.core.pipeline_proxy import FakePipelineProxy
 from surf.core.report import SurfWarning
 from surf.fpm.random_scorer import RandomScorerFpm, RandomScorerFpmConfig
-from tests.utils import create_temp_config
+from tests.utils_for_tests import create_temp_config
 
 warning_args = {
     "title": "test",

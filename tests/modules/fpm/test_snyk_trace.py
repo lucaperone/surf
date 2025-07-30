@@ -28,7 +28,7 @@ from surf.utils.typing import (
     ProprietaryConfig,
     empty_filter,
 )
-from tests.utils import create_temp_config
+from tests.utils_for_tests import create_temp_config
 
 
 # Mock Extractor Config for testing

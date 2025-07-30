@@ -1,6 +1,6 @@
 from surf.accessors.file_system import FileSystemAccessorConfig
 from surf.core.config import load_config
-from tests.utils import create_temp_config, resolve_path
+from tests.utils_for_tests import create_temp_config, resolve_path
 
 
 def test_file_system_accessor_config(tmp_path: str) -> None:

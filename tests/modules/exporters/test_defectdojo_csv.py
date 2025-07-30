@@ -11,7 +11,7 @@ from surf.importers.sonarqube_json import (
     SonarQubeJsonImporter,
     SonarQubeJsonImporterConfig,
 )
-from tests.utils import create_temp_config
+from tests.utils_for_tests import create_temp_config
 
 
 def test_defectdojo_csv_exporter_config(tmp_path: str) -> None:

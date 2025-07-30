@@ -7,7 +7,7 @@ from surf.importers.snyk_opensource_json import (
     SnykOpenSourceJsonImporter,
     SnykOpenSourceJsonImporterConfig,
 )
-from tests.utils import create_temp_config
+from tests.utils_for_tests import create_temp_config
 
 
 def test_snyk_opensource_json_importer_config(tmp_path: str) -> None:
