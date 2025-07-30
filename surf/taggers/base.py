@@ -4,7 +4,7 @@ from typing import List, Type
 from surf.core.module import SurfModule
 from surf.core.pipeline_proxy import PipelineProxy
 from surf.core.report import CategoryTags, SurfWarning
-from surf.utils.typing import ProprietaryConfig, SurfModuleConfig, TaggerConfig
+from surf.utils.typing import ProprietaryConfig
 
 
 class Tagger(SurfModule):
@@ -13,10 +13,6 @@ class Tagger(SurfModule):
     def __init__(self, pipeline: PipelineProxy, config: ProprietaryConfig):
         """Initializes the tagger with a configuration."""
         super().__init__(pipeline=pipeline, config=config)
-
-    @staticmethod
-    def get_module_config() -> Type[SurfModuleConfig]:
-        return TaggerConfig
 
     @staticmethod
     @abstractmethod

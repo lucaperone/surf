@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 from typing import Type
 
 from surf.core.pipeline_proxy import PipelineProxy
-from surf.utils.typing import ProprietaryConfig, SurfModuleConfig
+from surf.utils.typing import ProprietaryConfig
 
 
 class SurfModule(ABC):
@@ -12,11 +12,6 @@ class SurfModule(ABC):
         """Initializes the module with a configuration and pipeline."""
         self.config = config
         self.pipeline = pipeline
-
-    @staticmethod
-    @abstractmethod
-    def get_module_config() -> Type[SurfModuleConfig]:
-        """Returns the module's configuration model."""
 
     @staticmethod
     @abstractmethod

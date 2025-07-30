@@ -10,10 +10,8 @@ from surf.core.report import SurfWarning
 from surf.fpm.method_ids.cache import MethodIdCache
 from surf.utils.snyk import get_warning_info
 from surf.utils.typing import (
-    ExtractorConfig,
     MethodID,
     ProprietaryConfig,
-    SurfModuleConfig,
 )
 
 logger = logging.getLogger(__name__)
@@ -49,10 +47,6 @@ class Extractor(SurfModule):
     def __del__(self, **args: Any) -> None:
         if self.cache:
             self.cache.close()
-
-    @staticmethod
-    def get_module_config() -> Type[SurfModuleConfig]:
-        return ExtractorConfig
 
     @staticmethod
     @abstractmethod

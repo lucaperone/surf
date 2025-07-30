@@ -3,7 +3,7 @@ from typing import Type
 
 from surf.core.module import SurfModule
 from surf.core.pipeline_proxy import PipelineProxy
-from surf.utils.typing import ExporterConfig, ProprietaryConfig, SurfModuleConfig
+from surf.utils.typing import ProprietaryConfig
 
 
 class Exporter(SurfModule):
@@ -12,10 +12,6 @@ class Exporter(SurfModule):
     def __init__(self, pipeline: PipelineProxy, config: ProprietaryConfig):
         """Initializes the exporter with a configuration."""
         super().__init__(pipeline=pipeline, config=config)
-
-    @staticmethod
-    def get_module_config() -> Type[SurfModuleConfig]:
-        return ExporterConfig
 
     @staticmethod
     @abstractmethod

@@ -5,7 +5,7 @@ from pydantic import Field
 
 from surf.core.module import SurfModule
 from surf.core.pipeline_proxy import PipelineProxy
-from surf.utils.typing import AccessorConfig, ProprietaryConfig, SurfModuleConfig
+from surf.utils.typing import ProprietaryConfig
 
 
 class Accessor(SurfModule):
@@ -17,10 +17,6 @@ class Accessor(SurfModule):
         """Initializes the accessor with a configuration."""
         super().__init__(pipeline=pipeline, config=config)
         self.target_app_path = target_app_path
-
-    @staticmethod
-    def get_module_config() -> Type[SurfModuleConfig]:
-        return AccessorConfig
 
     @staticmethod
     @abstractmethod
