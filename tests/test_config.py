@@ -234,7 +234,11 @@ class TestModuleLoading:
             "importer": {"module": "surf.invalid.module.InvalidModule"},
         }
         config_file = create_temp_config(config_data, tmp_path)
-        with pytest.raises(ConfigError, match="SurfModule class 'surf.invalid.module.InvalidModule' not found."):
+        with pytest.raises(
+            ConfigError,
+            match="ConfigError: Error loading SurfModule class 'surf.invalid.module.InvalidModule'. "
+            "Ensure it is correctly defined and imported.",
+        ):
             load_config(config_file)
 
     def test_module_not_subclass_module(self, tmp_path: str, mocker: MockerFixture) -> None:

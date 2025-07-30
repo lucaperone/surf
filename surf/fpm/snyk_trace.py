@@ -47,8 +47,8 @@ class SnykTraceFpmConfig(ProprietaryConfig):
         default=True,
         description="Whether to cache the Snyk functions found in the warning.",
     )
-    extractor: ExtractorConfig = Field(
-        ...,
+    extractor: Optional[ExtractorConfig] = Field(
+        default=None,
         description="Configuration for the extractor.",
     )
 
@@ -135,7 +135,8 @@ class SnykTraceFpm(FPM):
                 matched.add(filter["module_pattern"])
                 score = self._score(matches["module_pattern"], min=0, max=10, easing="easeOut")
                 logger.debug(f"Adding {score} score for module pattern match with weight 3.")
-                scores.extend([score] * 3)  # NOTE: 3 is an arbitrary weight for module pattern matches
+                if score is not None:
+                    scores.extend([score] * 3)  # NOTE: 3 is an arbitrary weight for module pattern matches
 
             if (
                 filter["package_pattern"]
@@ -150,7 +151,9 @@ class SnykTraceFpm(FPM):
                 # FIXME: kinda meh, if only package pattern exists, maybe just return a default score
                 # and display count to dev
                 threshold = int(len(self.trace) / self.n_effective_filters)
-                scores.append(self._score(matches["package_pattern"], min=0, max=threshold, easing="easeIn"))
+                score = self._score(matches["package_pattern"], min=0, max=threshold, easing="easeIn")
+                if score is not None:
+                    scores.append(score)
                 # logger.debug(f"Adding {scores[-1]} score for package pattern match with threshold {threshold}.")
 
         if not scores:
@@ -202,9 +205,17 @@ class SnykTraceFpm(FPM):
             except KeyError:
                 logger.debug("No functions found in Snyk warning.")
             if self.extractor:
-                self.method_ids[warning.unique_id] = self.extractor.extract(
-                    warning=warning,
-                )
+                try:
+                    self.method_ids[warning.unique_id] = self.extractor.extract(
+                        warning=warning,
+                    )
+                except Exception as e:
+                    logger.warning(f"Failed to extract method IDs for warning {warning.unique_id}: {e}")
+                    self.method_ids[warning.unique_id] = []
+            else:
+                # No extractor configured, set empty method IDs if not already set
+                if warning.unique_id not in self.method_ids:
+                    self.method_ids[warning.unique_id] = []
 
         if self.extractor is not None:
             del self.extractor
@@ -248,18 +259,28 @@ class SnykTraceFpm(FPM):
                     else:
                         pattern = f"({re.escape(method_id['module_name'])}|{re.escape(package_name)}){re.escape(".")}"
 
-                pattern += ".*"
+                # Add .* to allow for subdirectories, but use non-greedy matching
+                pattern += ".*?"
                 self.trace_filters.add(pattern)
 
                 if method_id["class_name"]:
-                    pattern += re.escape(method_id["class_name"] + ".")
-                    pattern += ".*"
-                    filter["class_pattern"] = re.compile(pattern)
+                    # Pattern for class: package.*.ClassName.*
+                    class_pattern = pattern + re.escape(method_id["class_name"]) + r"\..*"
+                    filter["class_pattern"] = re.compile(class_pattern)
 
                 if method_id["method_name"]:
-                    pattern += re.escape(method_id["method_name"] + ("." if method_id["class_name"] else ""))
-                    pattern += ".*"
-                    filter["method_pattern"] = re.compile(pattern)
+                    # Pattern for method: package.*.ClassName.methodName.*
+                    if method_id["class_name"]:
+                        method_pattern = (
+                            pattern
+                            + re.escape(method_id["class_name"])
+                            + r"\."
+                            + re.escape(method_id["method_name"])
+                            + r".*"
+                        )
+                    else:
+                        method_pattern = pattern + re.escape(method_id["method_name"]) + r".*"
+                    filter["method_pattern"] = re.compile(method_pattern)
                 method_ids_filters.append(filter)
 
             self.filters[warning.unique_id] = method_ids_filters
@@ -360,7 +381,7 @@ class SnykTraceFpm(FPM):
 
     def _score(
         self, matches: int, min: int, max: int, easing: Literal["linear", "easeOut", "easeIn"] = "linear"
-    ) -> float:
+    ) -> Optional[float]:
         """
         Scores the warning based on the matches. It is an inverted inverse linear interpolation between min and max
 
@@ -378,8 +399,10 @@ class SnykTraceFpm(FPM):
         Returns:
             float: The calculated score.
         """
-        if matches == 0 or max <= min or self.trace is None or len(self.trace) == 0:
-            return 0.0
+        # if max <= min or self.trace is None or len(self.trace) == 0:
+        # Removed because trace is no longer used in calculation
+        if max <= min:
+            return None
 
         # NOTE: Only concrete match number ? Or weighted normalization under a certain threshold trace length ?
         score = clamp((matches - max) / (min - max), 0.0, 1.0)
