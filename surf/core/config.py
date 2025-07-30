@@ -1,6 +1,7 @@
 import importlib
 import logging
-from typing import List, Optional, Type, TypeVar, get_origin, get_args
+from types import UnionType
+from typing import List, Optional, Type, TypeVar, Union, get_args, get_origin
 
 import yaml
 from pydantic import BaseModel, Field, ValidationError
@@ -39,11 +40,21 @@ class ConfigModel(BaseModel):
 T = TypeVar("T", bound=SurfModuleConfig)
 
 
-def get_actual_type(annotation):
+def get_actual_type(annotation: Type[T]) -> Type[T]:
     """Extract the actual type from Optional[T] or return the type as-is."""
-    if get_origin(annotation) is Optional:
-        # Optional[T] is Union[T, None], so get the first argument
-        return get_args(annotation)[0]
+    if get_origin(annotation) is Union or get_origin(annotation) is UnionType:
+        args = get_args(annotation)
+        logger.warning(f"Union type arguments: {args}")
+        if len(args) == 2 and type(None) in args:
+            # If it's Union[T, None], return T
+            return next(arg for arg in args if arg is not type(None))  # type: ignore
+        else:
+            # Otherwise, return the first argument
+            logger.warning(
+                f"Union type with multiple arguments found: {args}. "
+                "Union of modules is not supported yet. Returning first argument."
+            )
+            return args[0]  # type: ignore
     return annotation
 
 
@@ -95,17 +106,9 @@ def process_module(module_config: RawBaseConfig, config_type: Type[T]) -> T:
             actual_config_type = get_actual_type(nested_config_type)
 
             # Check if it's a proper SurfModuleConfig subclass
-            try:
-                if not (isinstance(actual_config_type, type) and issubclass(actual_config_type, SurfModuleConfig)):
-                    logger.debug(
-                        f"Field '{key}' in '{module_name}' does not have a valid type annotation for nested module, "
-                        "not processing as nested module."
-                    )
-                    continue
-            except TypeError:
-                # Handle cases where actual_config_type is not a class
+            if not (isinstance(actual_config_type, type) and issubclass(actual_config_type, SurfModuleConfig)):
                 logger.debug(
-                    f"Field '{key}' in '{module_name}' has an invalid type annotation for nested module, "
+                    f"Field '{key}' in '{module_name}' does not have a valid type annotation for nested module, "
                     "not processing as nested module."
                 )
                 continue

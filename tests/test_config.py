@@ -1,4 +1,5 @@
 import importlib
+import logging
 import os
 from typing import Any
 from unittest.mock import MagicMock
@@ -6,6 +7,7 @@ from unittest.mock import MagicMock
 import pytest
 import yaml
 from pydantic import ValidationError
+from pytest import LogCaptureFixture
 from pytest_mock import MockerFixture
 
 from surf.core.config import ConfigModel, load_config
@@ -41,6 +43,17 @@ class TestValidConfig:
                 "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
                 "config": {"file": "path/to/sonarqube.json"},
             },
+            "fpm": [
+                {
+                    "module": "surf.fpm.snyk_trace.SnykTraceFpm",
+                    "config": {
+                        "extractor": {
+                            "module": "surf.fpm.method_ids.extractors.description_local.DescriptionLocalExtractor",
+                            "config": {"local_model_path": "path/to/model"},
+                        },
+                    },
+                }
+            ],
             "exporters": [
                 {
                     "module": "surf.exporters.sonarqube_json.SonarQubeJsonExporter",
@@ -228,6 +241,16 @@ class TestModuleLoading:
         def get_proprietary_config() -> Any:
             return TestModuleLoading.NotConfigModel
 
+    class UnionNestedConfigModel(ProprietaryConfig):
+        unionmodule: str | dict[str, Any]
+        extractor: Any
+        nonemodule: Any
+
+    class UnionNestedModule(SurfModule):
+        @staticmethod
+        def get_proprietary_config() -> Any:
+            return TestModuleLoading.UnionNestedConfigModel
+
     def test_invalid_module_path(self, tmp_path: str) -> None:
         """Test loading a configuration with an invalid module path."""
         config_data = {
@@ -369,6 +392,49 @@ class TestModuleLoading:
         assert isinstance(config.importer.config, SonarQubeJsonImporterConfig)
         with pytest.raises(ValidationError, match="Instance is frozen"):
             config.importer.config.file = "new/path/to/sonarqube.json"
+
+    def test_nested_modules(self, tmp_path: str, mocker: MockerFixture, caplog: LogCaptureFixture) -> None:
+        """Test loading a configuration with a union nested module."""
+        config_data = {
+            "importer": {
+                "module": "tests.test_config.TestModuleLoading.UnionNestedModule",
+                "config": {
+                    "unionmodule": {
+                        "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
+                        "config": {"file": "path/to/sonarqube.json"},
+                    },
+                    "nonemodule": {
+                        "module": "surf.exporters.sonarqube_json.SonarQubeJsonExporter",
+                        "config": {"output_file": "output.json"},
+                    },
+                    "extractor": {
+                        "module": "surf.fpm.method_ids.extractors.description_local.DescriptionLocalExtractor",
+                        "config": {},
+                    },
+                },
+            },
+        }
+        config_file = create_temp_config(config_data, tmp_path)
+
+        def mock_import_module(module_path: str) -> Any:
+            if module_path == "tests.test_config.TestModuleLoading":
+                mock_module = MagicMock()
+                mock_module.UnionNestedModule = TestModuleLoading.UnionNestedModule
+                return mock_module
+            else:
+                return importlib.__import__(module_path)
+
+        # Mock the annotation for "nonemodule" to be None
+        mocker.patch.object(TestModuleLoading.UnionNestedConfigModel.model_fields["nonemodule"], "annotation", None)
+
+        mocker.patch("importlib.import_module", side_effect=mock_import_module)
+
+        caplog.set_level(logging.DEBUG)
+        config = load_config(config_file)
+
+        assert isinstance(config.importer.config, TestModuleLoading.UnionNestedConfigModel)
+        assert "Union of modules is not supported yet. Returning first argument." in caplog.text
+        assert "does not have a type annotation for nested module" in caplog.text
 
 
 class TestUnexpectedError:
