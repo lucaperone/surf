@@ -57,6 +57,7 @@ def maven_config_dict(base_config_dict: Dict[str, Any], tmp_path: Path) -> Dict[
             "jvm_arg_property": "argLine",
             "filters_file": str(tmp_path / "filters-maven.json"),
             "trace_file": str(tmp_path / "trace-maven.json"),
+            "debug": True,
         }
     )
     (tmp_path / "dummy-maven").mkdir(exist_ok=True)
@@ -195,7 +196,7 @@ class TestSimpleJavaAccessorMaven:
         command_list = call_args[0]
         expected_agent_str = (
             f"-javaagent:{java_accessor.agent_path}=outputFile={java_accessor.output_path},"
-            f"filtersFile={java_accessor.filters_file}"
+            f"filtersFile={java_accessor.filters_file},debug=true"
         )
         expected_jvm_arg = f"-D{java_accessor.config.jvm_arg_property}={expected_agent_str}"
 
