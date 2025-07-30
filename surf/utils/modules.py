@@ -23,11 +23,15 @@ def init_module(
         module_class (Type[T]): The class of the module to be initialized.
         params (dict): Additional parameters for initialization.
     """
-    module_name, class_name = module_config.module.rsplit(".", 1)
-    if module_name == "":
+    if module_config.module == "":
         raise ConfigError("Module name cannot be empty.")
+    module_name, class_name = module_config.module.rsplit(".", 1)
     module = importlib.import_module(module_name)
-    module_class: Type[T] = getattr(module, class_name)
+    try:
+        module_class: Type[T] = getattr(module, class_name)
+    except AttributeError:
+        raise ConfigError(f"Module '{module_name}' does not define a class '{class_name}'.")
+
     if not issubclass(module_class, module_super_class):
         raise ConfigError(
             f"Module class '{module_name}.{class_name}' is not a subclass of {module_super_class.__name__}."
@@ -35,7 +39,7 @@ def init_module(
     try:
         params = module_config.model_dump(exclude={"module", "config"})
         initialized_module = module_class(pipeline=pipeline, config=module_config.config, **params)
-    except TypeError as e:
+    except Exception as e:
         raise ConfigError(f"Failed to initialize module '{module_name}.{class_name}': {e}")
 
     return initialized_module
