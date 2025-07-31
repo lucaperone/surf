@@ -6,13 +6,15 @@ from typing import Any, Dict, List, Type, cast
 from unittest.mock import MagicMock
 
 import pytest
+from pytest import LogCaptureFixture
 from pytest_mock import MockerFixture
 
 from surf.accessors.trace import TraceAccessor
 from surf.core.config import ConfigModel, load_config
-from surf.core.exceptions import ConfigError
+from surf.core.exceptions import ConfigError, SurfException
 from surf.core.pipeline_proxy import FakePipelineProxy, PipelineProxy
 from surf.core.report import SurfReport, SurfWarning
+from surf.fpm.method_ids.cache import MethodIdCache
 from surf.fpm.method_ids.extractors.base import Extractor
 from surf.fpm.snyk_trace import (
     SnykTraceFpm,
@@ -70,6 +72,7 @@ warning_args_base: Dict[str, Any] = {
 sample_trace_data = [
     "org.example.safe.SafeClass.safeMethod()V",
     "org.example.vuln.VulnClass.safeMethod()V",
+    "org.example.vuln.submodule.VulnClass.safeMethod()V",
     "org.example.vuln.VulnClass.vulnerableMethod(Ljava/lang/String;)V",
     "org.another.package.SomeClass.method()I",
     "org.example.vuln.AnotherClass.anotherMethod()Z",
@@ -502,9 +505,23 @@ class TestFilterComputation:
             "packageName": "org.example.vuln.sub",
         }
         warning2 = SurfWarning(**warning2_args, unique_id=uuid.uuid4())
+        warning3_args = warning_args_base.copy()
+        warning3_args["extra"] = {
+            "vuln_id_from_tool": "SNYK-JAVA-ORGEXAMPLE-11111",
+            "language": "java",
+            "packageName": "weird.case",
+        }
+        warning3 = SurfWarning(**warning3_args, unique_id=uuid.uuid4())
+        warning4_args = warning_args_base.copy()
+        warning4_args["extra"] = {
+            "vuln_id_from_tool": "SNYK-JAVA-ORGEXAMPLE-22222",
+            "language": "java",
+            "packageName": "peculiar.case",
+        }
+        warning4 = SurfWarning(**warning4_args, unique_id=uuid.uuid4())
 
         assert isinstance(snyk_fpm.pipeline, FakePipelineProxy)
-        snyk_fpm.pipeline.report = SurfReport(title="Test Report", warnings=[warning1, warning2])
+        snyk_fpm.pipeline.report = SurfReport(title="Test Report", warnings=[warning1, warning2, warning3, warning4])
 
         snyk_fpm.method_ids = {
             warning1.unique_id: [
@@ -513,17 +530,18 @@ class TestFilterComputation:
             warning2.unique_id: [
                 {"module_name": "org.example.vuln.sub", "class_name": "SubClass", "method_name": "method2"}
             ],
+            warning3.unique_id: [
+                {"module_name": "peculiar.case", "class_name": "WeirdClass", "method_name": "method3"}
+            ],
+            warning4.unique_id: [
+                {"module_name": "weird.case", "class_name": "PeculiarClass", "method_name": "method4"}
+            ],
         }
-
-        # Mock the redundancy removal functions
-        # mocker.patch("surf.utils.regex.get_effective_prefixes", return_value=set())
-        # mocker.patch("surf.utils.regex.is_covered", return_value=False)
 
         snyk_fpm._compute_filters()
 
-        # Should have computed filters without errors
         assert snyk_fpm.filters is not None
-        assert len(snyk_fpm.trace_filters) == 1
+        assert len(snyk_fpm.trace_filters) == 2
 
 
 # --- Trace Computation Tests ---
@@ -679,7 +697,7 @@ class TestPrediction:
         assert score == 0.0
 
     def test_predict_class_match_no_method(self, snyk_fpm: SnykTraceFpm, mock_extractor: MagicMock) -> None:
-        """Test prediction when class matches but method doesn't."""
+        """Test prediction when class matches but method is not specified."""
         warning_args = warning_args_base.copy()
         warning_args["description"] = "Uses `org.example.vuln.VulnClass`"
         warning = SurfWarning(**warning_args, unique_id=uuid.uuid4())
@@ -696,6 +714,49 @@ class TestPrediction:
         # Should return 0.0 for class match without method
         score = snyk_fpm.predict(warning)
         assert score == 0.0
+
+    def test_predict_class_match_not_method(
+        self, snyk_fpm: SnykTraceFpm, mock_extractor: MagicMock, caplog: LogCaptureFixture
+    ) -> None:
+        """Test prediction when class matches but method doesn't."""
+        warning_args = warning_args_base.copy()
+        warning_args["description"] = "Uses `org.example.vuln.VulnClass`"
+        warning = SurfWarning(**warning_args, unique_id=uuid.uuid4())
+        assert isinstance(snyk_fpm.pipeline, FakePipelineProxy)
+        snyk_fpm.pipeline.report = SurfReport(title="Test Report", warnings=[warning])
+
+        # Set up method IDs with class and method
+        method_ids = [{"module_name": "org.example.vuln", "class_name": "VulnClass", "method_name": "unmatchedMethod"}]
+        mock_extractor.extract.return_value = method_ids
+
+        caplog.set_level("DEBUG")
+        snyk_fpm._compute_method_ids()
+        snyk_fpm._compute_filters()
+
+        snyk_fpm.predict(warning)
+        assert "Adding 0.0 score for class pattern match with weight" in caplog.text
+
+    def test_predict_module_match(
+        self, snyk_fpm: SnykTraceFpm, mock_extractor: MagicMock, caplog: LogCaptureFixture
+    ) -> None:
+        """Test prediction when module matches but no specific class or method."""
+        warning_args = warning_args_base.copy()
+        warning_args["description"] = "Uses `org.example.vuln`"
+        warning = SurfWarning(**warning_args, unique_id=uuid.uuid4())
+        assert isinstance(snyk_fpm.pipeline, FakePipelineProxy)
+        snyk_fpm.pipeline.report = SurfReport(title="Test Report", warnings=[warning])
+
+        method_ids = [
+            {"module_name": "org.example.vuln.submodule", "class_name": "VulnClass", "method_name": "unmatchedMethod"}
+        ]
+        mock_extractor.extract.return_value = method_ids
+
+        caplog.set_level("DEBUG")
+        snyk_fpm._compute_method_ids()
+        snyk_fpm._compute_filters()
+
+        snyk_fpm.predict(warning)
+        assert "score for module pattern match with weight" in caplog.text
 
     def test_predict_no_matches(
         self, snyk_fpm: SnykTraceFpm, mock_extractor: MagicMock, mock_trace_accessor: MagicMock
@@ -826,7 +887,7 @@ class TestIntegration:
         )
 
         mock_extractor = mocker.MagicMock(spec=Extractor)
-        mock_extractor.cache = None
+        mock_extractor.cache = MethodIdCache(str(tmp_path / "cache.db"))
         mocker.patch("surf.fpm.snyk_trace.init_module", return_value=mock_extractor)
 
         fpm = SnykTraceFpm(
@@ -837,8 +898,8 @@ class TestIntegration:
         )
 
         # Create warning with Snyk functions
-        warning_args = warning_args_base.copy()
-        warning_args["extra"] = {
+        warning1_args = warning_args_base.copy()
+        warning1_args["extra"] = {
             "vuln_id_from_tool": "SNYK-TEST-123",
             "language": "java",
             "packageName": "org.example.vuln",
@@ -846,12 +907,34 @@ class TestIntegration:
                 {"functionId": {"className": "org.example.vuln.VulnClass", "functionName": "vulnerableMethod"}}
             ],
         }
-        warning = SurfWarning(**warning_args, unique_id=uuid.uuid4())
-        cast(FakePipelineProxy, fpm.pipeline).report = SurfReport(title="Integration Test", warnings=[warning])
+        warning1 = SurfWarning(**warning1_args, unique_id=uuid.uuid4())
+
+        warning2_args = warning_args_base.copy()
+        warning2_args["extra"] = {
+            "vuln_id_from_tool": "SNYK-TEST-456",
+            "language": "java",
+            "packageName": "org.example.vuln.sub",
+            "functions": [
+                {
+                    "functionId": {
+                        "filePath": "org/example/vuln/VulnClass.java",
+                        "className": "VulnClass",
+                        "functionName": "vulnerableMethod",
+                    }
+                }
+            ],
+        }
+        warning2 = SurfWarning(**warning2_args, unique_id=uuid.uuid4())
+
+        cast(FakePipelineProxy, fpm.pipeline).report = SurfReport(
+            title="Integration Test", warnings=[warning1, warning2]
+        )
 
         # Should find method match and return 0.0
-        score = fpm.predict(warning)
-        assert score == 0.0
+        score1 = fpm.predict(warning1)
+        score2 = fpm.predict(warning2)
+        assert score1 == 0.0
+        assert score2 == 0.0
 
         # Extractor should not be called since Snyk functions were available
         mock_extractor.extract.assert_not_called()
@@ -906,9 +989,7 @@ class TestErrorHandling:
         with pytest.raises(Exception, match="Test error"):
             snyk_fpm.predict(warning)
 
-    def test_method_id_extraction_error(
-        self, snyk_fpm: SnykTraceFpm, mock_extractor: MagicMock, mocker: MockerFixture
-    ) -> None:
+    def test_method_id_extraction_error(self, snyk_fpm: SnykTraceFpm, mock_extractor: MagicMock) -> None:
         """Test handling of extractor errors."""
         warning = SurfWarning(**warning_args_base, unique_id=uuid.uuid4())
         assert isinstance(snyk_fpm.pipeline, FakePipelineProxy)
@@ -925,3 +1006,44 @@ class TestErrorHandling:
             assert warning.unique_id in snyk_fpm.method_ids
         except Exception:
             pytest.fail("_compute_method_ids should handle extractor errors gracefully")
+
+    def test_predict_failed_trace_computation(
+        self, snyk_fpm: SnykTraceFpm, mock_extractor: MagicMock, mocker: MockerFixture
+    ) -> None:
+        """Test prediction when trace computation fails."""
+        warning = SurfWarning(**warning_args_base, unique_id=uuid.uuid4())
+        assert isinstance(snyk_fpm.pipeline, FakePipelineProxy)
+        snyk_fpm.pipeline.report = SurfReport(title="Test Report", warnings=[warning])
+
+        method_ids = [{"module_name": "org.example.vuln", "class_name": "VulnClass", "method_name": "vulnerableMethod"}]
+        mock_extractor.extract.return_value = method_ids
+
+        # Mock _compute_trace to silently fail
+        mocker.patch.object(snyk_fpm, "_compute_trace", lambda: ())
+
+        with pytest.raises(SurfException, match="Failed to compute the trace."):
+            snyk_fpm.predict(warning)
+
+    def test_compute_filters_failed_method_ids_computation(self, snyk_fpm: SnykTraceFpm, mocker: MockerFixture) -> None:
+        """Test that compute_filters handles method_ids computation failure."""
+        warning = SurfWarning(**warning_args_base, unique_id=uuid.uuid4())
+        assert isinstance(snyk_fpm.pipeline, FakePipelineProxy)
+        snyk_fpm.pipeline.report = SurfReport(title="Test Report", warnings=[warning])
+
+        # Mock _compute_trace to silently fail
+        mocker.patch.object(snyk_fpm, "_compute_method_ids", lambda: ())
+
+        with pytest.raises(Exception, match="Failed to compute method IDs."):
+            snyk_fpm._compute_filters()
+
+    def test_compute_trace_failed_filters_computation(self, snyk_fpm: SnykTraceFpm, mocker: MockerFixture) -> None:
+        """Test that compute_trace handles filters computation failure."""
+        warning = SurfWarning(**warning_args_base, unique_id=uuid.uuid4())
+        assert isinstance(snyk_fpm.pipeline, FakePipelineProxy)
+        snyk_fpm.pipeline.report = SurfReport(title="Test Report", warnings=[warning])
+
+        # Mock _compute_filters to silently fail
+        mocker.patch.object(snyk_fpm, "_compute_filters", lambda: ())
+
+        with pytest.raises(Exception, match="Failed to compute filters."):
+            snyk_fpm._compute_trace()

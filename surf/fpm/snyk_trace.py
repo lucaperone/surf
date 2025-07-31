@@ -88,9 +88,8 @@ class SnykTraceFpm(FPM):
         # logger.debug("")
         if self.trace is None:
             self._compute_trace()
-
-        if self.trace is None:
-            raise SurfException("Failed to compute the trace.")
+            if self.trace is None:
+                raise SurfException("Failed to compute the trace.")
 
         if self.trace == [] or self.filters is None:
             return None
@@ -171,39 +170,38 @@ class SnykTraceFpm(FPM):
                 self.method_ids[warning.unique_id] = []
                 continue
 
-            try:
-                if warning.extra.get("functions_new"):
-                    self.method_ids[warning.unique_id] = [
-                        {
-                            "module_name": ".".join(func["functionId"]["className"].split(".")[:-1]),
-                            "class_name": func["functionId"]["className"].split(".")[-1],
-                            "method_name": func["functionId"]["functionName"],
-                        }
-                        for func in warning.extra["functions_new"]
-                    ]
-                    logger.debug(f"Snyk functions_new found: {self.method_ids[warning.unique_id]}")
-                    if self.extractor and self.extractor.cache is not None and self.config.cache_snyk_functions:
-                        self.extractor.cache.set(
-                            id, json.dumps(self.method_ids[warning.unique_id]), description=description
-                        )
-                    continue
-                if warning.extra.get("functions"):
-                    self.method_ids[warning.unique_id] = [
-                        {
-                            "module_name": func["functionId"]["filePath"].rsplit("/", 1)[0].replace("/", "."),
-                            "class_name": func["functionId"]["className"],
-                            "method_name": func["functionId"]["functionName"],
-                        }
-                        for func in warning.extra["functions"]
-                    ]
-                    logger.debug(f"Snyk functions found: {self.method_ids[warning.unique_id]}")
-                    if self.extractor and self.extractor.cache is not None and self.config.cache_snyk_functions:
-                        self.extractor.cache.set(
-                            id, json.dumps(self.method_ids[warning.unique_id]), description=description
-                        )
-                    continue
-            except KeyError:
-                logger.debug("No functions found in Snyk warning.")
+            if warning.extra.get("functions_new"):
+                self.method_ids[warning.unique_id] = [
+                    {
+                        "module_name": ".".join(func["functionId"]["className"].split(".")[:-1]),
+                        "class_name": func["functionId"]["className"].split(".")[-1],
+                        "method_name": func["functionId"]["functionName"],
+                    }
+                    for func in warning.extra["functions_new"]
+                ]
+                logger.debug(f"Snyk functions_new found: {self.method_ids[warning.unique_id]}")
+                if self.extractor and self.extractor.cache is not None and self.config.cache_snyk_functions:
+                    self.extractor.cache.set(
+                        id, json.dumps(self.method_ids[warning.unique_id]), description=description
+                    )
+                continue
+
+            if warning.extra.get("functions"):
+                self.method_ids[warning.unique_id] = [
+                    {
+                        "module_name": func["functionId"]["filePath"].rsplit("/", 1)[0].replace("/", "."),
+                        "class_name": func["functionId"]["className"],
+                        "method_name": func["functionId"]["functionName"],
+                    }
+                    for func in warning.extra["functions"]
+                ]
+                logger.debug(f"Snyk functions found: {self.method_ids[warning.unique_id]}")
+                if self.extractor and self.extractor.cache is not None and self.config.cache_snyk_functions:
+                    self.extractor.cache.set(
+                        id, json.dumps(self.method_ids[warning.unique_id]), description=description
+                    )
+                continue
+
             if self.extractor:
                 try:
                     self.method_ids[warning.unique_id] = self.extractor.extract(
@@ -268,10 +266,6 @@ class SnykTraceFpm(FPM):
 
                 checker = filters[j]
                 checker_prefixes = prefixes[checker]
-
-                print(f"Checking if '{candidate}' is redundant with '{checker}'")
-                print(f"is_covered: {is_covered(candidate_prefixes, checker_prefixes)}")
-                print(f"is_covered: {is_covered(checker_prefixes, candidate_prefixes)}")
 
                 if is_covered(candidate_prefixes, checker_prefixes):
                     if is_covered(checker_prefixes, candidate_prefixes):
