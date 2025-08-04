@@ -76,7 +76,7 @@ class DescriptionLocalExtractor(Extractor):
     """
 
     config: DescriptionLocalExtractorConfig
-    llm: Optional[Llama]
+    llm: Optional[Llama] = None
 
     def __init__(
         self,
@@ -98,10 +98,15 @@ class DescriptionLocalExtractor(Extractor):
         self.llm: Optional[Llama] = None
 
     def _init_llm(self) -> None:
-        self.llm = Llama(
-            model_path=self.config.local_model_path,
-            **self.config.llama_config if self.config.llama_config else {},
-        )
+        try:
+            print("Try")
+            self.llm = Llama(
+                model_path=self.config.local_model_path,
+                **self.config.llama_config if self.config.llama_config else {},
+            )
+        except Exception:
+            print("Except")
+            self.llm = None
 
     def __del__(self, **args: Any) -> None:
         super().__del__(**args)
@@ -126,23 +131,27 @@ class DescriptionLocalExtractor(Extractor):
         for attempt in range(self.config.max_retries):
             logger.debug(f"Attempt {attempt + 1}/{self.config.max_retries}")
 
-            response = self.llm.create_chat_completion(
-                messages=[
-                    {"role": "system", "content": ROLE},
-                    {"role": "user", "content": prompt},
-                ],
-                response_format=RESPONSE_FORMAT,
-                temperature=clamp(
-                    self.config.temperature + attempt * self.config.temperature_increment,
-                    0.0,
-                    self.config.max_retry_temperature,
-                ),
-                top_k=clamp(
-                    self.config.top_k + attempt * self.config.top_k_increment,
-                    1,
-                    self.config.max_retry_top_k,
-                ),
-            )
+            try:
+                response = self.llm.create_chat_completion(
+                    messages=[
+                        {"role": "system", "content": ROLE},
+                        {"role": "user", "content": prompt},
+                    ],
+                    response_format=RESPONSE_FORMAT,
+                    temperature=clamp(
+                        self.config.temperature + attempt * self.config.temperature_increment,
+                        0.0,
+                        self.config.max_retry_temperature,
+                    ),
+                    top_k=clamp(
+                        self.config.top_k + attempt * self.config.top_k_increment,
+                        1,
+                        self.config.max_retry_top_k,
+                    ),
+                )
+            except Exception as e:
+                logger.debug(f"LLM request failed: {e}")
+                continue
 
             if not isinstance(response, Dict):
                 continue

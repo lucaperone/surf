@@ -71,4 +71,6 @@ source = ["surf"]
 omit = [
   "__init__.py",
   "surf/trace_runners/*.py",
+  "surf/fpm/method_ids/cache_editor.py",
+  "surf/fpm/method_ids/cache_editor_tester.py",
 ]
