@@ -16,6 +16,16 @@
               <goal>shade</goal>
             </goals>
             <configuration>
+              <relocations>
+                <relocation>
+                  <pattern>javassist</pattern>
+                  <shadedPattern>surf.deps.javassist</shadedPattern>
+                </relocation>
+                <relocation>
+                  <pattern>com.fasterxml.jackson</pattern>
+                  <shadedPattern>surf.deps.com.fasterxml.jackson</shadedPattern>
+                </relocation>
+              </relocations>
               <transformers>
                 <transformer>
                   <manifestEntries>

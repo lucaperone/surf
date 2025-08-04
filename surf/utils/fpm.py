@@ -41,20 +41,45 @@ def compute_filters(
     for method_id in method_ids:
         filter: Filter = basic_filter.copy()
 
-        pattern = re.escape(package_name + ".")
-        if method_id["module_name"] and package_name != method_id["module_name"]:
-            filter["module_pattern"] = re.compile(f"{re.escape(method_id["module_name"] + ".")}.*?")
-            if method_id["module_name"].startswith(package_name):
-                if narrow_down_module_search:
-                    pattern = re.escape(method_id["module_name"] + ".")
-                else:
-                    pattern = re.escape(package_name + ".")
-            else:
-                pattern = f"({re.escape(method_id['module_name'])}|{re.escape(package_name)}){re.escape(".")}"
+        module_name = method_id["module_name"]
 
-        # Add .*? to allow for subdirectories, but use non-greedy matching
-        pattern += ".*?"
-        trace_filters.add(pattern)
+        # Define escaped names and the base "prefix" patterns (ending with an escaped dot)
+        escaped_package_name = re.escape(package_name)
+        package_prefix = f"{escaped_package_name}\\."
+
+        escaped_module_name = re.escape(module_name) if module_name else None
+        module_prefix = f"{escaped_module_name}\\."
+
+        # Scenario 1: No module name, or module is the same as the package.
+        if not module_name or package_name == module_name:
+            # `pattern` needs the wildcard for matching later on.
+            pattern = f"{package_prefix}.*?"
+            # `trace_filters` gets just the prefix.
+            trace_filters.add(package_prefix)
+
+        # Scenario 2: Module is a sub-module of the package.
+        elif module_name.startswith(package_name):
+            # The compiled filter needs the wildcard for matching.
+            filter["module_pattern"] = re.compile(f"{module_prefix}.*?")
+
+            # Determine which prefix to use based on the search flag.
+            base_prefix = module_prefix if narrow_down_module_search else package_prefix
+
+            # `pattern` gets the wildcard, but `trace_filters` gets the clean prefix.
+            pattern = f"{base_prefix}.*?"
+            trace_filters.add(base_prefix)
+
+        # Scenario 3: Module and package are disjoint.
+        else:
+            # The compiled filter needs the wildcard.
+            filter["module_pattern"] = re.compile(f"{module_prefix}.*?")
+
+            # Add both clean prefixes to the trace_filters.
+            trace_filters.add(module_prefix)
+            trace_filters.add(package_prefix)
+
+            # `pattern` needs the wildcard for matching.
+            pattern = f"({escaped_module_name}|{escaped_package_name})\\..*?"
 
         if method_id["class_name"]:
             # Pattern for class: package.*?.ClassName.*

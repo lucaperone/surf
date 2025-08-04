@@ -260,7 +260,7 @@ class SimpleJavaAccessor(TraceAccessor):
         try:
             filters_file.parent.mkdir(parents=True, exist_ok=True)
             with open(filters_file, "w", encoding="utf-8") as f:
-                json.dump(list(filters), f, indent=2)
+                json.dump(sorted(list(filters)), f, indent=2)
             logger.debug(f"Successfully wrote {len(filters)} filters to {filters_file}")
 
             final_command = self._build_final_command()

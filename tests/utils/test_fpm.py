@@ -194,3 +194,56 @@ class TestComputeFilter:
             == re.escape("org.example.vuln.") + r".*?" + re.escape("vulnerableMethod") + r".*"
         )
         assert trace_filters == {re.escape("org.example.vuln.") + ".*?"}
+
+    def test_compute_filters_double_trace_filters(self) -> None:
+        """Test compute_filters with a method ID that has a module name different from the package name."""
+        package_name = "org.example"
+        narrow_down_module_search = True
+        method_ids: list[MethodID] = [
+            {
+                "module_name": "org.example.vuln",
+                "class_name": "VulnClass",
+                "method_name": "vulnerableMethod",
+            },
+            {
+                "module_name": "org.another.package",
+                "class_name": "SomeClass",
+                "method_name": "method",
+            },
+        ]
+
+        filters, trace_filters = compute_filters(method_ids, package_name, narrow_down_module_search)
+
+        assert len(trace_filters) == 3
+        assert re.escape("org.example.vuln.") + ".*?" in trace_filters
+        assert re.escape("org.another.package.") + ".*?" in trace_filters
+        assert re.escape("org.example.") + ".*?" in trace_filters
+
+        assert len(filters) == 2
+        assert filters[0]["package_pattern"] is not None
+        assert filters[1]["package_pattern"] is not None
+        assert filters[0]["module_pattern"] is not None
+        assert filters[1]["module_pattern"] is not None
+        assert filters[0]["class_pattern"] is not None
+        assert filters[1]["class_pattern"] is not None
+        assert filters[0]["method_pattern"] is not None
+        assert filters[1]["method_pattern"] is not None
+        assert filters[0]["package_pattern"].pattern == re.escape(package_name + ".") + ".*?"
+        assert filters[1]["package_pattern"].pattern == re.escape(package_name + ".") + ".*?"
+        assert filters[0]["module_pattern"].pattern == re.escape("org.example.vuln.") + ".*?"
+        assert filters[1]["module_pattern"].pattern == re.escape("org.another.package.") + ".*?"
+        assert (
+            filters[0]["class_pattern"].pattern
+            == re.escape("org.example.vuln.") + r".*?" + re.escape("VulnClass") + r"\..*"
+        )
+        assert filters[1]["class_pattern"].pattern == r"(org\.another\.package|org\.example)\..*?SomeClass\..*"
+        assert (
+            filters[0]["method_pattern"].pattern
+            == re.escape("org.example.vuln.")
+            + r".*?"
+            + re.escape("VulnClass")
+            + r"\."
+            + re.escape("vulnerableMethod")
+            + r".*"
+        )
+        assert filters[1]["method_pattern"].pattern == r"(org\.another\.package|org\.example)\..*?SomeClass\.method.*"

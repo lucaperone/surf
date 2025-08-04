@@ -541,7 +541,7 @@ class TestFilterComputation:
         snyk_fpm._compute_filters()
 
         assert snyk_fpm.filters is not None
-        assert len(snyk_fpm.trace_filters) == 2
+        assert len(snyk_fpm.trace_filters) == 3
 
 
 # --- Trace Computation Tests ---

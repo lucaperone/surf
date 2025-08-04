@@ -15,20 +15,27 @@ public class FusionAgent {
     System.err.println("[FusionAgent] Initializing...");
     System.err.println("[FusionAgent] Agent arguments: " + (agentArgs == null ? "None" : agentArgs));
 
-    final AgentConfig config = new AgentConfig(agentArgs);
-    TracerRecorder.setConfig(config);
+    try {
+      final AgentConfig config = new AgentConfig(agentArgs);
+      TracerRecorder.setConfig(config);
 
-    List<String> loadedFilters = loadFilters(config);
+      List<String> loadedFilters = loadFilters(config);
 
-    inst.addTransformer(new JavassistTransformer(config, loadedFilters));
+      inst.addTransformer(new JavassistTransformer(config, loadedFilters));
 
-    Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-      System.err.println("[FusionAgent] JVM shutting down. Writing trace...");
-      TracerRecorder.writeTraceToFile();
-      System.err.println("[FusionAgent] Trace write attempt finished.");
-    }));
+      Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+        System.err.println("[FusionAgent] JVM shutting down. Writing trace...");
+        TracerRecorder.writeTraceToFile();
+        System.err.println("[FusionAgent] Trace write attempt finished.");
+      }));
 
-    System.err.println("[FusionAgent] Agent initialized successfully.");
+      System.err.println("[FusionAgent] Agent initialized successfully.");
+    } catch (Exception e) {
+      System.err.println(
+          "[FusionAgent] FATAL ERROR during agent initialization: " + e.getClass().getName() + ": " + e.getMessage());
+      e.printStackTrace(System.err);
+      throw new RuntimeException("Agent initialization failed", e);
+    }
   }
 
   private static List<String> loadFilters(AgentConfig config) {

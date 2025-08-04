@@ -267,18 +267,24 @@ class SnykTraceFpm(FPM):
                 checker = filters[j]
                 checker_prefixes = prefixes[checker]
 
+                # NOTE: Removed this logic because trace filters can't be alternated (x|y) anymore
+                # if is_covered(candidate_prefixes, checker_prefixes):
+                #     if is_covered(checker_prefixes, candidate_prefixes):
+                #         # Both filters cover each other; they are semantically equivalent.
+                #         # Remove the one that is lexicographically larger.
+                #         if candidate > checker:
+                #             is_candidate_redundant = True
+                #             logger.debug(f"Removing redundant filter: {candidate} is covered by {checker}")
+                #             break
+                #     else:
+                #         is_candidate_redundant = True
+                #         logger.debug(f"Removing redundant filter: {candidate} is covered by {checker}")
+                #         break
+
                 if is_covered(candidate_prefixes, checker_prefixes):
-                    if is_covered(checker_prefixes, candidate_prefixes):
-                        # Both filters cover each other; they are semantically equivalent.
-                        # Remove the one that is lexicographically larger.
-                        if candidate > checker:
-                            is_candidate_redundant = True
-                            logger.debug(f"Removing redundant filter: {candidate} is covered by {checker}")
-                            break
-                    else:
-                        is_candidate_redundant = True
-                        logger.debug(f"Removing redundant filter: {candidate} is covered by {checker}")
-                        break
+                    is_candidate_redundant = True
+                    logger.debug(f"Removing redundant filter: {candidate} is covered by {checker}")
+                    break
 
             if is_candidate_redundant:
                 redundant_filters.add(candidate)
