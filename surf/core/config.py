@@ -44,7 +44,6 @@ def get_actual_type(annotation: Type[T]) -> Type[T]:
     """Extract the actual type from Optional[T] or return the type as-is."""
     if get_origin(annotation) is Union or get_origin(annotation) is UnionType:
         args = get_args(annotation)
-        logger.warning(f"Union type arguments: {args}")
         if len(args) == 2 and type(None) in args:
             # If it's Union[T, None], return T
             return next(arg for arg in args if arg is not type(None))  # type: ignore
