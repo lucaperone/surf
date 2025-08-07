@@ -34,7 +34,7 @@ class SnykOpenSourceJsonImporter(Importer):
     def get_proprietary_config() -> Type[ProprietaryConfig]:
         return SnykOpenSourceJsonImporterConfig
 
-    def import_report(self, accessor: Optional[Accessor] = None) -> SurfReport:
+    def import_report(self) -> SurfReport:
         """Imports a Snyk Open-Source JSON report and returns a SurfReport."""
 
         report_json = load_json(self.config.file)
@@ -65,6 +65,7 @@ class SnykOpenSourceJsonImporter(Importer):
 
         surf_warnings: List[SurfWarning] = []
         vulnerabilities = project_data.get("vulnerabilities", [])
+        project_name = project_data.get("projectName", "Unknown Project")
         for vuln in vulnerabilities:
             if vuln.get("type") and vuln["type"] == "license":
                 continue
@@ -87,6 +88,7 @@ class SnykOpenSourceJsonImporter(Importer):
                 "project": project_data.get("projectName"),
                 "functions": vuln.get("functions", []),
                 "functions_new": vuln.get("functions_new", []),
+                "key": f"{project_name}-{vuln.get('id', 'unknown')}",
             }
 
             surf_warning = SurfWarning(

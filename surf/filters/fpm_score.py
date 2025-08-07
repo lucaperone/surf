@@ -31,7 +31,7 @@ class FpmScoreFilter(Filter):
 
     def filter_warning(self, warning: SurfWarning) -> bool:
         """Returns True if the warning is above (or below) the threshold (included)."""
-        if not warning.fpm_score and warning.fpm_score != 0.0:
+        if warning.fpm_score is None:
             return self.config.keep_none
 
         return (

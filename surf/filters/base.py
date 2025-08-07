@@ -21,4 +21,4 @@ class Filter(SurfModule):
 
     @abstractmethod
     def filter_warning(self, warning: SurfWarning) -> bool:
-        """Returns True if the warning needs to be filtered."""
+        """Returns True if the warning needs to be kept, False if it should be filtered out."""

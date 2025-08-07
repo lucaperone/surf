@@ -34,7 +34,7 @@ class SonarQubeJsonImporter(Importer):
     def get_proprietary_config() -> Type[ProprietaryConfig]:
         return SonarQubeJsonImporterConfig
 
-    def import_report(self, accessor: Optional[Accessor] = None) -> SurfReport:
+    def import_report(self) -> SurfReport:
         """Imports a SonarQube JSON report and returns a SurfReport."""
         report_json = load_json(self.config.file)
         filename = get_filename(self.config.file)
