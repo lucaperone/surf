@@ -9,7 +9,7 @@ from typing import IO, Dict, List, Literal, Set, Type
 
 from pydantic import Field, field_validator
 
-from surf.accessors.trace import TraceAccessor
+from surf.accessors.callgraph import CallGraphAccessor
 from surf.core.exceptions import ConfigError
 from surf.core.pipeline_proxy import PipelineProxy
 from surf.utils.typing import ProprietaryConfig
@@ -85,7 +85,7 @@ class SimpleJavaAccessorConfig(ProprietaryConfig):
             raise ConfigError(f"Invalid path type provided: {type(v)}. Expected string.")
 
 
-class SimpleJavaAccessor(TraceAccessor):
+class SimpleJavaAccessor(CallGraphAccessor):
     """
     Accessor for running Java application tests with a tracing Java Agent attached.
     Handles merging uniquely named (PID+UUID) trace files from multiple JVM processes.
@@ -108,7 +108,7 @@ class SimpleJavaAccessor(TraceAccessor):
     def get_proprietary_config() -> Type[ProprietaryConfig]:
         return SimpleJavaAccessorConfig
 
-    def run_with_trace(self, filters: Set[str]) -> List[str]:
+    def get_callgraph(self, filters: Set[str]) -> List[str]:
         if self.config.mode != "tests":
             raise ConfigError("Only 'tests' mode is supported for SimpleJavaAccessor.")  # pragma: no cover
         return self.run_tests_with_trace(filters)

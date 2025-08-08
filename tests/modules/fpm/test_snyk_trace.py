@@ -9,7 +9,7 @@ import pytest
 from pytest import LogCaptureFixture
 from pytest_mock import MockerFixture
 
-from surf.accessors.trace import TraceAccessor
+from surf.accessors.callgraph import CallGraphAccessor
 from surf.core.config import ConfigModel, load_config
 from surf.core.exceptions import ConfigError, SurfException
 from surf.core.pipeline_proxy import FakePipelineProxy, PipelineProxy
@@ -83,9 +83,9 @@ sample_trace_data = [
 
 @pytest.fixture
 def mock_trace_accessor(mocker: MockerFixture) -> MagicMock:
-    """Fixture to create a mocked TraceAccessor."""
-    mock_accessor: MagicMock = mocker.MagicMock(spec=TraceAccessor)
-    mock_accessor.run_with_trace = mocker.MagicMock(return_value=sample_trace_data)
+    """Fixture to create a mocked CallGraphAccessor."""
+    mock_accessor: MagicMock = mocker.MagicMock(spec=CallGraphAccessor)
+    mock_accessor.get_callgraph = mocker.MagicMock(return_value=sample_trace_data)
     return mock_accessor
 
 
@@ -258,9 +258,9 @@ class TestSnykTraceFpmInit:
             )
 
     def test_init_wrong_accessor_type(self, basic_config: SnykTraceFpmConfig, mocker: MockerFixture) -> None:
-        """Test initialization fails when accessor is not a TraceAccessor."""
+        """Test initialization fails when accessor is not a CallGraphAccessor."""
         proxy = FakePipelineProxy()
-        proxy.accessor = mocker.MagicMock(spec=object)  # Not a TraceAccessor
+        proxy.accessor = mocker.MagicMock(spec=object)  # Not a CallGraphAccessor
 
         mocker.patch("surf.fpm.snyk_trace.init_module", return_value=mocker.MagicMock())
 
@@ -558,11 +558,11 @@ class TestTraceComputation:
         snyk_fpm._compute_trace()
 
         assert snyk_fpm.trace == sample_trace_data
-        mock_trace_accessor.run_with_trace.assert_called_once_with(snyk_fpm.trace_filters)
+        mock_trace_accessor.get_callgraph.assert_called_once_with(snyk_fpm.trace_filters)
 
     def test_compute_trace_empty_result(self, snyk_fpm: SnykTraceFpm, mock_trace_accessor: MagicMock) -> None:
         """Test trace computation with empty result."""
-        mock_trace_accessor.run_with_trace.return_value = []
+        mock_trace_accessor.get_callgraph.return_value = []
         snyk_fpm.trace_filters = {"org\\.example\\..*"}
 
         # Empty trace should just log a warning and return, not raise an exception
@@ -592,7 +592,7 @@ class TestTraceComputation:
             return 0
 
         # Mock the trace_data
-        mock_trace_accessor.run_with_trace.return_value = [
+        mock_trace_accessor.get_callgraph.return_value = [
             "org.example.SomeClass.method()V",
             "org.example.OtherClass.method()V",
             "com.unrelated.Class.method()V",
@@ -682,7 +682,7 @@ class TestPrediction:
         mock_extractor.extract.return_value = method_ids
 
         # Set up trace that includes the vulnerable method
-        mock_trace_accessor.run_with_trace.return_value = [
+        mock_trace_accessor.get_callgraph.return_value = [
             "org.example.safe.SafeClass.safeMethod()V",
             "org.example.vuln.VulnClass.vulnerableMethod(Ljava/lang/String;)V",  # This should match
             "org.another.package.SomeClass.method()I",
@@ -773,7 +773,7 @@ class TestPrediction:
         mock_extractor.extract.return_value = method_ids
 
         # Set up trace that doesn't match
-        mock_trace_accessor.run_with_trace.return_value = [
+        mock_trace_accessor.get_callgraph.return_value = [
             "org.example.safe.SafeClass.safeMethod()V",
             "com.unrelated.package.Class.method()V",
         ]
@@ -794,7 +794,7 @@ class TestPrediction:
 
         method_ids = [{"module_name": "org.example.vuln", "class_name": "VulnClass", "method_name": "vulnerableMethod"}]
         mock_extractor.extract.return_value = method_ids
-        mock_trace_accessor.run_with_trace.return_value = []
+        mock_trace_accessor.get_callgraph.return_value = []
 
         snyk_fpm._compute_method_ids()
         snyk_fpm._compute_filters()
@@ -835,7 +835,7 @@ class TestPrediction:
 
         method_ids = [{"module_name": "org.example.vuln", "class_name": "VulnClass", "method_name": "vulnerableMethod"}]
         mock_extractor.extract.return_value = method_ids
-        mock_trace_accessor.run_with_trace.return_value = []  # This will result in empty trace
+        mock_trace_accessor.get_callgraph.return_value = []  # This will result in empty trace
 
         snyk_fpm._compute_method_ids()
         snyk_fpm._compute_filters()

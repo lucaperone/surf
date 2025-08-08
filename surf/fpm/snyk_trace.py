@@ -14,7 +14,7 @@ from typing import (
 
 from pydantic import Field
 
-from surf.accessors.trace import TraceAccessor
+from surf.accessors.callgraph import CallGraphAccessor
 from surf.core.exceptions import ConfigError, SurfException
 from surf.core.pipeline_proxy import PipelineProxy
 from surf.core.report import SurfWarning
@@ -62,7 +62,7 @@ class SnykTraceFpm(FPM):
     trace_filters: Set[str]
     method_ids: Optional[Dict[uuid.UUID, List[MethodID]]]
     n_effective_filters: int
-    accessor: TraceAccessor
+    accessor: CallGraphAccessor
     extractor: Optional[Extractor]
 
     def __init__(self, pipeline: PipelineProxy, config: SnykTraceFpmConfig, name: str, weight: float) -> None:
@@ -76,7 +76,7 @@ class SnykTraceFpm(FPM):
 
         self.extractor = init_module(Extractor, pipeline, self.config.extractor) if self.config.extractor else None
 
-        if pipeline.accessor is None or not isinstance(pipeline.accessor, TraceAccessor):
+        if pipeline.accessor is None or not isinstance(pipeline.accessor, CallGraphAccessor):
             raise ConfigError(f"'{pipeline.accessor.__class__.__name__}' does not support trace running.")
         self.accessor = pipeline.accessor
 
@@ -298,8 +298,8 @@ class SnykTraceFpm(FPM):
             if self.filters is None:
                 raise SurfException("Failed to compute filters.")
 
-        # trace_data = self.accessor.run_with_trace(set())
-        trace_data = self.accessor.run_with_trace(self.trace_filters)
+        # trace_data = self.accessor.get_callgraph(set())
+        trace_data = self.accessor.get_callgraph(self.trace_filters)
         # with open(self.pipeline.config.accessor.config.trace_file, "r") as f:  # type: ignore
         #     trace_data = json.load(f)
 
