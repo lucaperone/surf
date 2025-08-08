@@ -13,7 +13,7 @@ class FpmScoreFilterConfig(ProprietaryConfig):
     """Configuration for severity filter."""
 
     threshold: float = 0.5
-    keep: Literal["above", "below"] = "below"
+    keep: Literal["gt", "ge", "lt", "le", "eq"] = "le"
     keep_none: bool = False
 
 
@@ -30,12 +30,18 @@ class FpmScoreFilter(Filter):
         return FpmScoreFilterConfig
 
     def filter_warning(self, warning: SurfWarning) -> bool:
-        """Returns True if the warning is above (or below) the threshold (included)."""
+        """Returns True if the warning's score (gt, ge, lt, le, eq) the threshold."""
         if warning.fpm_score is None:
             return self.config.keep_none
 
-        return (
-            warning.fpm_score >= self.config.threshold
-            if self.config.keep == "above"
-            else warning.fpm_score <= self.config.threshold
-        )
+        if self.config.keep == "gt":
+            return warning.fpm_score > self.config.threshold
+        elif self.config.keep == "ge":
+            return warning.fpm_score >= self.config.threshold
+        elif self.config.keep == "lt":
+            return warning.fpm_score < self.config.threshold
+        elif self.config.keep == "le":
+            return warning.fpm_score <= self.config.threshold
+        elif self.config.keep == "eq":
+            return warning.fpm_score == self.config.threshold
+        return False  # coverage: ignore

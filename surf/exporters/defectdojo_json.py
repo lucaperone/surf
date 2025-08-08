@@ -1,16 +1,15 @@
 import json
-from typing import Any, Dict, List, Type
+from typing import Any, Dict, List, Literal, Type, TypedDict
 
 from surf.core.pipeline_proxy import PipelineProxy
 from surf.exporters.base import Exporter
-from surf.utils.typing import ProprietaryConfig
+from surf.utils.typing import DefectDojoFinding, DefectDojoGenericFindingsImport, ProprietaryConfig
 
 
 class DefectDojoJsonExporterConfig(ProprietaryConfig):
     """Configuration for DefectDojo JSON exporter."""
 
     output_file: str
-    type: str = "SurfReport"
     date_format: str = "%Y-%m-%d"
 
 
@@ -29,12 +28,12 @@ class DefectDojoJsonExporter(Exporter):
 
     def export_report(self) -> None:
         config: DefectDojoJsonExporterConfig = self.config
-        findings: List[Dict[str, Any]] = []
+        findings: List[DefectDojoFinding] = []
 
         # Allowed keys available here:
         # https://github.com/DefectDojo/django-DefectDojo/blob/master/dojo/tools/generic/json_parser.py
         for warning in self.pipeline.report.warnings:
-            finding: Dict[str, Any] = {
+            finding: DefectDojoFinding = {
                 "title": warning.title,
                 "description": warning.description,
                 "severity": warning.severity if warning.severity else None,
@@ -70,7 +69,10 @@ class DefectDojoJsonExporter(Exporter):
             finding = {k: v for k, v in finding.items() if v is not None and v != []}
             findings.append(finding)
 
-        output_data = {"name": self.pipeline.report.title, "type": self.config.type, "findings": findings}
+        output_data = DefectDojoGenericFindingsImport(
+            name=self.pipeline.report.title,
+            findings=findings,
+        )
 
         with open(config.output_file, "w", encoding="utf-8") as f:
             json.dump(output_data, f, indent=2)

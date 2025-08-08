@@ -1,7 +1,8 @@
 import hashlib
-from typing import Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple, TypedDict
 
 from surf.core.report import SurfWarning
+from surf.utils.typing import DefectDojoFinding
 
 
 def get_warning_info(warning: SurfWarning) -> Tuple[str, str, str, Optional[str]]:
@@ -23,3 +24,28 @@ def get_warning_info(warning: SurfWarning) -> Tuple[str, str, str, Optional[str]
     package: str = warning.extra.get("packageName", "").split(":")[0]
 
     return description, id, package, language
+
+
+def fill_dd_finding_snyk(snyk_vuln: Dict[str, Any], warning: SurfWarning, title: str) -> DefectDojoFinding:
+    return DefectDojoFinding(
+        title=title,
+        description=warning.description,
+        severity=warning.severity.value if warning.severity else "Info",
+        date=str(warning.date),
+        cwe=snyk_vuln.get("identifiers", {}).get("cwe"),
+        cve=snyk_vuln.get("identifiers", {}).get("cve"),
+        epss_score=snyk_vuln.get("epssDetails", {}).get("probability"),
+        epss_percentile=snyk_vuln.get("epssDetails", {}).get("percentile"),
+        cvssv3=snyk_vuln.get("CVSSv3"),
+        cvssv3_score=snyk_vuln.get("cvssDetails", {}).get("cvssV3BaseScore"),
+        references=str(snyk_vuln.get("references", [])),
+        false_p=warning.fpm_score == 1.0,
+        component_name="Snyk Open-Source",
+        static_finding=True,
+        dynamic_finding=True,  # TODO: Keep track during pipeline according to modules used
+        unique_id_from_tool=snyk_vuln.get("id", "unknown"),
+        vuln_id_from_tool=snyk_vuln.get("id", "unknown"),
+        # nb_occurences=1,
+        publish_date=snyk_vuln.get("publicationTime"),
+        tags=warning.flattened_tags,
+    )

@@ -111,7 +111,7 @@ class Pipeline:
         for exporter_config in exporters_config:
             self.logger.info(f"Exporting report with '{exporter_config.module}'")
             exporter: Exporter = init_module(Exporter, self.proxy, exporter_config)
-            exporter.export_report()
+            exporter.export_pipeline_report()
 
     def _default_export(self) -> None:
         from surf.exporters.surf_json import SurfJsonExporter, SurfJsonExporterConfig

@@ -1,6 +1,8 @@
+from enum import Enum
 import re
-from typing import List
+from typing import List, Optional
 
+from surf.core.report import Severity
 from surf.utils.typing import Filter, Matches, MethodID, empty_filter
 
 
@@ -98,3 +100,21 @@ def compute_filters(
         method_ids_filters.append(filter)
 
     return (method_ids_filters, trace_filters)
+
+
+class FpmSeverityMap(float, Enum):
+    """Enum to map FPM scores to severity levels."""
+
+    INFO = 1.0
+    LOW = 0.7
+    MEDIUM = 0.4
+    HIGH = 0.1
+    CRITICAL = 0.0
+
+    @classmethod
+    def from_score(cls, score: Optional[float]) -> "FpmSeverityMap":
+        """Maps a score to the corresponding severity level."""
+        for level in cls:
+            if score is not None and score <= level.value:
+                return level
+        return cls.INFO

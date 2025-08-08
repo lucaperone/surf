@@ -6,6 +6,8 @@ from typing import Any, Dict, List, Optional, TypedDict
 
 from pydantic import BaseModel, ConfigDict
 
+from surf.utils.conversions import convert_severity_int
+
 logger = logging.getLogger(__name__)
 
 
@@ -15,6 +17,12 @@ class Severity(str, Enum):
     MEDIUM = "Medium"
     HIGH = "High"
     CRITICAL = "Critical"
+
+    def __gt__(self, value: str) -> bool:
+        return convert_severity_int(self) > convert_severity_int(Severity(value))
+
+    def __lt__(self, value: str) -> bool:
+        return convert_severity_int(self) < convert_severity_int(Severity(value))
 
 
 class SurfWarningPrediction(TypedDict):
@@ -74,6 +82,10 @@ class SurfWarning(BaseModel):
     @property
     def categories(self) -> List[str]:
         return list(self.tags.keys())
+
+    @property
+    def flattened_tags(self) -> List[str]:
+        return [f"{cat}_{tag}" for cat_tags in self.tags.items() for cat, tag in cat_tags]
 
     def tag(self, categories_tags: List[CategoryTags]) -> None:
         for category_tags in categories_tags:

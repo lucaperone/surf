@@ -8,26 +8,26 @@ from surf.core.report import Severity
 def convert_import_severity(severity: str) -> Severity:
     sev = severity.lower()
     if sev == "blocker":
-        return Severity["CRITICAL"]
+        return Severity.CRITICAL
     if sev == "critical":
-        return Severity["CRITICAL"]
+        return Severity.CRITICAL
     if sev == "major":
-        return Severity["MEDIUM"]
+        return Severity.MEDIUM
     if sev == "minor":
-        return Severity["LOW"]
+        return Severity.LOW
     if sev in {"high", "medium", "low"}:
         return Severity[sev.upper()]
-    return Severity["INFO"]
+    return Severity.INFO
 
 
 def convert_severity_int(severity: Severity) -> int:
-    if severity == Severity["CRITICAL"]:
+    if severity == Severity.CRITICAL:
         return 4
-    if severity == Severity["HIGH"]:
+    if severity == Severity.HIGH:
         return 3
-    if severity == Severity["MEDIUM"]:
+    if severity == Severity.MEDIUM:
         return 2
-    if severity == Severity["LOW"]:
+    if severity == Severity.LOW:
         return 1
     return 0
 
