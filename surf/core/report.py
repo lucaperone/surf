@@ -1,28 +1,13 @@
 import logging
 import uuid
 from datetime import datetime
-from enum import Enum
 from typing import Any, Dict, List, Optional, TypedDict
 
 from pydantic import BaseModel, ConfigDict
 
-from surf.utils.conversions import convert_severity_int
+from surf.utils.severity import Severity
 
 logger = logging.getLogger(__name__)
-
-
-class Severity(str, Enum):
-    INFO = "Info"
-    LOW = "Low"
-    MEDIUM = "Medium"
-    HIGH = "High"
-    CRITICAL = "Critical"
-
-    def __gt__(self, value: str) -> bool:
-        return convert_severity_int(self) > convert_severity_int(Severity(value))
-
-    def __lt__(self, value: str) -> bool:
-        return convert_severity_int(self) < convert_severity_int(Severity(value))
 
 
 class SurfWarningPrediction(TypedDict):

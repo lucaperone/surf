@@ -9,8 +9,8 @@ from pytest_mock import MockerFixture
 from surf.core.config import ConfigModel, load_config
 from surf.core.pipeline import Pipeline
 from surf.core.pipeline_proxy import FakePipelineProxy, PipelineProxy
-from surf.core.report import Severity
 from surf.exporters.surf_json import SurfJsonExporterConfig
+from surf.utils.severity import Severity
 from tests.utils_for_tests import create_temp_config
 
 logger = logging.getLogger(__name__)
@@ -81,7 +81,7 @@ def test_full_pipeline(tmp_path: str, caplog: LogCaptureFixture) -> None:
         "filters": [
             {
                 "module": "surf.filters.severity.SeverityFilter",
-                "config": {"threshold": Severity.HIGH.value, "keep": "above", "keep_none": False},
+                "config": {"threshold": Severity.HIGH.value, "keep": "ge", "keep_none": False},
             },
             {
                 "module": "surf.filters.tags.TagsFilter",

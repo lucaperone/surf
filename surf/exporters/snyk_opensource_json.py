@@ -1,26 +1,27 @@
 import json
 import logging
-from typing import Any, Dict, List, Literal, Optional, Set, Tuple, Type, TypedDict
+from typing import Any, Dict, List, Literal, Optional, Set, Type
 
 from pydantic import Field
 
 from surf.accessors.callgraph import CallGraphAccessor
 from surf.core.exceptions import EmptyReportError
 from surf.core.pipeline_proxy import PipelineProxy
-from surf.core.report import Severity, SurfWarning
+from surf.core.report import SurfReport
 from surf.exporters.base import Exporter
 from surf.exporters.surf_json import SurfJsonExporter, SurfJsonExporterConfig
 from surf.importers.snyk_opensource_json import SnykOpenSourceJsonImporterConfig
 from surf.utils.file_handlers import get_filename, load_json
 from surf.utils.fpm import FpmSeverityMap
+from surf.utils.severity import Severity
 from surf.utils.snyk import fill_dd_finding_snyk
 from surf.utils.typing import (
     DefectDojoFinding,
     DefectDojoGenericFindingsImport,
     MatchedVulnerability,
     ProprietaryConfig,
-    SnykUpgradeField,
     SnykRemediationField,
+    SnykUpgradeField,
 )
 
 logger = logging.getLogger(__name__)
@@ -34,9 +35,11 @@ class SnykOpenSourceJsonExporterConfig(ProprietaryConfig):
         description="Whether to merge subprojects into a single project in the output JSON.",
     )
 
-    merged_project_name: str = Field(
-        default="Merged Project",
-        description="The name of the merged project when merging subprojects.",
+    merged_project_name: Optional[str] = Field(
+        default=None,
+        description="The name of the merged project when merging subprojects. "
+        "If not set, is the biggest common prefix of all project names. "
+        "Defaults to 'Merged Project' if no common prefix is found.",
     )
 
     merge_vulnerabilities_mode: Literal["no_merge", "snyk_id", "package_name", "package_name_version", "upgrade"] = (
@@ -96,7 +99,7 @@ class SnykOpenSourceJsonExporter(Exporter):
     def get_proprietary_config() -> Type[ProprietaryConfig]:
         return SnykOpenSourceJsonExporterConfig
 
-    def export_report(self) -> None:
+    def export_report(self, surf_report: SurfReport) -> None:
         if not isinstance(self.pipeline.config.importer.config, SnykOpenSourceJsonImporterConfig):
             logger.error("The importer is not a Snyk Open-Source JSON importer, defaulting to the SURF JSON exporter.")
             SurfJsonExporter(
@@ -126,9 +129,9 @@ class SnykOpenSourceJsonExporter(Exporter):
             output_report = None
 
             if isinstance(report_json, dict):
-                output_report = self._filter_project_vulnerabilities(report_json)
+                output_report = self._filter_project_vulnerabilities(report_json, surf_report)
             else:
-                output_report = [self._filter_project_vulnerabilities(project) for project in report_json]
+                output_report = [self._filter_project_vulnerabilities(project, surf_report) for project in report_json]
 
             with open(self.config.output_file, "w", encoding="utf-8") as f:
                 json.dump(output_report, f, indent=2)
@@ -151,7 +154,7 @@ class SnykOpenSourceJsonExporter(Exporter):
         matched_vulnerabilities: Dict[str, List[MatchedVulnerability]] = {}
         upgrades: Dict[str, SnykUpgradeField] = {}
         for project in projects_to_process:
-            matched_vulnerabilities[project["projectName"]] = self._match_vulnerabilities(project)
+            matched_vulnerabilities[project["projectName"]] = self._match_vulnerabilities(project, surf_report)
             upgrades[project["projectName"]] = project.get("remediation", {}).get("upgrade", {})
 
         # Process the matched vulnerabilities
@@ -163,42 +166,64 @@ class SnykOpenSourceJsonExporter(Exporter):
         with open(self.config.output_file, "w", encoding="utf-8") as f:
             json.dump(output, f, indent=2)
 
-    def _filter_project_vulnerabilities(self, project: Dict[str, Any]) -> Dict[str, Any]:
+    def _filter_project_vulnerabilities(self, project: Dict[str, Any], surf_report: SurfReport) -> Dict[str, Any]:
         filtered_project = project.copy()
-        filtered_project["vulnerabilities"] = [m["tool_vulnerability"] for m in self._match_vulnerabilities(project)]
+        filtered_project["vulnerabilities"] = [
+            m["tool_vulnerability"] for m in self._match_vulnerabilities(project, surf_report)
+        ]
         return filtered_project
 
     def _merge_subprojects(self, projects: List[Dict[str, Any]]) -> Dict[str, Any]:
         """Merges multiple Snyk projects into a single project."""
 
-        # TODO: complete with fields needed for the custom format
         merged_project: Dict[str, Any] = {
             "projectName": self.config.merged_project_name,
             "vulnerabilities": [],
-            "remediation": {"unresolved": [], "upgrade": {}, "patch": {}, "ignore": {}, "pin": {}},
+            "remediation": {},
         }
 
+        if self.config.merged_project_name is None:
+            # Determine the common prefix of all project names
+            common_prefix = None
+            for project in projects:
+                if "projectName" in project:
+                    if common_prefix is None:
+                        common_prefix = project["projectName"]
+                    else:
+                        while not project["projectName"].startswith(common_prefix):
+                            common_prefix = common_prefix[:-1]
+            merged_project["projectName"] = common_prefix or "Merged Project"
+
+        remediation: SnykRemediationField = {
+            "unresolved": [],
+            "upgrade": {},
+            "patch": {},
+            "ignore": {},
+            "pin": {},
+        }
         for project in projects:
+
             if "vulnerabilities" in project:
                 merged_project["vulnerabilities"].extend(project["vulnerabilities"])
+
             if "remediation" in project:
-                for key in merged_project["remediation"]:
-                    if key == "upgrade":
-                        merged_project["remediation"][key].extend(project["remediation"].get(key, []))
+                for key in remediation.keys():
+                    if key == "unresolved":
+                        remediation[key].extend(project["remediation"].get(key, []))
                     else:
-                        merged_project["remediation"][key].update(project["remediation"].get(key, {}))
+                        remediation[key].update(project["remediation"].get(key, {}))
+
+        merged_project["remediation"] = remediation
 
         return merged_project
 
-    def _match_vulnerabilities(self, project_data: Dict[str, Any]) -> List[MatchedVulnerability]:
+    def _match_vulnerabilities(self, project_data: Dict[str, Any], report: SurfReport) -> List[MatchedVulnerability]:
         snyk_vulnerabilities = project_data.get("vulnerabilities", [])
         project_name = project_data.get("projectName", "Unknown Project")
 
         # Create a lookup dictionary for warnings by key
         # Acts as a filter to remove Snyk vulnerabilities that do not have a corresponding warning
-        warning_lookup = {
-            warning.extra.get("key"): warning for warning in self.pipeline.report.warnings if warning.extra.get("key")
-        }
+        warning_lookup = {warning.extra.get("key"): warning for warning in report.warnings if warning.extra.get("key")}
 
         remediation: Optional[SnykRemediationField] = project_data.get("remediation", None)
         if remediation is None:
@@ -330,7 +355,9 @@ class SnykOpenSourceJsonExporter(Exporter):
                 # --- Phase 2: Finalization ---
                 # Process the aggregated findings to set final details
                 for key, finding in aggregated_findings.items():
+                    finding.unique_id_from_tool = key
                     if self.config.merge_vulnerabilities_mode == "snyk_id":
+                        finding.vuln_id_from_tool = key
                         finding.title = f"{key} - {finding.title}"
 
                         description = "## Projects affected\n- " + "\n- ".join(original_projects[key])
@@ -354,9 +381,9 @@ class SnykOpenSourceJsonExporter(Exporter):
 
                 if self.config.use_upgrade_remediation:
                     # Add upgrade remediation findings
-                    # FIXME: Check logic, was rushed
                     for upgrade_key, finding in aggregated_update_findings.items():
                         if upgrade_key in upgrades:
+                            finding.unique_id_from_tool = upgrade_key
                             upgrade_data = upgrades[upgrade_key]
                             description = f"**Upgrading to** `{upgrade_data['upgradeTo']}`"
                             description += "\n\n**Upgrades:**\n- " + "\n- ".join(upgrade_data.get("vulns", []))

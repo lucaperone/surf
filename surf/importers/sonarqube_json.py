@@ -1,16 +1,15 @@
 import logging
 from datetime import datetime
-from typing import Optional, Type
+from typing import Type
 
 from pydantic import Field
 
-from surf.accessors.base import Accessor
 from surf.core.exceptions import EmptyReportError
 from surf.core.pipeline_proxy import PipelineProxy
 from surf.core.report import SurfReport, SurfWarning
 from surf.importers.base import Importer
-from surf.utils.conversions import convert_import_severity
 from surf.utils.file_handlers import get_filename, load_json
+from surf.utils.severity import convert_import_severity
 from surf.utils.typing import ProprietaryConfig
 
 logger = logging.getLogger(__name__)

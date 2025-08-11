@@ -3,6 +3,7 @@ from typing import Type
 from pydantic import Field
 
 from surf.core.pipeline_proxy import PipelineProxy
+from surf.core.report import SurfReport
 from surf.exporters.base import Exporter
 from surf.utils.typing import ProprietaryConfig
 
@@ -25,6 +26,6 @@ class SurfJsonExporter(Exporter):
     def get_proprietary_config() -> Type[ProprietaryConfig]:
         return SurfJsonExporterConfig
 
-    def export_report(self) -> None:
+    def export_report(self, report: SurfReport) -> None:
         with open(self.config.output_file, "w", encoding="utf-8") as f:
-            f.write(self.pipeline.report.model_dump_json(indent=2))
+            f.write(report.model_dump_json(indent=2))

@@ -1,6 +1,6 @@
-from dataclasses import dataclass
 import logging
 import re
+from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 from typing import Any, Dict, List, Literal, Optional, TypedDict
@@ -237,10 +237,10 @@ class DefectDojoFinding:
     planned_remediation_date: Optional[str] = None
     planned_remediation_version: Optional[str] = None
     effort_for_fixing: Optional[str] = None
-    tags: List[str] = []
-    vulnerability_ids: List[str] = []
-    endpoints: List[DefectDojoEndpoint] = []
-    files: List[DefectDojoFile] = []
+    tags: List[str] = field(default_factory=list)
+    vulnerability_ids: List[str] = field(default_factory=list)
+    endpoints: List[DefectDojoEndpoint] = field(default_factory=list)
+    files: List[DefectDojoFile] = field(default_factory=list)
 
 
 @dataclass
@@ -254,7 +254,7 @@ class DefectDojoGenericFindingsImport:
     dynamic_tool: bool = False
     static_tool: bool = False
     soc: bool = False
-    findings: List[DefectDojoFinding] = []
+    findings: List[DefectDojoFinding] = field(default_factory=list)
 
 
 class MatchedVulnerability(TypedDict):

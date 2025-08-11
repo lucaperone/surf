@@ -47,7 +47,7 @@ def test_export(tmp_path: str) -> None:
 
     exporter_config = DefectDojoCsvExporterConfig(output_file=f"{tmp_path}/test_export.csv")
     exporter = DefectDojoCsvExporter(pipeline=pipeline, config=exporter_config)
-    exporter.export_report()
+    exporter.export_pipeline_report()
     assert os.path.exists(f"{tmp_path}/test_export.csv")
     with open(f"{tmp_path}/test_export.csv", "r", newline="", encoding="utf-8") as csvfile:
         reader = csv.DictReader(csvfile)

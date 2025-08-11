@@ -1,7 +1,8 @@
 from surf.core.config import load_config
 from surf.core.pipeline_proxy import FakePipelineProxy
-from surf.core.report import Severity, SurfWarning
+from surf.core.report import SurfWarning
 from surf.filters.severity import SeverityFilter, SeverityFilterConfig
+from surf.utils.severity import Severity
 from tests.utils_for_tests import create_temp_config
 
 warning_args = {
@@ -39,7 +40,7 @@ def test_severity_filter_config(tmp_path: str) -> None:
 
 def test_keep_none() -> None:
     """Tests filtering warnings with keep_none set to True."""
-    config = SeverityFilterConfig(threshold=Severity.HIGH, keep="above", keep_none=True)
+    config = SeverityFilterConfig(threshold=Severity.HIGH, keep="ge", keep_none=True)
     filter = SeverityFilter(pipeline=FakePipelineProxy(), config=config)
 
     warning = SurfWarning(**warning_args, severity=None)
@@ -80,8 +81,8 @@ def test_keep_matches() -> None:
 
 
 def test_keep_above() -> None:
-    """Tests filtering warnings with keep set to above."""
-    config = SeverityFilterConfig(threshold=Severity.MEDIUM, keep="above", keep_none=False)
+    """Tests filtering warnings with keep set to ge."""
+    config = SeverityFilterConfig(threshold=Severity.MEDIUM, keep="ge", keep_none=False)
     filter = SeverityFilter(pipeline=FakePipelineProxy(), config=config)
 
     warning = SurfWarning(**warning_args, severity=None)
@@ -104,8 +105,8 @@ def test_keep_above() -> None:
 
 
 def test_keep_below() -> None:
-    """Tests filtering warnings with keep set to above."""
-    config = SeverityFilterConfig(threshold=Severity.MEDIUM, keep="below", keep_none=False)
+    """Tests filtering warnings with keep set to le."""
+    config = SeverityFilterConfig(threshold=Severity.MEDIUM, keep="le", keep_none=False)
     filter = SeverityFilter(pipeline=FakePipelineProxy(), config=config)
 
     warning = SurfWarning(**warning_args, severity=None)

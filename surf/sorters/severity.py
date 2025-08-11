@@ -4,7 +4,7 @@ from typing import Literal, Type
 from surf.core.pipeline_proxy import PipelineProxy
 from surf.core.report import SurfWarning
 from surf.sorters.base import Sorter
-from surf.utils.conversions import convert_severity_int
+from surf.utils.severity import convert_severity_int
 from surf.utils.typing import ProprietaryConfig
 
 logger = logging.getLogger(__name__)

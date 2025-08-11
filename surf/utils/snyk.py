@@ -1,5 +1,5 @@
 import hashlib
-from typing import Any, Dict, List, Optional, Tuple, TypedDict
+from typing import Any, Dict, Optional, Tuple
 
 from surf.core.report import SurfWarning
 from surf.utils.typing import DefectDojoFinding

@@ -4,6 +4,7 @@ from typing import Any, Dict, List, Type
 from pydantic import Field
 
 from surf.core.pipeline_proxy import PipelineProxy
+from surf.core.report import SurfReport
 from surf.exporters.base import Exporter
 from surf.utils.typing import ProprietaryConfig
 
@@ -26,9 +27,9 @@ class SonarQubeJsonExporter(Exporter):
     def get_proprietary_config() -> Type[ProprietaryConfig]:
         return SonarQubeJsonExporterConfig
 
-    def export_report(self) -> None:
+    def export_report(self, report: SurfReport) -> None:
         issues: List[Dict[str, Any]] = []
-        for warning in self.pipeline.report.warnings:
+        for warning in report.warnings:
             issue: Dict[str, Any] = {
                 "key": str(warning.unique_id),  # SonarQube uses string UUIDs
                 "component": warning.extra.get("component"),  # component, project

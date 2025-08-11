@@ -77,7 +77,7 @@ class TestComputeFilter:
         assert len(filters) == 1
         assert filters[0]["package_pattern"] is not None
         assert filters[0]["package_pattern"].pattern == re.escape(package_name + ".") + ".*?"
-        assert trace_filters == {re.escape(package_name + ".") + ".*?"}
+        assert trace_filters == {re.escape(package_name + ".")}
 
     def test_compute_filters_with_method_ids(self) -> None:
         """Test compute_filters with method IDs."""
@@ -138,8 +138,8 @@ class TestComputeFilter:
             + r".*"
         )
         assert trace_filters == {
-            re.escape("org.example.vuln.") + ".*?",
-            re.escape("org.example.safe.") + ".*?",
+            re.escape("org.example.vuln."),
+            re.escape("org.example.safe."),
         }
 
     def test_compute_filters_narrow_down_module_search(self) -> None:
@@ -166,7 +166,7 @@ class TestComputeFilter:
         assert filters[1]["package_pattern"] is not None
         assert filters[0]["package_pattern"].pattern == re.escape(package_name + ".") + ".*?"
         assert filters[1]["package_pattern"].pattern == re.escape(package_name + ".") + ".*?"
-        assert trace_filters == {re.escape("org.example.") + ".*?"}
+        assert trace_filters == {re.escape("org.example.")}
 
     def test_compute_filters_no_class(self) -> None:
         """Test compute_filters with method IDs that have no class name."""
@@ -193,7 +193,7 @@ class TestComputeFilter:
             filters[0]["method_pattern"].pattern
             == re.escape("org.example.vuln.") + r".*?" + re.escape("vulnerableMethod") + r".*"
         )
-        assert trace_filters == {re.escape("org.example.vuln.") + ".*?"}
+        assert trace_filters == {re.escape("org.example.vuln.")}
 
     def test_compute_filters_double_trace_filters(self) -> None:
         """Test compute_filters with a method ID that has a module name different from the package name."""
@@ -215,9 +215,9 @@ class TestComputeFilter:
         filters, trace_filters = compute_filters(method_ids, package_name, narrow_down_module_search)
 
         assert len(trace_filters) == 3
-        assert re.escape("org.example.vuln.") + ".*?" in trace_filters
-        assert re.escape("org.another.package.") + ".*?" in trace_filters
-        assert re.escape("org.example.") + ".*?" in trace_filters
+        assert re.escape("org.example.vuln.") in trace_filters
+        assert re.escape("org.another.package.") in trace_filters
+        assert re.escape("org.example.") in trace_filters
 
         assert len(filters) == 2
         assert filters[0]["package_pattern"] is not None

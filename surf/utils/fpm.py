@@ -1,8 +1,7 @@
-from enum import Enum
 import re
+from enum import Enum
 from typing import List, Optional
 
-from surf.core.report import Severity
 from surf.utils.typing import Filter, Matches, MethodID, empty_filter
 
 
@@ -33,10 +32,14 @@ def compute_filters(
 ) -> tuple[List[Filter], set[str]]:
 
     basic_filter = empty_filter()
-    package_pattern = re.compile(f"{re.escape(package_name + ".")}.*?")
-    basic_filter["package_pattern"] = package_pattern
+
+    # Define escaped package name and the base "prefix" pattern
+    escaped_package_name = re.escape(package_name)
+    package_prefix = f"{escaped_package_name}\\."
+
+    basic_filter["package_pattern"] = re.compile(package_prefix + ".*?")
     if not method_ids or method_ids == []:
-        return ([basic_filter], {package_pattern.pattern})
+        return ([basic_filter], {package_prefix})
 
     method_ids_filters: List[Filter] = []
     trace_filters: set[str] = set()
@@ -45,10 +48,7 @@ def compute_filters(
 
         module_name = method_id["module_name"]
 
-        # Define escaped names and the base "prefix" patterns (ending with an escaped dot)
-        escaped_package_name = re.escape(package_name)
-        package_prefix = f"{escaped_package_name}\\."
-
+        # Define escaped module name and the base "prefix" pattern
         escaped_module_name = re.escape(module_name) if module_name else None
         module_prefix = f"{escaped_module_name}\\."
 

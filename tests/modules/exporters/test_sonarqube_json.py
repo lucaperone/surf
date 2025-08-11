@@ -47,7 +47,7 @@ def test_export(tmp_path: str) -> None:
 
     exporter_config = SonarQubeJsonExporterConfig(output_file=f"{tmp_path}/test_export.json")
     exporter = SonarQubeJsonExporter(pipeline=pipeline, config=exporter_config)
-    exporter.export_report()
+    exporter.export_pipeline_report()
     assert os.path.exists(f"{tmp_path}/test_export.json")
     with open(f"{tmp_path}/test_export.json", "r") as f:
         exported_report = f.read()

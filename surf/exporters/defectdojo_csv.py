@@ -2,6 +2,7 @@ import csv
 from typing import Type
 
 from surf.core.pipeline_proxy import PipelineProxy
+from surf.core.report import SurfReport
 from surf.exporters.base import Exporter
 from surf.utils.conversions import convert_csv_boolean
 from surf.utils.typing import ProprietaryConfig
@@ -27,7 +28,7 @@ class DefectDojoCsvExporter(Exporter):
     def get_proprietary_config() -> Type[ProprietaryConfig]:
         return DefectDojoCsvExporterConfig
 
-    def export_report(self) -> None:
+    def export_report(self, report: SurfReport) -> None:
         config: DefectDojoCsvExporterConfig = self.config
         with open(config.output_file, "w", newline="", encoding="utf-8") as csvfile:
             fieldnames = [
@@ -51,7 +52,7 @@ class DefectDojoCsvExporter(Exporter):
             writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
             writer.writeheader()
 
-            for warning in self.pipeline.report.warnings:
+            for warning in report.warnings:
                 writer.writerow(
                     {
                         "Date": warning.date.strftime(config.date_format) if warning.date else None,

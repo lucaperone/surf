@@ -121,7 +121,7 @@ class Pipeline:
 
         config = SurfJsonExporterConfig(output_file="surf_report.json")
         exporter = SurfJsonExporter(self.proxy, config)
-        exporter.export_report()
+        exporter.export_pipeline_report()
 
     def run(self) -> None:
         """Executes the pipeline and returns the processed SurfReport."""
