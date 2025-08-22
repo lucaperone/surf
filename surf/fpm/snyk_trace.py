@@ -120,11 +120,11 @@ class SnykTraceFpm(FPM):
                     f"{warning.unique_id} has {matches['class_pattern']} class pattern matches: "
                     f"'{filter['class_pattern']}'."
                 )
-                logger.debug("Adding 0.0 score for class pattern match with weight 5.")
+                logger.debug("Adding 0.0 score for class pattern match.")
                 matched.add(filter["class_pattern"])
                 # Matching a class pattern but not its method pattern is not a guaranteed true-positive,
-                # so we still score it as 0.0, but let it go through the rest of the scoring
-                scores.extend([0.0] * 5)  # NOTE: 5 is an arbitrary weight for class pattern matches
+                # so we give it a score equivalent to Severity.HIGH
+                scores.append(0.1)
 
             if filter["module_pattern"] and matches["module_pattern"] > 0 and filter["module_pattern"] not in matched:
                 logger.debug(
@@ -132,10 +132,9 @@ class SnykTraceFpm(FPM):
                     f"'{filter['module_pattern']}'."
                 )
                 matched.add(filter["module_pattern"])
-                score = self._score(matches["module_pattern"], min=0, max=10, easing="easeOut")
-                logger.debug(f"Adding {score} score for module pattern match with weight 3.")
-                if score is not None:
-                    scores.extend([score] * 3)  # NOTE: 3 is an arbitrary weight for module pattern matches
+                # score = self._score(matches["module_pattern"], min=0, max=10, easing="easeOut")
+                logger.debug("Adding 0.4 score for module pattern match.")
+                scores.append(0.4)
 
             if (
                 filter["package_pattern"]
@@ -149,17 +148,18 @@ class SnykTraceFpm(FPM):
                 matched.add(filter["package_pattern"])
                 # FIXME: kinda meh, if only package pattern exists, maybe just return a default score
                 # and display count to dev
-                threshold = int(len(self.trace) / self.n_effective_filters)
-                score = self._score(matches["package_pattern"], min=0, max=threshold, easing="easeIn")
-                if score is not None:
-                    scores.append(score)
+                # threshold = int(len(self.trace) / self.n_effective_filters)
+                # score = self._score(matches["package_pattern"], min=0, max=threshold, easing="easeIn")
+                # if score is not None:
+                #     scores.append(score)
                 # logger.debug(f"Adding {scores[-1]} score for package pattern match with threshold {threshold}.")
+                scores.append(0.7)
 
         if not scores:
             logger.debug(f"{warning.unique_id} has no matches.")
             return 1.0  # NOTE: Default value for no matches ?
 
-        return sum(scores) / len(scores)
+        return min(scores)
 
     def _compute_method_ids(self) -> None:
         self.method_ids = {} if self.method_ids is None else self.method_ids
@@ -299,9 +299,9 @@ class SnykTraceFpm(FPM):
                 raise SurfException("Failed to compute filters.")
 
         # trace_data = self.accessor.get_callgraph(set())
-        trace_data = self.accessor.get_callgraph(self.trace_filters)
-        # with open(self.pipeline.config.accessor.config.trace_file, "r") as f:  # type: ignore
-        #     trace_data = json.load(f)
+        # trace_data = self.accessor.get_callgraph(self.trace_filters)
+        with open(self.pipeline.config.accessor.config.trace_file, "r") as f:  # type: ignore
+            trace_data = json.load(f)
 
         self.trace = trace_data
 

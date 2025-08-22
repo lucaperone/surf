@@ -1,8 +1,9 @@
 import hashlib
-from typing import Any, Dict, Optional, Tuple
+from typing import Optional, Tuple
 
 from surf.core.report import SurfWarning
-from surf.utils.typing import DefectDojoFinding
+from surf.utils.qol import safe_float_parse
+from surf.utils.typing import DefectDojoFinding, MatchedVulnerability
 
 
 def get_warning_info(warning: SurfWarning) -> Tuple[str, str, str, Optional[str]]:
@@ -26,7 +27,10 @@ def get_warning_info(warning: SurfWarning) -> Tuple[str, str, str, Optional[str]
     return description, id, package, language
 
 
-def fill_dd_finding_snyk(snyk_vuln: Dict[str, Any], warning: SurfWarning, title: str) -> DefectDojoFinding:
+def fill_finding(matched_vuln: MatchedVulnerability, title: str) -> DefectDojoFinding:
+    warning = matched_vuln["warning"]
+    snyk_vuln = matched_vuln["tool_vulnerability"]
+
     return DefectDojoFinding(
         title=title,
         description=warning.description,
@@ -34,10 +38,10 @@ def fill_dd_finding_snyk(snyk_vuln: Dict[str, Any], warning: SurfWarning, title:
         date=str(warning.date),
         cwe=snyk_vuln.get("identifiers", {}).get("cwe"),
         cve=snyk_vuln.get("identifiers", {}).get("cve"),
-        epss_score=snyk_vuln.get("epssDetails", {}).get("probability"),
-        epss_percentile=snyk_vuln.get("epssDetails", {}).get("percentile"),
+        epss_score=safe_float_parse((snyk_vuln.get("epssDetails") or {}).get("probability", None)),
+        epss_percentile=safe_float_parse((snyk_vuln.get("epssDetails") or {}).get("percentile", None)),
+        cvssv3_score=safe_float_parse(snyk_vuln.get("cvssSources", [{}])[0].get("baseScore", None)),
         cvssv3=snyk_vuln.get("CVSSv3"),
-        cvssv3_score=snyk_vuln.get("cvssDetails", {}).get("cvssV3BaseScore"),
         references=str(snyk_vuln.get("references", [])),
         false_p=warning.fpm_score == 1.0,
         component_name="Snyk Open-Source",

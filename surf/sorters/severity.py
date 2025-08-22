@@ -4,7 +4,6 @@ from typing import Literal, Type
 from surf.core.pipeline_proxy import PipelineProxy
 from surf.core.report import SurfWarning
 from surf.sorters.base import Sorter
-from surf.utils.severity import convert_severity_int
 from surf.utils.typing import ProprietaryConfig
 
 logger = logging.getLogger(__name__)
@@ -34,8 +33,4 @@ class SeveritySorter(Sorter):
         if not warning.severity:
             return -100 if self.config.none_position == "first" else 100
 
-        return (
-            convert_severity_int(warning.severity)
-            if self.config.order == "asc"
-            else -convert_severity_int(warning.severity)
-        )
+        return warning.severity._to_int() if self.config.order == "asc" else -warning.severity._to_int()

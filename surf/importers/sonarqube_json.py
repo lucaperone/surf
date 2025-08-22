@@ -9,7 +9,7 @@ from surf.core.pipeline_proxy import PipelineProxy
 from surf.core.report import SurfReport, SurfWarning
 from surf.importers.base import Importer
 from surf.utils.file_handlers import get_filename, load_json
-from surf.utils.severity import convert_import_severity
+from surf.utils.severity import Severity
 from surf.utils.typing import ProprietaryConfig
 
 logger = logging.getLogger(__name__)
@@ -57,7 +57,7 @@ class SonarQubeJsonImporter(Importer):
                 line_number=issue.get("line", 0),  # Provide a default line number
                 scanner="SonarQube",  # Hard-code the scanner name.
                 description=issue.get("message", ""),  # Description and message seem to be the same
-                severity=convert_import_severity(issue.get("severity", "INFO")),  # Default to INFO
+                severity=Severity.from_string(issue.get("severity", "INFO")),  # Default to INFO
                 # Store all SonarQube specific attributes in extra.
                 extra={
                     "key": issue.get("key", ""),

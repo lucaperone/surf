@@ -32,12 +32,14 @@ class Pipeline:
         self.accessor = init_module(Accessor, self.proxy, self.config.accessor)
 
     def _import(self) -> None:
+        print()
         self.logger.info("==| Import phase |==")
         self.logger.info(f"Importing report with '{self.config.importer.module}'")
         importer: Importer = init_module(Importer, self.proxy, self.config.importer)
         self.report = importer.import_report()
 
     def _tag(self) -> None:
+        print()
         self.logger.info("==| Tagging phase |==")
         taggers_config = self.config.taggers
         if not taggers_config or len(taggers_config) == 0:
@@ -51,6 +53,7 @@ class Pipeline:
                 warning.tag(tagger.tag_warning(warning))
 
     def _fpm(self) -> None:
+        print()
         self.logger.info("==| False-positive mitigation phase |==")
         fpms_config = self.config.fpm
         if not fpms_config or len(fpms_config) == 0:
@@ -75,6 +78,7 @@ class Pipeline:
             warning.compute_fpm_score()
 
     def _filter(self) -> None:
+        print()
         self.logger.info("==| Filtering phase |==")
         filters_config = self.config.filters
         if not filters_config or len(filters_config) == 0:
@@ -91,6 +95,7 @@ class Pipeline:
             self.report.remove_warnings(warnings_to_remove)
 
     def _sort(self) -> None:
+        print()
         self.logger.info("==| Sorting phase |==")
         sorter_config = self.config.sorter
         if not sorter_config:
@@ -102,6 +107,7 @@ class Pipeline:
         self.report.warnings.sort(key=lambda warning: sorter.sort_key(warning))
 
     def _export(self) -> None:
+        print()
         self.logger.info("==| Export phase |==")
         exporters_config = self.config.exporters
         if not exporters_config or len(exporters_config) == 0:
@@ -125,28 +131,15 @@ class Pipeline:
 
     def run(self) -> None:
         """Executes the pipeline and returns the processed SurfReport."""
-        print()
-
         # Import phase
         self._import()
-        print()
-
         # Tagging phase
         self._tag()
-        print()
-
         # False-positive mitigation phase
         self._fpm()
-        print()
-
         # Filtering phase
         self._filter()
-        print()
-
         # Sorting phase
         self._sort()
-        print()
-
         # Export phase
         self._export()
-        print()

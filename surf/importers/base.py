@@ -1,7 +1,6 @@
 from abc import abstractmethod
-from typing import Optional, Type
+from typing import Type
 
-from surf.accessors.base import Accessor
 from surf.core.module import SurfModule
 from surf.core.pipeline_proxy import PipelineProxy
 from surf.core.report import SurfReport
@@ -21,5 +20,5 @@ class Importer(SurfModule):
         """Returns the importer's configuration model."""
 
     @abstractmethod
-    def import_report(self, accessor: Optional[Accessor] = None) -> SurfReport:
+    def import_report(self) -> SurfReport:
         """Imports a SAST report and returns a SurfReport object."""

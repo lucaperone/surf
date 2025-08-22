@@ -155,7 +155,7 @@ class MethodID(TypedDict):
 class SnykUpgradeField(TypedDict):
     """Information about upgradable vulnerabilities in Snyk projects."""
 
-    upgradeTo: List[str]
+    upgradeTo: str
     upgrades: List[str]
     vulns: List[str]
 

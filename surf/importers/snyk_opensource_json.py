@@ -9,7 +9,7 @@ from surf.core.pipeline_proxy import PipelineProxy
 from surf.core.report import SurfReport, SurfWarning
 from surf.importers.base import Importer
 from surf.utils.file_handlers import get_filename, load_json
-from surf.utils.severity import convert_import_severity
+from surf.utils.severity import Severity
 from surf.utils.typing import ProprietaryConfig
 
 logger = logging.getLogger(__name__)
@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 class SnykOpenSourceJsonImporterConfig(ProprietaryConfig):
     """Configuration for Snyk JSON importer."""
 
-    file: str = Field(..., description="Path to the Snyk Open-Source JSON report file.")
+    files: List[str] = Field(..., description="Paths to the Snyk Open-Source JSON report files.")
 
 
 class SnykOpenSourceJsonImporter(Importer):
@@ -36,30 +36,31 @@ class SnykOpenSourceJsonImporter(Importer):
     def import_report(self) -> SurfReport:
         """Imports a Snyk Open-Source JSON report and returns a SurfReport."""
 
-        report_json = load_json(self.config.file)
-        filename = get_filename(self.config.file)
-        if not report_json:
-            raise EmptyReportError(f"Report file '{filename}' is empty or invalid JSON.")
-
         surf_warnings: List[SurfWarning] = []
 
-        # Handle both single project (object) and multiple projects (array)
-        if isinstance(report_json, list):
-            for project_data in report_json:
-                surf_warnings += self._process_project_data(project_data)
-        elif isinstance(report_json, dict):
-            if "vulnerabilities" not in report_json:
-                raise EmptyReportError(
-                    f"Invalid Snyk Open-Source JSON report format: missing 'vulnerabilities' key.  File: {filename}"
-                )
-            surf_warnings += self._process_project_data(report_json)
+        for file in self.config.files:
+            report_json = load_json(file)
+            filename = get_filename(file)
+            if not report_json:
+                logger.warning(f"Report file '{filename}' is empty or invalid JSON.")
+
+            # Handle both single project (object) and multiple projects (array)
+            if isinstance(report_json, list):
+                for project_data in report_json:
+                    surf_warnings += self._process_project_data(project_data, filename)
+            elif isinstance(report_json, dict):
+                if "vulnerabilities" not in report_json:
+                    logger.warning(
+                        f"Invalid Snyk Open-Source JSON report format: missing 'vulnerabilities' key.  File: {filename}"
+                    )
+                surf_warnings += self._process_project_data(report_json, filename)
 
         if not surf_warnings:
             raise EmptyReportError(f"No warnings found in Snyk Open-Source JSON report: {filename}")
 
         return SurfReport(title=f"snyk_opensource_json-{datetime.now().isoformat()}", warnings=surf_warnings)
 
-    def _process_project_data(self, project_data: Dict[str, Any]) -> List[SurfWarning]:
+    def _process_project_data(self, project_data: Dict[str, Any], filename: str) -> List[SurfWarning]:
         """Processes the vulnerabilities from a single project's data."""
 
         surf_warnings: List[SurfWarning] = []
@@ -88,13 +89,14 @@ class SnykOpenSourceJsonImporter(Importer):
                 "functions": vuln.get("functions", []),
                 "functions_new": vuln.get("functions_new", []),
                 "key": f"{project_name}-{vuln.get('id', 'unknown')}",
+                "from_file": filename,
             }
 
             surf_warning = SurfWarning(
                 title=vuln.get("title", "No Title"),
                 file_path=project_data.get("path"),
                 line_number=None,
-                severity=convert_import_severity(vuln.get("severity")),
+                severity=Severity.from_string(vuln.get("severity")),
                 cwe=vuln.get("identifiers", {}).get("CWE", []),
                 cve=vuln.get("identifiers", {}).get("CVE", []),
                 description=vuln.get("description", ""),

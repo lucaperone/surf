@@ -70,7 +70,7 @@ class SurfWarning(BaseModel):
 
     @property
     def flattened_tags(self) -> List[str]:
-        return [f"{cat}_{tag}" for cat_tags in self.tags.items() for cat, tag in cat_tags]
+        return [f"{cat}_{tag}" for cat, tags in self.tags.items() for tag in tags]
 
     def tag(self, categories_tags: List[CategoryTags]) -> None:
         for category_tags in categories_tags:
