@@ -1,30 +1,64 @@
 import pytest
 
-from surf.utils.severity import Severity, convert_import_severity, convert_severity_int
+from surf.utils.severity import Severity
 
 
-def test_sonar_severity_conversions() -> None:
-    assert convert_import_severity("BLOCKER") == Severity.CRITICAL
-    assert convert_import_severity("CritiCal") == Severity.CRITICAL
-    assert convert_import_severity("High") == Severity.HIGH
-    assert convert_import_severity("major") == Severity.MEDIUM
-    assert convert_import_severity("mediuM") == Severity.MEDIUM
-    assert convert_import_severity("MiNOR") == Severity.LOW
-    assert convert_import_severity("LOW") == Severity.LOW
-    assert convert_import_severity("inFO") == Severity.INFO
-    assert convert_import_severity("INVALID") == Severity.INFO
+class TestSeverity:
+    def test_ordering(self) -> None:
+        assert Severity.CRITICAL > Severity.HIGH
+        assert Severity.HIGH > Severity.MEDIUM
+        assert Severity.MEDIUM > Severity.LOW
+        assert Severity.LOW > Severity.INFO
+        assert Severity.CRITICAL >= Severity.CRITICAL
+        assert Severity.INFO <= Severity.LOW
+        assert not (Severity.LOW > Severity.HIGH)
+        assert not (Severity.INFO > Severity.CRITICAL)
 
-    with pytest.raises(AttributeError):
-        convert_import_severity(42)  # type: ignore
-    with pytest.raises(AttributeError):
-        convert_import_severity(None)  # type: ignore
+    def test_ordering_with_strings(self) -> None:
+        assert Severity.CRITICAL > "High"
+        assert Severity.HIGH < "Critical"
+        assert Severity.MEDIUM >= "major"
+        assert Severity.LOW <= "minor"
+        assert Severity.INFO < "Low"
+        assert Severity.MEDIUM == "major"
+        assert Severity.CRITICAL == "blocker"
+        assert Severity.LOW == "minor"
+        assert Severity.HIGH == "high"
+        assert Severity.INFO == "info"
 
+    def test_equality(self) -> None:
+        assert Severity.CRITICAL == Severity.CRITICAL
+        assert Severity.HIGH != Severity.LOW
+        assert Severity.INFO == "Info"
+        assert Severity.LOW != "High"
+        assert not (Severity.MEDIUM == "Low")
+        assert Severity.INFO != object()
+        assert not (Severity.INFO == object())
 
-def test_severity_int_conversions() -> None:
-    assert convert_severity_int(Severity.CRITICAL) == 4
-    assert convert_severity_int(Severity.HIGH) == 3
-    assert convert_severity_int(Severity.MEDIUM) == 2
-    assert convert_severity_int(Severity.LOW) == 1
-    assert convert_severity_int(Severity.INFO) == 0
-    assert convert_severity_int(None) == 0  # type: ignore
-    assert convert_severity_int(42) == 0  # type: ignore
+    def test_from_string(self) -> None:
+        assert Severity.from_string("blocker") == Severity.CRITICAL
+        assert Severity.from_string("critical") == Severity.CRITICAL
+        assert Severity.from_string("major") == Severity.MEDIUM
+        assert Severity.from_string("minor") == Severity.LOW
+        assert Severity.from_string("high") == Severity.HIGH
+        assert Severity.from_string("medium") == Severity.MEDIUM
+        assert Severity.from_string("low") == Severity.LOW
+        assert Severity.from_string("info") == Severity.INFO
+        assert Severity.from_string("unknown") == Severity.INFO
+
+    def test_to_int(self) -> None:
+        assert Severity.CRITICAL._to_int() == 4
+        assert Severity.HIGH._to_int() == 3
+        assert Severity.MEDIUM._to_int() == 2
+        assert Severity.LOW._to_int() == 1
+        assert Severity.INFO._to_int() == 0
+
+    def test_invalid_comparison(self) -> None:
+        with pytest.raises(TypeError):
+            _ = Severity.CRITICAL > object()
+        with pytest.raises(TypeError):
+            _ = Severity.HIGH < object()
+        with pytest.raises(TypeError):
+            _ = Severity.MEDIUM >= object()
+        with pytest.raises(TypeError):
+            _ = Severity.LOW <= object()

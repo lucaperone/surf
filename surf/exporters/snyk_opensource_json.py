@@ -469,6 +469,6 @@ class SnykOpenSourceJsonExporter(Exporter):
         finding.false_p = finding.false_p or (warning.fpm_score == 1.0)
         finding.static_finding = finding.static_finding or True  # TODO: Implement static finding logic
         finding.dynamic_finding = finding.dynamic_finding or True  # TODO: Implement dynamic finding logic
-        finding.tags.extend(warning.flattened_tags)
+        finding.tags.extend(warning.flat_tags)
 
         return finding

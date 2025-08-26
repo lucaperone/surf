@@ -23,7 +23,7 @@ def test_severity_filter_config(tmp_path: str) -> None:
         "filters": [
             {
                 "module": "surf.filters.fpm_score.FpmScoreFilter",
-                "config": {"threshold": 0.5, "keep": "below", "keep_none": False},
+                "config": {"threshold": 0.5, "keep": "eq", "keep_none": False},
             }
         ],
     }
@@ -33,7 +33,7 @@ def test_severity_filter_config(tmp_path: str) -> None:
     assert isinstance(config.filters[0].config, FpmScoreFilterConfig)
     assert config.filters[0].module == "surf.filters.fpm_score.FpmScoreFilter"
     assert config.filters[0].config.threshold == 0.5
-    assert config.filters[0].config.keep == "below"
+    assert config.filters[0].config.keep == "eq"
     assert config.filters[0].config.keep_none is False
 
 
@@ -52,9 +52,9 @@ def test_keep_none() -> None:
     assert filter.filter_warning(warning) is True
 
 
-def test_keep_above() -> None:
-    """Tests filtering warnings with keep set to above."""
-    config = FpmScoreFilterConfig(threshold=0.5, keep="above", keep_none=False)
+def test_keep_ge() -> None:
+    """Tests filtering warnings with keep set to ge."""
+    config = FpmScoreFilterConfig(threshold=0.5, keep="ge", keep_none=False)
     filter = FpmScoreFilter(pipeline=FakePipelineProxy(), config=config)
 
     warning = SurfWarning(**warning_args, fpm_score=None)
@@ -76,9 +76,9 @@ def test_keep_above() -> None:
     assert filter.filter_warning(warning) is True
 
 
-def test_keep_below() -> None:
-    """Tests filtering warnings with keep set to above."""
-    config = FpmScoreFilterConfig(threshold=0.5, keep="below", keep_none=False)
+def test_keep_le() -> None:
+    """Tests filtering warnings with keep set to le."""
+    config = FpmScoreFilterConfig(threshold=0.5, keep="le", keep_none=False)
     filter = FpmScoreFilter(pipeline=FakePipelineProxy(), config=config)
 
     warning = SurfWarning(**warning_args, fpm_score=None)
@@ -89,6 +89,78 @@ def test_keep_below() -> None:
 
     warning = SurfWarning(**warning_args, fpm_score=0.25)
     assert filter.filter_warning(warning) is True
+
+    warning = SurfWarning(**warning_args, fpm_score=0.5)
+    assert filter.filter_warning(warning) is True
+
+    warning = SurfWarning(**warning_args, fpm_score=0.75)
+    assert filter.filter_warning(warning) is False
+
+    warning = SurfWarning(**warning_args, fpm_score=1.0)
+    assert filter.filter_warning(warning) is False
+
+
+def test_keep_gt() -> None:
+    """Tests filtering warnings with keep set to gt."""
+    config = FpmScoreFilterConfig(threshold=0.5, keep="gt", keep_none=False)
+    filter = FpmScoreFilter(pipeline=FakePipelineProxy(), config=config)
+
+    warning = SurfWarning(**warning_args, fpm_score=None)
+    assert filter.filter_warning(warning) is False
+
+    warning = SurfWarning(**warning_args, fpm_score=0.0)
+    assert filter.filter_warning(warning) is False
+
+    warning = SurfWarning(**warning_args, fpm_score=0.25)
+    assert filter.filter_warning(warning) is False
+
+    warning = SurfWarning(**warning_args, fpm_score=0.5)
+    assert filter.filter_warning(warning) is False
+
+    warning = SurfWarning(**warning_args, fpm_score=0.75)
+    assert filter.filter_warning(warning) is True
+
+    warning = SurfWarning(**warning_args, fpm_score=1.0)
+    assert filter.filter_warning(warning) is True
+
+
+def test_keep_lt() -> None:
+    """Tests filtering warnings with keep set to lt."""
+    config = FpmScoreFilterConfig(threshold=0.5, keep="lt", keep_none=False)
+    filter = FpmScoreFilter(pipeline=FakePipelineProxy(), config=config)
+
+    warning = SurfWarning(**warning_args, fpm_score=None)
+    assert filter.filter_warning(warning) is False
+
+    warning = SurfWarning(**warning_args, fpm_score=0.0)
+    assert filter.filter_warning(warning) is True
+
+    warning = SurfWarning(**warning_args, fpm_score=0.25)
+    assert filter.filter_warning(warning) is True
+
+    warning = SurfWarning(**warning_args, fpm_score=0.5)
+    assert filter.filter_warning(warning) is False
+
+    warning = SurfWarning(**warning_args, fpm_score=0.75)
+    assert filter.filter_warning(warning) is False
+
+    warning = SurfWarning(**warning_args, fpm_score=1.0)
+    assert filter.filter_warning(warning) is False
+
+
+def test_keep_eq() -> None:
+    """Tests filtering warnings with keep set to eq."""
+    config = FpmScoreFilterConfig(threshold=0.5, keep="eq", keep_none=False)
+    filter = FpmScoreFilter(pipeline=FakePipelineProxy(), config=config)
+
+    warning = SurfWarning(**warning_args, fpm_score=None)
+    assert filter.filter_warning(warning) is False
+
+    warning = SurfWarning(**warning_args, fpm_score=0.0)
+    assert filter.filter_warning(warning) is False
+
+    warning = SurfWarning(**warning_args, fpm_score=0.25)
+    assert filter.filter_warning(warning) is False
 
     warning = SurfWarning(**warning_args, fpm_score=0.5)
     assert filter.filter_warning(warning) is True

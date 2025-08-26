@@ -15,56 +15,56 @@ def test_snyk_opensource_json_importer_config(tmp_path: str) -> None:
     config_data = {
         "importer": {
             "module": "surf.importers.snyk_opensource_json.SnykOpenSourceJsonImporter",
-            "config": {"file": "path/to/snyk_opensource.json"},
+            "config": {"files": ["path/to/snyk_opensource.json"]},
         },
     }
     config_file = create_temp_config(config_data, tmp_path)
     config = load_config(config_file)
     assert isinstance(config.importer.config, SnykOpenSourceJsonImporterConfig)
     assert config.importer.module == "surf.importers.snyk_opensource_json.SnykOpenSourceJsonImporter"
-    assert config.importer.config.file == "path/to/snyk_opensource.json"
+    assert config.importer.config.files == ["path/to/snyk_opensource.json"]
 
 
 def test_single_project_import() -> None:
-    config = SnykOpenSourceJsonImporterConfig(file="tests/inputs/jmb_snyk.json")
+    config = SnykOpenSourceJsonImporterConfig(files=["tests/inputs/jmb_snyk.json"])
     importer = SnykOpenSourceJsonImporter(pipeline=FakePipelineProxy(), config=config)
     report = importer.import_report()
     assert len(report.warnings) == 2
 
 
 def test_multiple_project_import() -> None:
-    config = SnykOpenSourceJsonImporterConfig(file="tests/inputs/jmb_snyk_multiple.json")
+    config = SnykOpenSourceJsonImporterConfig(files=["tests/inputs/jmb_snyk_multiple.json"])
     importer = SnykOpenSourceJsonImporter(pipeline=FakePipelineProxy(), config=config)
     report = importer.import_report()
     assert len(report.warnings) == 4
 
 
 def test_license_vuln_import() -> None:
-    config = SnykOpenSourceJsonImporterConfig(file="tests/inputs/openmrs.json")
+    config = SnykOpenSourceJsonImporterConfig(files=["tests/inputs/openmrs.json"])
     importer = SnykOpenSourceJsonImporter(pipeline=FakePipelineProxy(), config=config)
     report = importer.import_report()
     assert len(report.warnings) == 1
 
 
 def test_empty_report() -> None:
-    config = SnykOpenSourceJsonImporterConfig(file="tests/inputs/empty_report.json")
+    config = SnykOpenSourceJsonImporterConfig(files=["tests/inputs/empty_report.json"])
     importer = SnykOpenSourceJsonImporter(pipeline=FakePipelineProxy(), config=config)
-    with pytest.raises(EmptyReportError, match="Report file 'empty_report.json' is empty or invalid JSON."):
+    with pytest.raises(EmptyReportError, match="No warnings found in Snyk Open-Source JSON report: empty_report.json"):
         importer.import_report()
 
 
 def test_no_vulnerabilities() -> None:
-    config = SnykOpenSourceJsonImporterConfig(file="tests/inputs/no_argument.json")
+    config = SnykOpenSourceJsonImporterConfig(files=["tests/inputs/no_argument.json"])
     importer = SnykOpenSourceJsonImporter(pipeline=FakePipelineProxy(), config=config)
     with pytest.raises(
         EmptyReportError,
-        match="Invalid Snyk Open-Source JSON report format: missing 'vulnerabilities' key.  File: no_argument.json",
+        match="No warnings found in Snyk Open-Source JSON report: no_argument.json",
     ):
         importer.import_report()
 
 
 def test_empty_vulnerabilities() -> None:
-    config = SnykOpenSourceJsonImporterConfig(file="tests/inputs/empty_vulnerabilities.json")
+    config = SnykOpenSourceJsonImporterConfig(files=["tests/inputs/empty_vulnerabilities.json"])
     importer = SnykOpenSourceJsonImporter(pipeline=FakePipelineProxy(), config=config)
     with pytest.raises(
         EmptyReportError, match="No warnings found in Snyk Open-Source JSON report: empty_vulnerabilities.json"

@@ -299,9 +299,9 @@ class SnykTraceFpm(FPM):
                 raise SurfException("Failed to compute filters.")
 
         # trace_data = self.accessor.get_callgraph(set())
-        # trace_data = self.accessor.get_callgraph(self.trace_filters)
-        with open(self.pipeline.config.accessor.config.trace_file, "r") as f:  # type: ignore
-            trace_data = json.load(f)
+        trace_data = self.accessor.get_callgraph(self.trace_filters)
+        # with open(self.pipeline.config.accessor.config.trace_file, "r") as f:  # type: ignore
+        #     trace_data = json.load(f)
 
         self.trace = trace_data
 

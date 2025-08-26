@@ -180,7 +180,7 @@ class TestSnykTraceFpmConfig:
         config_data = {
             "importer": {
                 "module": "surf.importers.snyk_opensource_json.SnykOpenSourceJsonImporter",
-                "config": {"file": "dummy_snyk.json"},
+                "config": {"files": ["dummy_snyk.json"]},
             },
             "fpm": [
                 {
@@ -527,9 +527,7 @@ class TestFilterComputation:
             warning1.unique_id: [
                 {"module_name": "org.example.vuln", "class_name": "VulnClass", "method_name": "method1"}
             ],
-            warning2.unique_id: [
-                {"module_name": "org.example.vuln.sub", "class_name": "SubClass", "method_name": "method2"}
-            ],
+            warning2.unique_id: [{"module_name": "org.example.vuln", "class_name": None, "method_name": "method2"}],
             warning3.unique_id: [
                 {"module_name": "peculiar.case", "class_name": "WeirdClass", "method_name": "method3"}
             ],
@@ -541,7 +539,7 @@ class TestFilterComputation:
         snyk_fpm._compute_filters()
 
         assert snyk_fpm.filters is not None
-        assert len(snyk_fpm.trace_filters) == 3
+        assert len(snyk_fpm.trace_filters) == 5
 
 
 # --- Trace Computation Tests ---
@@ -734,7 +732,7 @@ class TestPrediction:
         snyk_fpm._compute_filters()
 
         snyk_fpm.predict(warning)
-        assert "Adding 0.0 score for class pattern match with weight" in caplog.text
+        assert "Adding 0.0 score for class pattern match." in caplog.text
 
     def test_predict_module_match(
         self, snyk_fpm: SnykTraceFpm, mock_extractor: MagicMock, caplog: LogCaptureFixture
@@ -756,7 +754,7 @@ class TestPrediction:
         snyk_fpm._compute_filters()
 
         snyk_fpm.predict(warning)
-        assert "score for module pattern match with weight" in caplog.text
+        assert "Adding 0.4 score for module pattern match." in caplog.text
 
     def test_predict_no_matches(
         self, snyk_fpm: SnykTraceFpm, mock_extractor: MagicMock, mock_trace_accessor: MagicMock

@@ -202,7 +202,7 @@ class TestDescriptionGeminiExtractorConfig:
         config_data = {
             "importer": {
                 "module": "surf.importers.snyk_opensource_json.SnykOpenSourceJsonImporter",
-                "config": {"file": "test.json"},
+                "config": {"files": ["test.json"]},
             },
             "fpm": [
                 {

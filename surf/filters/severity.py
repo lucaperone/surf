@@ -50,4 +50,4 @@ class SeverityFilter(Filter):
             return warning.severity <= self.config.threshold
         elif self.config.keep == "eq":
             return warning.severity == self.config.threshold
-        return False  # coverage: ignore
+        return False  # pragma: no cover

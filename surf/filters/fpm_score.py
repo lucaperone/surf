@@ -44,4 +44,4 @@ class FpmScoreFilter(Filter):
             return warning.fpm_score <= self.config.threshold
         elif self.config.keep == "eq":
             return warning.fpm_score == self.config.threshold
-        return False  # coverage: ignore
+        return False  # pragma: no cover

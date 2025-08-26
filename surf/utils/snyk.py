@@ -31,13 +31,21 @@ def fill_finding(matched_vuln: MatchedVulnerability, title: str) -> DefectDojoFi
     warning = matched_vuln["warning"]
     snyk_vuln = matched_vuln["tool_vulnerability"]
 
+    cwe_raw = snyk_vuln.get("identifiers", {}).get("CWE", "")
+    cwe_int = None
+    if cwe_raw and cwe_raw.startswith("CWE-"):
+        try:
+            cwe_int = int(cwe_raw[4:])
+        except ValueError:
+            pass
+
     return DefectDojoFinding(
         title=title,
         description=warning.description,
         severity=warning.severity.value if warning.severity else "Info",
         date=str(warning.date),
-        cwe=snyk_vuln.get("identifiers", {}).get("cwe"),
-        cve=snyk_vuln.get("identifiers", {}).get("cve"),
+        cwe=cwe_int,
+        cve=snyk_vuln.get("identifiers", {}).get("CVE"),
         epss_score=safe_float_parse((snyk_vuln.get("epssDetails") or {}).get("probability", None)),
         epss_percentile=safe_float_parse((snyk_vuln.get("epssDetails") or {}).get("percentile", None)),
         cvssv3_score=safe_float_parse(snyk_vuln.get("cvssSources", [{}])[0].get("baseScore", None)),
@@ -51,5 +59,5 @@ def fill_finding(matched_vuln: MatchedVulnerability, title: str) -> DefectDojoFi
         vuln_id_from_tool=snyk_vuln.get("id", "unknown"),
         # nb_occurences=1,
         publish_date=snyk_vuln.get("publicationTime"),
-        tags=warning.flattened_tags,
+        tags=warning.flat_tags,
     )

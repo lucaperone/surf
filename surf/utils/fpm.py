@@ -57,8 +57,8 @@ def compute_filters(
         if not module_name or package_name == module_name:
             # `pattern` needs the wildcard for matching later on.
             pattern = f"{package_prefix}.*?"
-            # `trace_filters` gets just the prefix.
-            trace_filters.add(package_prefix)
+            # `trace_filters` gets the prefix with the class if it exists.
+            trace_filters.add(compute_trace_filter(package_prefix, method_id["class_name"]))
 
         # Scenario 2: Module is a sub-module of the package.
         elif module_name.startswith(package_name):
@@ -68,9 +68,9 @@ def compute_filters(
             # Determine which prefix to use based on the search flag.
             base_prefix = module_prefix if narrow_down_module_search else package_prefix
 
-            # `pattern` gets the wildcard, but `trace_filters` gets the clean prefix.
+            # `pattern` gets the wildcard, but `trace_filters` gets the clean prefix with the class if it exists.
             pattern = f"{base_prefix}.*?"
-            trace_filters.add(base_prefix)
+            trace_filters.add(compute_trace_filter(base_prefix, method_id["class_name"]))
 
         # Scenario 3: Module and package are disjoint.
         else:
@@ -78,8 +78,8 @@ def compute_filters(
             filter["module_pattern"] = re.compile(f"{module_prefix}.*?")
 
             # Add both clean prefixes to the trace_filters.
-            trace_filters.add(module_prefix)
-            trace_filters.add(package_prefix)
+            trace_filters.add(compute_trace_filter(module_prefix, method_id["class_name"]))
+            trace_filters.add(compute_trace_filter(package_prefix, method_id["class_name"]))
 
             # `pattern` needs the wildcard for matching.
             pattern = f"({escaped_module_name}|{escaped_package_name})\\..*?"
@@ -101,6 +101,12 @@ def compute_filters(
         method_ids_filters.append(filter)
 
     return (method_ids_filters, trace_filters)
+
+
+def compute_trace_filter(prefix: str, class_name: Optional[str]) -> str:
+    if class_name:
+        return f"{prefix}.*?{re.escape(class_name)}"
+    return prefix
 
 
 class FpmSeverityMap(float, Enum):

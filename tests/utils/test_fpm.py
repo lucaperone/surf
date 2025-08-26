@@ -1,7 +1,8 @@
 import re
 from typing import List
 
-from surf.utils.fpm import compute_filters, count_matches
+from surf.utils.fpm import FpmSeverityMap, compute_filters, count_matches
+from surf.utils.severity import Severity
 from surf.utils.typing import Filter, Matches, MethodID, empty_filter
 
 sample_trace_data = [
@@ -138,8 +139,8 @@ class TestComputeFilter:
             + r".*"
         )
         assert trace_filters == {
-            re.escape("org.example.vuln."),
-            re.escape("org.example.safe."),
+            "org\\.example\\.vuln\\..*?VulnClass",
+            "org\\.example\\.safe\\..*?SafeClass",
         }
 
     def test_compute_filters_narrow_down_module_search(self) -> None:
@@ -166,7 +167,10 @@ class TestComputeFilter:
         assert filters[1]["package_pattern"] is not None
         assert filters[0]["package_pattern"].pattern == re.escape(package_name + ".") + ".*?"
         assert filters[1]["package_pattern"].pattern == re.escape(package_name + ".") + ".*?"
-        assert trace_filters == {re.escape("org.example.")}
+        assert trace_filters == {
+            "org\\.example\\..*?VulnClass",
+            "org\\.example\\..*?SafeClass",
+        }
 
     def test_compute_filters_no_class(self) -> None:
         """Test compute_filters with method IDs that have no class name."""
@@ -215,9 +219,11 @@ class TestComputeFilter:
         filters, trace_filters = compute_filters(method_ids, package_name, narrow_down_module_search)
 
         assert len(trace_filters) == 3
-        assert re.escape("org.example.vuln.") in trace_filters
-        assert re.escape("org.another.package.") in trace_filters
-        assert re.escape("org.example.") in trace_filters
+        assert trace_filters == {
+            "org\\.another\\.package\\..*?SomeClass",
+            "org\\.example\\..*?SomeClass",
+            "org\\.example\\.vuln\\..*?VulnClass",
+        }
 
         assert len(filters) == 2
         assert filters[0]["package_pattern"] is not None
@@ -247,3 +253,18 @@ class TestComputeFilter:
             + r".*"
         )
         assert filters[1]["method_pattern"].pattern == r"(org\.another\.package|org\.example)\..*?SomeClass\.method.*"
+
+
+class TestFpmSeverityMap:
+    def test_map_severity(self) -> None:
+        """Tests mapping of severities to their corresponding FPM values."""
+        assert FpmSeverityMap.from_score(None) == Severity.INFO
+        assert FpmSeverityMap.from_score(1.0) == Severity.INFO
+        assert FpmSeverityMap.from_score(0.9) == Severity.INFO
+        assert FpmSeverityMap.from_score(0.7) == Severity.LOW
+        assert FpmSeverityMap.from_score(0.5) == Severity.LOW
+        assert FpmSeverityMap.from_score(0.4) == Severity.MEDIUM
+        assert FpmSeverityMap.from_score(0.3) == Severity.MEDIUM
+        assert FpmSeverityMap.from_score(0.1) == Severity.HIGH
+        assert FpmSeverityMap.from_score(0.05) == Severity.HIGH
+        assert FpmSeverityMap.from_score(0.0) == Severity.CRITICAL
