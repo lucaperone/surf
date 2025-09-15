@@ -49,39 +49,39 @@ The `config.yaml` file defines the pipeline stages and module configurations.
 
 ```yaml
 accessor:
-  module: surf.accessors.file_system.FileSystemAccessor
+  module: surf.modules.accessors.file_system.FileSystemAccessor
   config:
     root_path: .
 
 importer:
-  module: surf.importers.sonarqube_json.SonarQubeJsonImporter
+  module: surf.modules.importers.sonarqube_json.SonarQubeJsonImporter
   config:
     file: tests/inputs/yavdb_sonarQube_os.json
 
 taggers:
-  - module: surf.taggers.filetype.FileTypeTagger
+  - module: surf.modules.processors.taggers.filetype.FileTypeTagger
 
 fpm:
-  - module: surf.fpm.random_scorer.RandomScorerFpm
+  - module: surf.modules.fpm.random_scorer.RandomScorerFpm
     config:
       seed: SURFisCool
 
 filters:
-  - module: surf.filters.severity.SeverityFilter
+  - module: surf.modules.processors.filters.severity.SeverityFilter
     config:
       threshold: Info
 
 sorter:
-  module: surf.sorters.severity.SeveritySorter
+  module: surf.modules.processors.sorters.severity.SeveritySorter
 
 exporters:
-  - module: surf.exporters.sonarqube_json.SonarQubeJsonExporter
+  - module: surf.modules.exporters.sonarqube_json.SonarQubeJsonExporter
     config:
       output_file: tests/outputs/output_sonarqube.json
-  - module: surf.exporters.defectdojo_json.DefectDojoJsonExporter
+  - module: surf.modules.exporters.defectdojo_json.DefectDojoJsonExporter
     config:
       output_file: tests/outputs/output_defectdojo.json
-  - module: surf.exporters.defectdojo_csv.DefectDojoCsvExporter
+  - module: surf.modules.exporters.defectdojo_csv.DefectDojoCsvExporter
     config:
       output_file: tests/outputs/output_defectdojo.csv
 ```

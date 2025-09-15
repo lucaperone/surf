@@ -11,15 +11,13 @@ from surf.core.module import SurfModule
 from surf.utils.typing import (
     AccessorConfig,
     ExporterConfig,
-    FilterConfig,
     FpmConfig,
     ImporterConfig,
+    ProcessorConfig,
     ProprietaryConfig,
     RawBaseConfig,
     RawConfigModel,
-    SorterConfig,
     SurfModuleConfig,
-    TaggerConfig,
 )
 
 logger = logging.getLogger(__name__)
@@ -30,10 +28,13 @@ class ConfigModel(BaseModel):
 
     accessor: Optional[AccessorConfig] = Field(default=None, description="Accessor configuration.")
     importer: ImporterConfig = Field(..., description="Importer configuration.")
-    taggers: Optional[List[TaggerConfig]] = Field(default=[], description="List of tagger configurations.")
+    pre_processors: Optional[List[ProcessorConfig]] = Field(
+        default=[], description="List of pre-processor configurations."
+    )
     fpm: Optional[List[FpmConfig]] = Field(default=[], description="List of FPM configurations.")
-    filters: Optional[List[FilterConfig]] = Field(default=[], description="List of filter configurations.")
-    sorter: Optional[SorterConfig] = Field(default=None, description="Sorter configuration.")
+    post_processors: Optional[List[ProcessorConfig]] = Field(
+        default=[], description="List of post-processor configurations."
+    )
     exporters: Optional[List[ExporterConfig]] = Field(default=[], description="List of exporter configurations.")
 
 
@@ -156,10 +157,9 @@ def load_config(config_path: str) -> ConfigModel:
         config_model = ConfigModel(
             accessor=process_module(raw_config_model.accessor, AccessorConfig) if raw_config_model.accessor else None,
             importer=process_module(raw_config_model.importer, ImporterConfig),
-            taggers=process_modules(raw_config_model.taggers or [], TaggerConfig),
+            pre_processors=process_modules(raw_config_model.pre_processors or [], ProcessorConfig),
             fpm=process_modules(raw_config_model.fpm or [], FpmConfig),
-            filters=process_modules(raw_config_model.filters or [], FilterConfig),
-            sorter=process_module(raw_config_model.sorter, SorterConfig) if raw_config_model.sorter else None,
+            post_processors=process_modules(raw_config_model.post_processors or [], ProcessorConfig),
             exporters=process_modules(raw_config_model.exporters or [], ExporterConfig),
         )
         return config_model

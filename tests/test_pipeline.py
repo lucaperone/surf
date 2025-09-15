@@ -9,7 +9,7 @@ from pytest_mock import MockerFixture
 from surf.core.config import ConfigModel, load_config
 from surf.core.pipeline import Pipeline
 from surf.core.pipeline_proxy import FakePipelineProxy, PipelineProxy
-from surf.exporters.surf_json import SurfJsonExporterConfig
+from surf.modules.exporters.surf_json import SurfJsonExporterConfig
 from surf.utils.severity import Severity
 from tests.utils_for_tests import create_temp_config
 
@@ -20,7 +20,7 @@ def test_empty_pipeline(tmp_path: str, caplog: LogCaptureFixture, mocker: Mocker
     """Test running the pipeline with a default values configuration."""
     config_data = {
         "importer": {
-            "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
+            "module": "surf.modules.importers.sonarqube_json.SonarQubeJsonImporter",
             "config": {"file": "tests/inputs/yavdb_sonarQube_os.json"},
         },
     }
@@ -58,33 +58,33 @@ def test_full_pipeline(tmp_path: str, caplog: LogCaptureFixture) -> None:
     """Test running the pipeline with a full configuration."""
     config_data = {
         "accessor": {
-            "module": "surf.accessors.file_system.FileSystemAccessor",
+            "module": "surf.modules.accessors.file_system.FileSystemAccessor",
             "config": {},
             "target_app_path": "tests/inputs",
         },
         "importer": {
-            "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
+            "module": "surf.modules.importers.sonarqube_json.SonarQubeJsonImporter",
             "config": {"file": "tests/inputs/yavdb_sonarQube_os.json"},
         },
         "taggers": [
             {
-                "module": "surf.taggers.filetype.FileTypeTagger",
+                "module": "surf.modules.processors.taggers.filetype.FileTypeTagger",
             }
         ],
         "fpm": [
             {
-                "module": "surf.fpm.random_scorer.RandomScorerFpm",
+                "module": "surf.modules.fpm.random_scorer.RandomScorerFpm",
                 "weight": 10.0,
                 "config": {"seed": "Testingiscool"},
             }
         ],
         "filters": [
             {
-                "module": "surf.filters.severity.SeverityFilter",
+                "module": "surf.modules.processors.filters.severity.SeverityFilter",
                 "config": {"threshold": Severity.HIGH.value, "keep": "ge", "keep_none": False},
             },
             {
-                "module": "surf.filters.tags.TagsFilter",
+                "module": "surf.modules.processors.filters.tags.TagsFilter",
                 "config": {
                     "category": "category",
                     "tags": ["tag1", "tag2"],
@@ -95,16 +95,16 @@ def test_full_pipeline(tmp_path: str, caplog: LogCaptureFixture) -> None:
             },
         ],
         "sorter": {
-            "module": "surf.sorters.severity.SeveritySorter",
+            "module": "surf.modules.processors.sorters.severity.SeveritySorter",
             "config": {"order": "asc", "none_position": "last"},
         },
         "exporters": [
             {
-                "module": "surf.exporters.surf_json.SurfJsonExporter",
+                "module": "surf.modules.exporters.surf_json.SurfJsonExporter",
                 "config": {"output_file": f"{tmp_path}/surf_report.json"},
             },
             {
-                "module": "surf.exporters.defectdojo_csv.DefectDojoCsvExporter",
+                "module": "surf.modules.exporters.defectdojo_csv.DefectDojoCsvExporter",
                 "config": {"output_file": f"{tmp_path}/defectdojo_report.csv"},
             },
         ],
@@ -116,17 +116,17 @@ def test_full_pipeline(tmp_path: str, caplog: LogCaptureFixture) -> None:
     caplog.set_level(logging.INFO)
 
     pipeline = Pipeline(config)
-    assert "Initializing accessor 'surf.accessors.file_system.FileSystemAccessor'" in caplog.text
+    assert "Initializing accessor 'surf.modules.accessors.file_system.FileSystemAccessor'" in caplog.text
 
     pipeline.run()
-    assert "Importing report with 'surf.importers.sonarqube_json.SonarQubeJsonImporter'" in caplog.text
-    assert "Tagging report with 'surf.taggers.filetype.FileTypeTagger'" in caplog.text
-    assert "Initializing FPM module 'surf.fpm.random_scorer.RandomScorerFpm' with weight 10.0" in caplog.text
-    assert "Filtering report with 'surf.filters.severity.SeverityFilter'" in caplog.text
-    assert "Filtering report with 'surf.filters.tags.TagsFilter'" in caplog.text
-    assert "Sorting report with 'surf.sorters.severity.SeveritySorter'" in caplog.text
-    assert "Exporting report with 'surf.exporters.surf_json.SurfJsonExporter'" in caplog.text
-    assert "Exporting report with 'surf.exporters.defectdojo_csv.DefectDojoCsvExporter'" in caplog.text
+    assert "Importing report with 'surf.modules.importers.sonarqube_json.SonarQubeJsonImporter'" in caplog.text
+    assert "Tagging report with 'surf.modules.processors.taggers.filetype.FileTypeTagger'" in caplog.text
+    assert "Initializing FPM module 'surf.modules.fpm.random_scorer.RandomScorerFpm' with weight 10.0" in caplog.text
+    assert "Filtering report with 'surf.modules.processors.filters.severity.SeverityFilter'" in caplog.text
+    assert "Filtering report with 'surf.modules.processors.filters.tags.TagsFilter'" in caplog.text
+    assert "Sorting report with 'surf.modules.processors.sorters.severity.SeveritySorter'" in caplog.text
+    assert "Exporting report with 'surf.modules.exporters.surf_json.SurfJsonExporter'" in caplog.text
+    assert "Exporting report with 'surf.modules.exporters.defectdojo_csv.DefectDojoCsvExporter'" in caplog.text
 
     assert os.path.exists(f"{tmp_path}/surf_report.json")
     assert os.path.exists(f"{tmp_path}/defectdojo_report.csv")
@@ -136,15 +136,15 @@ def test_tags_categories_collision(tmp_path: str, caplog: LogCaptureFixture, moc
     """Test category collision handling in the tagger."""
     config_data = {
         "importer": {
-            "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
+            "module": "surf.modules.importers.sonarqube_json.SonarQubeJsonImporter",
             "config": {"file": "tests/inputs/yavdb_sonarQube_os.json"},
         },
         "taggers": [
             {
-                "module": "surf.taggers.filetype.FileTypeTagger",
+                "module": "surf.modules.processors.taggers.filetype.FileTypeTagger",
             },
             {
-                "module": "surf.taggers.filetype.FileTypeTagger",
+                "module": "surf.modules.processors.taggers.filetype.FileTypeTagger",
             },
         ],
     }
@@ -169,16 +169,16 @@ def test_fpm_name_collision(tmp_path: str, caplog: LogCaptureFixture, mocker: Mo
     """Test name collision handling in the FPM."""
     config_data = {
         "importer": {
-            "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
+            "module": "surf.modules.importers.sonarqube_json.SonarQubeJsonImporter",
             "config": {"file": "tests/inputs/yavdb_sonarQube_os.json"},
         },
         "fpm": [
             {
-                "module": "surf.fpm.random_scorer.RandomScorerFpm",
+                "module": "surf.modules.fpm.random_scorer.RandomScorerFpm",
                 "config": {"seed": "Testingiscool"},
             },
             {
-                "module": "surf.fpm.random_scorer.RandomScorerFpm",
+                "module": "surf.modules.fpm.random_scorer.RandomScorerFpm",
                 "config": {"seed": "Testingiscool"},
             },
         ],
@@ -198,7 +198,8 @@ def test_fpm_name_collision(tmp_path: str, caplog: LogCaptureFixture, mocker: Mo
     pipeline.run()
 
     assert (
-        "already has an FPM score for module name 'surf.fpm.random_scorer.RandomScorerFpm', overwriting." in caplog.text
+        "already has an FPM score for module name 'surf.modules.fpm.random_scorer.RandomScorerFpm', overwriting."
+        in caplog.text
     )
 
 
@@ -206,12 +207,12 @@ def test_fpm_zero_weight(tmp_path: str, caplog: LogCaptureFixture, mocker: Mocke
     """Test zero weight handling in the FPM."""
     config_data = {
         "importer": {
-            "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
+            "module": "surf.modules.importers.sonarqube_json.SonarQubeJsonImporter",
             "config": {"file": "tests/inputs/yavdb_sonarQube_os.json"},
         },
         "fpm": [
             {
-                "module": "surf.fpm.random_scorer.RandomScorerFpm",
+                "module": "surf.modules.fpm.random_scorer.RandomScorerFpm",
                 "config": {"seed": "Testingiscool"},
                 "weight": 0.0,
             },
@@ -231,14 +232,14 @@ def test_fpm_zero_weight(tmp_path: str, caplog: LogCaptureFixture, mocker: Mocke
 
     pipeline.run()
 
-    assert "Skipping 'surf.fpm.random_scorer.RandomScorerFpm' because weight is 0 or negative" in caplog.text
+    assert "Skipping 'surf.modules.fpm.random_scorer.RandomScorerFpm' because weight is 0 or negative" in caplog.text
 
 
 def test_pipeline_proxy(tmp_path: str) -> None:
     """Test the PipelineProxy class."""
     config_data = {
         "importer": {
-            "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
+            "module": "surf.modules.importers.sonarqube_json.SonarQubeJsonImporter",
             "config": {"file": "tests/inputs/yavdb_sonarQube_os.json"},
         },
     }

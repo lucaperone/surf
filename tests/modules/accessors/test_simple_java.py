@@ -11,10 +11,13 @@ from pytest import FixtureRequest, LogCaptureFixture
 from pytest_lazyfixture import lazy_fixture
 from pytest_mock import MockerFixture
 
-from surf.accessors.simple_java import SimpleJavaAccessor, SimpleJavaAccessorConfig
 from surf.core.config import ConfigModel, load_config
 from surf.core.exceptions import ConfigError
 from surf.core.pipeline_proxy import FakePipelineProxy
+from surf.modules.accessors.simple_java import (
+    SimpleJavaAccessor,
+    SimpleJavaAccessorConfig,
+)
 from tests.utils_for_tests import create_temp_config
 
 
@@ -24,11 +27,11 @@ def base_config_dict(tmp_path: Path) -> Dict[str, Any]:
 
     base = {
         "importer": {
-            "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
+            "module": "surf.modules.importers.sonarqube_json.SonarQubeJsonImporter",
             "config": {"file": str(tmp_path / "sonarqube.json")},
         },
         "accessor": {
-            "module": "surf.accessors.simple_java.SimpleJavaAccessor",
+            "module": "surf.modules.accessors.simple_java.SimpleJavaAccessor",
             "target_app_path": str(tmp_path / "dummy-app"),
             "config": {
                 "agent_jar_path": str(tmp_path / "TraceAgent-1.0-SNAPSHOT.jar"),
@@ -139,7 +142,7 @@ class TestSimpleJavaAccessorConfig:
         """Tests that the model loads correctly."""
         assert loaded_config.accessor is not None
         assert isinstance(loaded_config.accessor.config, SimpleJavaAccessorConfig)
-        assert loaded_config.accessor.module == "surf.accessors.simple_java.SimpleJavaAccessor"
+        assert loaded_config.accessor.module == "surf.modules.accessors.simple_java.SimpleJavaAccessor"
 
     @pytest.mark.parametrize("loaded_config", [lazy_fixture("maven_config_dict")], indirect=True)
     def test_default_flags(self, loaded_config: ConfigModel) -> None:
@@ -188,9 +191,9 @@ class TestSimpleJavaAccessorConfig:
 class TestSimpleJavaAccessorMaven:
 
     def test_run_maven(self, java_accessor: SimpleJavaAccessor, mock_popen: MagicMock, tmp_path: Path) -> None:
-        """Test the get_callgraph for a basic Maven setup."""
+        """Test the get_trace for a basic Maven setup."""
         filters = {"surf\\..*", "java\\..*"}
-        trace = java_accessor.get_callgraph(filters)
+        trace = java_accessor.get_trace(filters)
         mock_popen.assert_called_once()
         call_args, _ = mock_popen.call_args
         command_list = call_args[0]
@@ -216,7 +219,7 @@ class TestSimpleJavaAccessorMaven:
         mvnw_path = java_accessor.target_path / "mvnw"
         mvnw_path.touch()
         mocker.patch("sys.platform", "linux")
-        java_accessor.get_callgraph({"filter.*"})
+        java_accessor.get_trace({"filter.*"})
         mock_popen.assert_called_once()
         call_args, _ = mock_popen.call_args
         command_list = call_args[0]
@@ -228,9 +231,9 @@ class TestSimpleJavaAccessorMaven:
 class TestSimpleJavaAccessorGradle:
 
     def test_run_gradle(self, java_accessor: SimpleJavaAccessor, mock_popen: MagicMock, tmp_path: Path) -> None:
-        """Test the get_callgraph for a basic Gradle setup."""
+        """Test the get_trace for a basic Gradle setup."""
         filters = {"surf\\..*", "java\\..*"}
-        trace = java_accessor.get_callgraph(filters)
+        trace = java_accessor.get_trace(filters)
         mock_popen.assert_called_once()
         call_args, _ = mock_popen.call_args
         command_list = call_args[0]
@@ -254,7 +257,7 @@ class TestSimpleJavaAccessorGradle:
         gradlew_path = java_accessor.target_path / "gradlew"
         gradlew_path.touch()
         mocker.patch("sys.platform", "linux")
-        java_accessor.get_callgraph({"filter.*"})
+        java_accessor.get_trace({"filter.*"})
         mock_popen.assert_called_once()
         call_args, _ = mock_popen.call_args
         command_list = call_args[0]
@@ -278,7 +281,7 @@ class TestSimpleJavaAccessorErrorHandling:
             pytest.fail(f"Failed to set invalid agent_jar_path for test: {e}")
 
         caplog.set_level(logging.ERROR)
-        java_accessor.get_callgraph({"filter.*"})
+        java_accessor.get_trace({"filter.*"})
 
         assert f"Java Agent JAR not found at: {Path(invalid_agent_path)}" in caplog.text
         mock_popen.assert_not_called()
@@ -289,7 +292,7 @@ class TestSimpleJavaAccessorErrorHandling:
         """Test warning when build tool is used but wrapper is not found."""
 
         caplog.set_level(logging.WARNING)
-        java_accessor.get_callgraph({"filter.*"})
+        java_accessor.get_trace({"filter.*"})
 
         assert "not found" in caplog.text
         assert "Falling back to command as configured" in caplog.text
@@ -308,7 +311,7 @@ class TestSimpleJavaAccessorErrorHandling:
             return original_open(path, mode, encoding=encoding)
 
         mocker.patch("builtins.open", mock_open_fail_final)
-        trace = java_accessor.get_callgraph({"filter.*"})
+        trace = java_accessor.get_trace({"filter.*"})
 
         assert trace == []
         assert "Failed to write empty final trace file" in caplog.text
@@ -348,7 +351,7 @@ class TestSimpleJavaAccessorErrorHandling:
 
         mocker.patch("builtins.open", mock_open_fail_final)
         mocker.patch("pathlib.Path.unlink")
-        trace = java_accessor.get_callgraph({"filter.*"})
+        trace = java_accessor.get_trace({"filter.*"})
 
         assert trace == []
         assert "Failed to write final merged trace file" in caplog.text
@@ -372,7 +375,7 @@ class TestSimpleJavaAccessorErrorHandling:
         mocker.patch("glob.glob", return_value=[str(temp_trace_empty), str(temp_trace_valid)])
         mocker.patch("pathlib.Path.unlink", side_effect=OSError("Simulated unlink error"))
 
-        java_accessor.get_callgraph({"filter.*"})
+        java_accessor.get_trace({"filter.*"})
 
         assert "Failed to delete empty temporary trace file" in caplog.text
         assert "Failed to delete temporary trace file" in caplog.text
@@ -383,7 +386,7 @@ class TestSimpleJavaAccessorErrorHandling:
         """Test error handling if writing the filters file fails."""
         caplog.set_level(logging.ERROR)
         mocker.patch("builtins.open", side_effect=OSError("Cannot write filters"))
-        trace = java_accessor.get_callgraph({"filter.*"})
+        trace = java_accessor.get_trace({"filter.*"})
 
         assert trace == []
         assert "Failed to prepare trace command or write filters JSON" in caplog.text
@@ -407,7 +410,7 @@ class TestSimpleJavaAccessorErrorHandling:
             original_unlink(self)
 
         mocker.patch("pathlib.Path.unlink", mock_unlink_filters)
-        java_accessor.get_callgraph({"filter.*"})
+        java_accessor.get_trace({"filter.*"})
 
         assert "Failed to delete filters file" in caplog.text
         assert "Failed to delete trace file" in caplog.text
@@ -442,7 +445,7 @@ class TestSimpleJavaAccessorErrorHandling:
 
         mocker.patch("pathlib.Path.unlink", mock_unlink_filters)
 
-        java_accessor.get_callgraph(filters_to_write)
+        java_accessor.get_trace(filters_to_write)
 
         assert "Failed to delete filters file" in caplog.text
 
@@ -460,7 +463,7 @@ class TestSimpleJavaAccessorErrorHandling:
             subprocess.TimeoutExpired(cmd="fake", timeout=5),
         ]
 
-        trace = java_accessor.get_callgraph({"filter.*"})
+        trace = java_accessor.get_trace({"filter.*"})
         assert "Subprocess timed out after" in caplog.text
         assert "Terminating..." in caplog.text
         mock_proc.terminate.assert_called_once()
@@ -476,7 +479,7 @@ class TestSimpleJavaAccessorErrorHandling:
         caplog.set_level(logging.WARNING)
         mock_proc = mock_popen.return_value
         mock_proc.wait.return_value = 1
-        java_accessor.get_callgraph({"filter.*"})
+        java_accessor.get_trace({"filter.*"})
 
         assert "Test subprocess exited with non-zero code: 1." in caplog.text
 
@@ -489,7 +492,7 @@ class TestSimpleJavaAccessorErrorHandling:
         mocker.patch("threading.Thread.start", side_effect=RuntimeError("Thread start failed"))
         mock_proc = mock_popen.return_value
         mock_proc.poll.return_value = None
-        trace = java_accessor.get_callgraph({"filter.*"})
+        trace = java_accessor.get_trace({"filter.*"})
 
         assert "Error executing or monitoring subprocess: Thread start failed" in caplog.text
 
@@ -511,7 +514,7 @@ class TestSimpleJavaAccessorErrorHandling:
 
         mocker.patch("builtins.open", side_effect=mock_open_fail_filters)
 
-        trace = java_accessor.get_callgraph({"filter.*"})
+        trace = java_accessor.get_trace({"filter.*"})
 
         assert trace == []
         assert "Unexpected error preparing trace command" in caplog.text
@@ -539,7 +542,7 @@ class TestSimpleJavaAccessorErrorHandling:
 
         caplog.set_level(logging.DEBUG)
 
-        java_accessor.get_callgraph({"filter.*"})
+        java_accessor.get_trace({"filter.*"})
 
         assert "Error reading subprocess stream: Simulated readline error" in caplog.text
         assert "Failed to close subprocess stream." in caplog.text
@@ -608,7 +611,7 @@ class TestSimpleJavaAccessorFileManagement:
             return original_open(path, *args, **kwargs)
 
         mocker.patch("builtins.open", mock_open)
-        trace = self.accessor.get_callgraph({"filter.*"})
+        trace = self.accessor.get_trace({"filter.*"})
         expected_trace = sorted(["a.A.m1()V", "b.B.m2()I", "c.C.m3()Z"])
 
         assert trace == expected_trace
@@ -638,7 +641,7 @@ class TestSimpleJavaAccessorFileManagement:
 
         caplog.set_level(logging.DEBUG)
 
-        java_accessor.get_callgraph(filters_to_write)
+        java_accessor.get_trace(filters_to_write)
 
         assert "Cleaned up filters file" in caplog.text
 
@@ -659,7 +662,7 @@ class TestSimpleJavaAccessorFileManagement:
             return original_open(path, *args, **kwargs)
 
         mocker.patch("builtins.open", mock_open)
-        trace = self.accessor.get_callgraph({"filter.*"})
+        trace = self.accessor.get_trace({"filter.*"})
         expected_trace = sorted(["a.A.m1()V", "b.B.m2()I", "c.C.m3()Z"])
 
         assert trace == expected_trace
@@ -680,7 +683,7 @@ class TestSimpleJavaAccessorFileManagement:
 
         object.__setattr__(self.accessor.config, "delete_temp_trace_files", False)
 
-        self.accessor.get_callgraph({"filter.*"})
+        self.accessor.get_trace({"filter.*"})
 
         assert self.temp_files[0].exists()
         assert self.temp_files[1].exists()
@@ -695,7 +698,7 @@ class TestSimpleJavaAccessorFileManagement:
         caplog.set_level(logging.WARNING)
         mocker.patch("glob.glob", return_value=[])
 
-        trace = self.accessor.get_callgraph({"filter.*"})
+        trace = self.accessor.get_trace({"filter.*"})
 
         assert trace == []
         assert "No temporary trace files found to merge." in caplog.text

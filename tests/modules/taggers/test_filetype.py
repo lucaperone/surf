@@ -1,7 +1,10 @@
 from surf.core.config import load_config
 from surf.core.pipeline_proxy import FakePipelineProxy
 from surf.core.report import SurfWarning
-from surf.taggers.filetype import FileTypeTagger, FileTypeTaggerConfig
+from surf.modules.processors.taggers.filetype import (
+    FileTypeTagger,
+    FileTypeTaggerConfig,
+)
 from tests.utils_for_tests import create_temp_config
 
 warning_args = {
@@ -16,12 +19,12 @@ def test_filetype_tagger_config(tmp_path: str) -> None:
     """Tests that the model can be correctly imported on startup."""
     config_data = {
         "importer": {
-            "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
+            "module": "surf.modules.importers.sonarqube_json.SonarQubeJsonImporter",
             "config": {"file": "path/to/sonarqube.json"},
         },
         "taggers": [
             {
-                "module": "surf.taggers.filetype.FileTypeTagger",
+                "module": "surf.modules.processors.taggers.filetype.FileTypeTagger",
             }
         ],
     }
@@ -29,7 +32,7 @@ def test_filetype_tagger_config(tmp_path: str) -> None:
     config = load_config(config_file)
     assert config.taggers is not None
     assert isinstance(config.taggers[0].config, FileTypeTaggerConfig)
-    assert config.taggers[0].module == "surf.taggers.filetype.FileTypeTagger"
+    assert config.taggers[0].module == "surf.modules.processors.taggers.filetype.FileTypeTagger"
     assert config.taggers[0].config.category == "filetype"
 
 

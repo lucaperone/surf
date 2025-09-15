@@ -11,8 +11,8 @@ from surf.core.config import load_config
 from surf.core.exceptions import ConfigError, SurfException
 from surf.core.pipeline_proxy import FakePipelineProxy, PipelineProxy
 from surf.core.report import SurfWarning
-from surf.fpm.method_ids.extractors.base import Extractor
-from surf.fpm.method_ids.extractors.description_local import (
+from surf.modules.fpm.method_ids.extractors.base import Extractor
+from surf.modules.fpm.method_ids.extractors.description_local import (
     RESPONSE_FORMAT,
     DescriptionLocalExtractor,
     DescriptionLocalExtractorConfig,
@@ -88,7 +88,7 @@ def mock_llama(mocker: MockerFixture) -> MagicMock:
 @pytest.fixture
 def mock_llama_module(mocker: MockerFixture, mock_llama: MagicMock) -> MagicMock:
     """Mock the llama_cpp module."""
-    mock_module = mocker.patch("surf.fpm.method_ids.extractors.description_local.Llama")
+    mock_module = mocker.patch("surf.modules.fpm.method_ids.extractors.description_local.Llama")
     mock_module.return_value = mock_llama
     return mock_module
 
@@ -96,15 +96,15 @@ def mock_llama_module(mocker: MockerFixture, mock_llama: MagicMock) -> MagicMock
 @pytest.fixture
 def mock_llm_utils(mocker: MockerFixture) -> Dict[str, MagicMock]:
     """Mock the LLM utility functions."""
-    mock_create_prompt = mocker.patch("surf.fpm.method_ids.extractors.description_local.create_prompt")
+    mock_create_prompt = mocker.patch("surf.modules.fpm.method_ids.extractors.description_local.create_prompt")
     mock_create_prompt.return_value = "test prompt"
 
     mock_extract_method_ids = mocker.patch(
-        "surf.fpm.method_ids.extractors.description_local.extract_method_ids_from_response"
+        "surf.modules.fpm.method_ids.extractors.description_local.extract_method_ids_from_response"
     )
     mock_extract_method_ids.return_value = sample_method_ids
 
-    mock_get_warning_info = mocker.patch("surf.fpm.method_ids.extractors.description_local.get_warning_info")
+    mock_get_warning_info = mocker.patch("surf.modules.fpm.method_ids.extractors.description_local.get_warning_info")
     mock_get_warning_info.return_value = (
         "test description",
         "test-id",
@@ -240,12 +240,12 @@ class TestDescriptionLocalExtractorConfig:
 
         config_data = {
             "importer": {
-                "module": "surf.importers.snyk_opensource_json.SnykOpenSourceJsonImporter",
+                "module": "surf.modules.importers.snyk_opensource_json.SnykOpenSourceJsonImporter",
                 "config": {"files": ["test.json"]},
             },
             "fpm": [
                 {
-                    "module": "surf.fpm.method_ids.extractors.description_local.DescriptionLocalExtractor",
+                    "module": "surf.modules.fpm.method_ids.extractors.description_local.DescriptionLocalExtractor",
                     "config": {
                         "local_model_path": str(model_path),
                         "max_retries": 2,

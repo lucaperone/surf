@@ -26,6 +26,9 @@ class SurfWarning(BaseModel):
 
     unique_id: uuid.UUID
 
+    marked_for_deletion: bool = False
+    sort_key: int = 0
+
     title: str
     file_path: Optional[str] = None
     line_number: Optional[int] = None
@@ -118,6 +121,18 @@ class SurfWarning(BaseModel):
             self.model_config["frozen"] = True
         else:
             logger.warning(f"Warning '{self.unique_id}' has no valid weights or scores to compute FPM score.")
+
+    def mark_for_deletion(self) -> None:
+        """Marks the warning for deletion."""
+        self.model_config["frozen"] = False
+        self.marked_for_deletion = True
+        self.model_config["frozen"] = True
+
+    def set_sort_key(self, key: int) -> None:
+        """Sets the sort key for the warning."""
+        self.model_config["frozen"] = False
+        self.sort_key = key
+        self.model_config["frozen"] = True
 
 
 class SurfReport(BaseModel):

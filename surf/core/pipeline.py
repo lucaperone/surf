@@ -1,16 +1,16 @@
 import logging
 from typing import List
 
-from surf.accessors.base import Accessor
 from surf.core.config import ConfigModel
 from surf.core.pipeline_proxy import PipelineProxy
 from surf.core.report import SurfReport
-from surf.exporters.base import Exporter
-from surf.filters.base import Filter
-from surf.fpm.base import FPM
-from surf.importers.base import Importer
-from surf.sorters.base import Sorter
-from surf.taggers.base import Tagger
+from surf.modules.accessors.base import Accessor
+from surf.modules.exporters.base import Exporter
+from surf.modules.fpm.base import FPM
+from surf.modules.importers.base import Importer
+from surf.modules.processors.base import Processor
+from surf.modules.processors.filters.base import Filter
+from surf.modules.processors.sorters.base import Sorter
 from surf.utils.modules import init_module
 
 
@@ -31,6 +31,35 @@ class Pipeline:
         self.logger.info(f"Initializing accessor '{self.config.accessor.module}'")
         self.accessor = init_module(Accessor, self.proxy, self.config.accessor)
 
+    def _process(self, is_pre: bool) -> None:
+        if is_pre:
+            processors_config = self.config.pre_processors
+            phase_name = "Pre-processing"
+        else:
+            processors_config = self.config.post_processors
+            phase_name = "Post-processing"
+
+        if not processors_config or len(processors_config) == 0:
+            self.logger.warning(
+                f"No processors specified in the configuration file, skipping {phase_name.lower()} phase."
+            )
+            return
+
+        for processor_config in processors_config:
+            self.logger.info(f"{phase_name} report with '{processor_config.module}'")
+            processor: Processor = init_module(Processor, self.proxy, processor_config)
+            for warning in self.report.warnings:
+                processor.process_warning(warning)
+
+            if isinstance(processor, Filter):
+                warnings_to_remove = []
+                for warning in self.report.warnings:
+                    if warning.marked_for_deletion:
+                        warnings_to_remove.append(warning)
+                self.report.remove_warnings(warnings_to_remove)
+            elif isinstance(processor, Sorter):
+                self.report.warnings.sort(key=lambda warning: warning.sort_key)
+
     def _import(self) -> None:
         print()
         self.logger.info("==| Import phase |==")
@@ -38,19 +67,10 @@ class Pipeline:
         importer: Importer = init_module(Importer, self.proxy, self.config.importer)
         self.report = importer.import_report()
 
-    def _tag(self) -> None:
+    def _pre_process(self) -> None:
         print()
-        self.logger.info("==| Tagging phase |==")
-        taggers_config = self.config.taggers
-        if not taggers_config or len(taggers_config) == 0:
-            self.logger.warning("No taggers specified in the configuration file, skipping tagging phase.")
-            return
-
-        for tagger_config in taggers_config:
-            self.logger.info(f"Tagging report with '{tagger_config.module}'")
-            tagger: Tagger = init_module(Tagger, self.proxy, tagger_config)
-            for warning in self.report.warnings:
-                warning.tag(tagger.tag_warning(warning))
+        self.logger.info("==| Pre-processing phase |==")
+        self._process(is_pre=True)
 
     def _fpm(self) -> None:
         print()
@@ -77,34 +97,10 @@ class Pipeline:
                 warning.score(fpm.name, fpm.weight, score)
             warning.compute_fpm_score()
 
-    def _filter(self) -> None:
+    def _post_process(self) -> None:
         print()
-        self.logger.info("==| Filtering phase |==")
-        filters_config = self.config.filters
-        if not filters_config or len(filters_config) == 0:
-            self.logger.warning("No filters specified in the configuration file, skipping filtering phase.")
-            return
-
-        for filter_config in filters_config:
-            self.logger.info(f"Filtering report with '{filter_config.module}'")
-            filter: Filter = init_module(Filter, self.proxy, filter_config)
-            warnings_to_remove = []
-            for warning in self.report.warnings:
-                if not filter.filter_warning(warning):
-                    warnings_to_remove.append(warning)
-            self.report.remove_warnings(warnings_to_remove)
-
-    def _sort(self) -> None:
-        print()
-        self.logger.info("==| Sorting phase |==")
-        sorter_config = self.config.sorter
-        if not sorter_config:
-            self.logger.warning("No sorters specified in the configuration file, skipping sorting phase.")
-            return
-
-        self.logger.info(f"Sorting report with '{sorter_config.module}'")
-        sorter: Sorter = init_module(Sorter, self.proxy, sorter_config)
-        self.report.warnings.sort(key=lambda warning: sorter.sort_key(warning))
+        self.logger.info("==| Post-processing phase |==")
+        self._process(is_pre=False)
 
     def _export(self) -> None:
         print()
@@ -120,10 +116,13 @@ class Pipeline:
             exporter.export_pipeline_report()
 
     def _default_export(self) -> None:
-        from surf.exporters.surf_json import SurfJsonExporter, SurfJsonExporterConfig
+        from surf.modules.exporters.surf_json import (
+            SurfJsonExporter,
+            SurfJsonExporterConfig,
+        )
 
         self.logger.warning("No exporters specified in the configuration file, defaulting to SurfJsonExporter.")
-        self.logger.info("Exporting report with 'surf.exporters.surf_json.SurfJsonExporter'")
+        self.logger.info("Exporting report with 'surf.modules.exporters.surf_json.SurfJsonExporter'")
 
         config = SurfJsonExporterConfig(output_file="surf_report.json")
         exporter = SurfJsonExporter(self.proxy, config)
@@ -133,13 +132,11 @@ class Pipeline:
         """Executes the pipeline and returns the processed SurfReport."""
         # Import phase
         self._import()
-        # Tagging phase
-        self._tag()
+        # Pre-processing phase
+        self._pre_process()
         # False-positive mitigation phase
         self._fpm()
-        # Filtering phase
-        self._filter()
-        # Sorting phase
-        self._sort()
+        # Post-processing phase
+        self._post_process()
         # Export phase
         self._export()

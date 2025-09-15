@@ -1,7 +1,10 @@
 from surf.core.config import load_config
 from surf.core.pipeline_proxy import FakePipelineProxy
 from surf.core.report import SurfReport, SurfWarning
-from surf.sorters.severity import SeveritySorter, SeveritySorterConfig
+from surf.modules.processors.sorters.severity import (
+    SeveritySorter,
+    SeveritySorterConfig,
+)
 from surf.utils.severity import Severity
 from tests.utils_for_tests import create_temp_config
 
@@ -25,11 +28,11 @@ def test_severity_sorter_config(tmp_path: str) -> None:
     """Tests that the model can be correctly imported on startup."""
     config_data = {
         "importer": {
-            "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
+            "module": "surf.modules.importers.sonarqube_json.SonarQubeJsonImporter",
             "config": {"file": "path/to/sonarqube.json"},
         },
         "sorter": {
-            "module": "surf.sorters.severity.SeveritySorter",
+            "module": "surf.modules.processors.sorters.severity.SeveritySorter",
             "config": {"order": "asc", "none_position": "last"},
         },
     }
@@ -37,7 +40,7 @@ def test_severity_sorter_config(tmp_path: str) -> None:
     config = load_config(config_file)
     assert config.sorter is not None
     assert isinstance(config.sorter.config, SeveritySorterConfig)
-    assert config.sorter.module == "surf.sorters.severity.SeveritySorter"
+    assert config.sorter.module == "surf.modules.processors.sorters.severity.SeveritySorter"
     assert config.sorter.config.order == "asc"
     assert config.sorter.config.none_position == "last"
 

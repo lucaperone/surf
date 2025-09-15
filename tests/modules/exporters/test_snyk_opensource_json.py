@@ -7,16 +7,16 @@
 # from pytest import LogCaptureFixture
 # from pytest_mock import MockerFixture
 
-# from surf.accessors.callgraph import CallGraphAccessor
+# from surf.modules.accessors.callgraph import TraceAccessor
 # from surf.core.config import ConfigModel
 # from surf.core.exceptions import EmptyReportError
 # from surf.core.pipeline_proxy import FakePipelineProxy
 # from surf.core.report import SurfReport, SurfWarning
-# from surf.exporters.snyk_opensource_json import (
+# from surf.modules.exporters.snyk_opensource_json import (
 #     SnykOpenSourceJsonExporter,
 #     SnykOpenSourceJsonExporterConfig,
 # )
-# from surf.importers.snyk_opensource_json import SnykOpenSourceJsonImporterConfig
+# from surf.modules.importers.snyk_opensource_json import SnykOpenSourceJsonImporterConfig
 # from surf.utils.severity import Severity
 # from surf.utils.typing import (
 #     DefectDojoFinding,
@@ -164,8 +164,8 @@
 
 # @pytest.fixture
 # def pipeline_proxy_with_accessor(pipeline_proxy: FakePipelineProxy) -> FakePipelineProxy:
-#     """Create a pipeline proxy with a CallGraphAccessor."""
-#     mock_accessor = MagicMock(spec=CallGraphAccessor)
+#     """Create a pipeline proxy with a TraceAccessor."""
+#     mock_accessor = MagicMock(spec=TraceAccessor)
 #     pipeline_proxy.accessor = mock_accessor
 #     return pipeline_proxy
 
@@ -265,7 +265,7 @@
 
 #         exporter = SnykOpenSourceJsonExporter(pipeline=pipeline_proxy, config=basic_config)
 
-#         with patch("surf.exporters.snyk_opensource_json.SurfJsonExporter") as mock_surf_exporter:
+#         with patch("surf.modules.exporters.snyk_opensource_json.SurfJsonExporter") as mock_surf_exporter:
 #             mock_instance = MagicMock()
 #             mock_surf_exporter.return_value = mock_instance
 
@@ -746,7 +746,7 @@
 #     def test_merge_vulnerabilities_with_accessor(
 #         self, pipeline_proxy_with_accessor: FakePipelineProxy, basic_config: SnykOpenSourceJsonExporterConfig
 #     ) -> None:
-#         """Test vulnerability merging with CallGraphAccessor sets dynamic_tool to True."""
+#         """Test vulnerability merging with TraceAccessor sets dynamic_tool to True."""
 #         exporter = SnykOpenSourceJsonExporter(pipeline=pipeline_proxy_with_accessor, config=basic_config)
 
 #         matched_vulns: Dict[str, List[MatchedVulnerability]] = {

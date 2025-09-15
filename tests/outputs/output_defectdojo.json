@@ -15,7 +15,7 @@
       },
       "surf_fpm_score": 0.4828128547424819,
       "surf_fpm_individual_scores": {
-        "surf.fpm.random_scorer.RandomScorerFpm": {
+        "surf.modules.fpm.random_scorer.RandomScorerFpm": {
           "weight": 1.0,
           "score": 0.4828128547424819
         }
@@ -35,7 +35,7 @@
       },
       "surf_fpm_score": 0.5437401955396499,
       "surf_fpm_individual_scores": {
-        "surf.fpm.random_scorer.RandomScorerFpm": {
+        "surf.modules.fpm.random_scorer.RandomScorerFpm": {
           "weight": 1.0,
           "score": 0.5437401955396499
         }

@@ -6,8 +6,8 @@ from datetime import datetime
 
 from surf.core.pipeline_proxy import FakePipelineProxy
 from surf.core.report import SurfWarning
-from surf.fpm.method_ids.cache import MethodIdCache
-from surf.fpm.method_ids.extractors.description_anthropic import (
+from surf.modules.fpm.method_ids.cache import MethodIdCache
+from surf.modules.fpm.method_ids.extractors.description_anthropic import (
     DescriptionAnthropicExtractor,
     DescriptionAnthropicExtractorConfig,
 )

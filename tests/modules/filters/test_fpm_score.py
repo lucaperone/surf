@@ -1,7 +1,10 @@
 from surf.core.config import load_config
 from surf.core.pipeline_proxy import FakePipelineProxy
 from surf.core.report import SurfWarning
-from surf.filters.fpm_score import FpmScoreFilter, FpmScoreFilterConfig
+from surf.modules.processors.filters.fpm_score import (
+    FpmScoreFilter,
+    FpmScoreFilterConfig,
+)
 from tests.utils_for_tests import create_temp_config
 
 warning_args = {
@@ -17,12 +20,12 @@ def test_severity_filter_config(tmp_path: str) -> None:
     """Tests that the model can be correctly imported on startup."""
     config_data = {
         "importer": {
-            "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
+            "module": "surf.modules.importers.sonarqube_json.SonarQubeJsonImporter",
             "config": {"file": "path/to/sonarqube.json"},
         },
         "filters": [
             {
-                "module": "surf.filters.fpm_score.FpmScoreFilter",
+                "module": "surf.modules.processors.filters.fpm_score.FpmScoreFilter",
                 "config": {"threshold": 0.5, "keep": "eq", "keep_none": False},
             }
         ],
@@ -31,7 +34,7 @@ def test_severity_filter_config(tmp_path: str) -> None:
     config = load_config(config_file)
     assert config.filters is not None
     assert isinstance(config.filters[0].config, FpmScoreFilterConfig)
-    assert config.filters[0].module == "surf.filters.fpm_score.FpmScoreFilter"
+    assert config.filters[0].module == "surf.modules.processors.filters.fpm_score.FpmScoreFilter"
     assert config.filters[0].config.threshold == 0.5
     assert config.filters[0].config.keep == "eq"
     assert config.filters[0].config.keep_none is False

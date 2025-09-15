@@ -58,8 +58,7 @@ build-backend = "poetry.core.masonry.api"
 strict = true
 ignore_missing_imports = true
 exclude = [
-  '^surf/accessors/templates/*',
-  '^surf/trace_runners/*',
+  '^surf/modules/accessors/trace_runners/*',
 ]
 
 [tool.black]

@@ -2,7 +2,7 @@ import json
 import logging
 from typing import List
 
-from surf.fpm.method_ids.cache import MethodIdCache
+from surf.modules.fpm.method_ids.cache import MethodIdCache
 from surf.utils.typing import MethodID
 
 logger = logging.getLogger(__name__)

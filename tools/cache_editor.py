@@ -11,7 +11,7 @@ from bs4 import BeautifulSoup, Tag
 from bs4.element import NavigableString
 from tap import Tap
 
-from surf.fpm.method_ids.cache import MethodIdCache
+from surf.modules.fpm.method_ids.cache import MethodIdCache
 from surf.utils.typing import MethodID
 
 # --- Types ---

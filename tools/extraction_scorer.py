@@ -14,7 +14,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Any, Dict, List, NamedTuple, Set, Tuple
 
-from surf.fpm.method_ids.cache import MethodIdCache
+from surf.modules.fpm.method_ids.cache import MethodIdCache
 from surf.utils.typing import MethodID
 
 

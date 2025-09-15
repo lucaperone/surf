@@ -22,10 +22,9 @@ class RawBaseConfig(BaseModel):
 class RawConfigModel(BaseModel):
     accessor: Optional[RawBaseConfig] = None
     importer: RawBaseConfig
-    taggers: Optional[List[RawBaseConfig]] = []
+    pre_processors: Optional[List[RawBaseConfig]] = []
     fpm: Optional[List[RawBaseConfig]] = []
-    filters: Optional[List[RawBaseConfig]] = []
-    sorter: Optional[RawBaseConfig] = None
+    post_processors: Optional[List[RawBaseConfig]] = []
     exporters: Optional[List[RawBaseConfig]] = []
 
 
@@ -66,7 +65,19 @@ class ImporterConfig(SurfModuleConfig):
     pass
 
 
-class TaggerConfig(SurfModuleConfig):
+class ProcessorConfig(SurfModuleConfig):
+    pass
+
+
+class TaggerConfig(ProcessorConfig):
+    pass
+
+
+class FilterConfig(ProcessorConfig):
+    pass
+
+
+class SorterConfig(ProcessorConfig):
     pass
 
 
@@ -88,14 +99,6 @@ class FpmConfig(SurfModuleConfig):
                 if module_name:
                     data["name"] = module_name
         return data
-
-
-class FilterConfig(SurfModuleConfig):
-    pass
-
-
-class SorterConfig(SurfModuleConfig):
-    pass
 
 
 class ExporterConfig(SurfModuleConfig):

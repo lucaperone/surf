@@ -6,7 +6,7 @@ from typing import List
 import pytest
 from pytest_mock import MockerFixture
 
-from surf.fpm.method_ids.cache import MethodIdCache
+from surf.modules.fpm.method_ids.cache import MethodIdCache
 from surf.utils.typing import MethodID
 
 # --- Fixtures ---

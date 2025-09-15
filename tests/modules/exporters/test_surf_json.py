@@ -3,11 +3,11 @@ import os
 
 from surf.core.config import load_config
 from surf.core.pipeline_proxy import FakePipelineProxy
-from surf.exporters.surf_json import (
+from surf.modules.exporters.surf_json import (
     SurfJsonExporter,
     SurfJsonExporterConfig,
 )
-from surf.importers.sonarqube_json import (
+from surf.modules.importers.sonarqube_json import (
     SonarQubeJsonImporter,
     SonarQubeJsonImporterConfig,
 )
@@ -18,12 +18,12 @@ def test_surf_json_exporter_config(tmp_path: str) -> None:
     """Tests that the model can be correctly imported on startup."""
     config_data = {
         "importer": {
-            "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
+            "module": "surf.modules.importers.sonarqube_json.SonarQubeJsonImporter",
             "config": {"file": "path/to/sonarqube.json"},
         },
         "exporters": [
             {
-                "module": "surf.exporters.surf_json.SurfJsonExporter",
+                "module": "surf.modules.exporters.surf_json.SurfJsonExporter",
                 "config": {"output_file": "path/to/surf.json"},
             }
         ],
@@ -33,7 +33,7 @@ def test_surf_json_exporter_config(tmp_path: str) -> None:
     assert config.exporters is not None
     assert len(config.exporters) == 1
     assert isinstance(config.exporters[0].config, SurfJsonExporterConfig)
-    assert config.exporters[0].module == "surf.exporters.surf_json.SurfJsonExporter"
+    assert config.exporters[0].module == "surf.modules.exporters.surf_json.SurfJsonExporter"
     assert config.exporters[0].config.output_file == "path/to/surf.json"
 
 

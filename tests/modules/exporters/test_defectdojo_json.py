@@ -3,11 +3,11 @@
 
 # from surf.core.config import load_config
 # from surf.core.pipeline_proxy import FakePipelineProxy
-# from surf.exporters.defectdojo_json import (
+# from surf.modules.exporters.defectdojo_json import (
 #     DefectDojoJsonExporter,
 #     DefectDojoJsonExporterConfig,
 # )
-# from surf.importers.sonarqube_json import (
+# from surf.modules.importers.sonarqube_json import (
 #     SonarQubeJsonImporter,
 #     SonarQubeJsonImporterConfig,
 # )
@@ -18,12 +18,12 @@
 #     """Tests that the model can be correctly imported on startup."""
 #     config_data = {
 #         "importer": {
-#             "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
+#             "module": "surf.modules.importers.sonarqube_json.SonarQubeJsonImporter",
 #             "config": {"file": "path/to/sonarqube.json"},
 #         },
 #         "exporters": [
 #             {
-#                 "module": "surf.exporters.defectdojo_json.DefectDojoJsonExporter",
+#                 "module": "surf.modules.exporters.defectdojo_json.DefectDojoJsonExporter",
 #                 "config": {"output_file": "path/to/defectdojo.json", "type": "SurfReport"},
 #             }
 #         ],
@@ -33,7 +33,7 @@
 #     assert config.exporters is not None
 #     assert len(config.exporters) == 1
 #     assert isinstance(config.exporters[0].config, DefectDojoJsonExporterConfig)
-#     assert config.exporters[0].module == "surf.exporters.defectdojo_json.DefectDojoJsonExporter"
+#     assert config.exporters[0].module == "surf.modules.exporters.defectdojo_json.DefectDojoJsonExporter"
 #     assert config.exporters[0].config.type == "SurfReport"
 #     assert config.exporters[0].config.output_file == "path/to/defectdojo.json"
 

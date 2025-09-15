@@ -1,7 +1,7 @@
 from surf.core.config import load_config
 from surf.core.pipeline_proxy import FakePipelineProxy
 from surf.core.report import SurfWarning
-from surf.filters.tags import TagsFilter, TagsFilterConfig
+from surf.modules.processors.filters.tags import TagsFilter, TagsFilterConfig
 from tests.utils_for_tests import create_temp_config
 
 warning_args = {
@@ -17,12 +17,12 @@ def test_tags_filter_config(tmp_path: str) -> None:
     """Tests that the model can be correctly imported on startup."""
     config_data = {
         "importer": {
-            "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
+            "module": "surf.modules.importers.sonarqube_json.SonarQubeJsonImporter",
             "config": {"file": "path/to/sonarqube.json"},
         },
         "filters": [
             {
-                "module": "surf.filters.tags.TagsFilter",
+                "module": "surf.modules.processors.filters.tags.TagsFilter",
                 "config": {
                     "category": "category",
                     "tags": ["tag1", "tag2"],
@@ -37,7 +37,7 @@ def test_tags_filter_config(tmp_path: str) -> None:
     config = load_config(config_file)
     assert config.filters is not None
     assert isinstance(config.filters[0].config, TagsFilterConfig)
-    assert config.filters[0].module == "surf.filters.tags.TagsFilter"
+    assert config.filters[0].module == "surf.modules.processors.filters.tags.TagsFilter"
     assert config.filters[0].config.category == "category"
     assert config.filters[0].config.tags == ["tag1", "tag2"]
     assert config.filters[0].config.action == "delete"

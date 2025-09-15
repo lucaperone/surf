@@ -2,8 +2,8 @@ import pytest
 
 from surf.core.exceptions import ConfigError
 from surf.core.pipeline_proxy import FakePipelineProxy
-from surf.exporters.base import Exporter
-from surf.importers.base import Importer
+from surf.modules.exporters.base import Exporter
+from surf.modules.importers.base import Importer
 from surf.utils.modules import init_module
 from surf.utils.typing import ImporterConfig, ProprietaryConfig, SurfModuleConfig
 
@@ -14,7 +14,7 @@ class TestModules:
 
         dummy_pipeline = FakePipelineProxy()
         dummy_module_config = ImporterConfig(
-            module="surf.importers.snyk_opensource_json.SnykOpenSourceJsonImporter", config=ProprietaryConfig()
+            module="surf.modules.importers.snyk_opensource_json.SnykOpenSourceJsonImporter", config=ProprietaryConfig()
         )
         module: Importer = init_module(Importer, dummy_pipeline, dummy_module_config)
         assert module is not None
@@ -31,7 +31,7 @@ class TestModules:
         """Tests the initialization of a module that is not a subclass of the expected class."""
         dummy_pipeline = FakePipelineProxy()
         dummy_module_config = ImporterConfig(
-            module="surf.importers.snyk_opensource_json.SnykOpenSourceJsonImporter", config=ProprietaryConfig()
+            module="surf.modules.importers.snyk_opensource_json.SnykOpenSourceJsonImporter", config=ProprietaryConfig()
         )
         with pytest.raises(ConfigError, match="is not a subclass of Exporter."):
             init_module(Exporter, dummy_pipeline, dummy_module_config)
@@ -40,11 +40,11 @@ class TestModules:
         """Tests the initialization of a module with an invalid class."""
         dummy_pipeline = FakePipelineProxy()
         dummy_module_config = ImporterConfig(
-            module="surf.importers.snyk_opensource_json.InvalidImporter", config=ProprietaryConfig()
+            module="surf.modules.importers.snyk_opensource_json.InvalidImporter", config=ProprietaryConfig()
         )
         with pytest.raises(
             ConfigError,
-            match="ConfigError: Module 'surf.importers.snyk_opensource_json' "
+            match="ConfigError: Module 'surf.modules.importers.snyk_opensource_json' "
             "does not define a class 'InvalidImporter'.",
         ):
             init_module(Importer, dummy_pipeline, dummy_module_config)
@@ -53,9 +53,9 @@ class TestModules:
         """Tests the initialization of a module with an invalid module name."""
         dummy_pipeline = FakePipelineProxy()
         dummy_module_config = ImporterConfig(
-            module="surf.importers.non_existent_module.NonExistentImporter", config=ProprietaryConfig()
+            module="surf.modules.importers.non_existent_module.NonExistentImporter", config=ProprietaryConfig()
         )
-        with pytest.raises(ModuleNotFoundError, match="No module named 'surf.importers.non_existent_module'"):
+        with pytest.raises(ModuleNotFoundError, match="No module named 'surf.modules.importers.non_existent_module'"):
             init_module(Importer, dummy_pipeline, dummy_module_config)
 
     def test_init_module_invalid_params(self) -> None:
@@ -68,12 +68,13 @@ class TestModules:
             extra_param: str = "default_value"
 
         dummy_module_config = CustomConfig(
-            module="surf.importers.snyk_opensource_json.SnykOpenSourceJsonImporter",
+            module="surf.modules.importers.snyk_opensource_json.SnykOpenSourceJsonImporter",
             config=ProprietaryConfig(),
             extra_param="extra_value",
         )
         with pytest.raises(
             ConfigError,
-            match="Failed to initialize module 'surf.importers.snyk_opensource_json.SnykOpenSourceJsonImporter'",
+            match="Failed to initialize module "
+            "'surf.modules.importers.snyk_opensource_json.SnykOpenSourceJsonImporter'",
         ):
             init_module(Importer, dummy_pipeline, dummy_module_config)

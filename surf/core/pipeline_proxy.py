@@ -1,7 +1,7 @@
 from typing import TYPE_CHECKING, Optional, cast
 
 if TYPE_CHECKING:  # pragma: no cover
-    from surf.accessors.base import Accessor
+    from surf.modules.accessors.base import Accessor
     from surf.core.pipeline import Pipeline
     from surf.core.config import ConfigModel
 

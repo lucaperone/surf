@@ -13,7 +13,7 @@ from pytest_mock import MockerFixture
 from surf.core.config import ConfigModel, load_config
 from surf.core.exceptions import ConfigError
 from surf.core.module import SurfModule
-from surf.importers.sonarqube_json import SonarQubeJsonImporterConfig
+from surf.modules.importers.sonarqube_json import SonarQubeJsonImporterConfig
 from surf.utils.typing import FpmConfig, ProprietaryConfig
 from tests.utils_for_tests import create_temp_config
 
@@ -23,7 +23,7 @@ class TestValidConfig:
         """Test loading a configuration with default values."""
         config_data = {
             "importer": {
-                "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
+                "module": "surf.modules.importers.sonarqube_json.SonarQubeJsonImporter",
                 "config": {"file": "path/to/sonarqube.json"},
             },
         }
@@ -40,15 +40,17 @@ class TestValidConfig:
         """Test loading a valid configuration."""
         valid_config = {
             "importer": {
-                "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
+                "module": "surf.modules.importers.sonarqube_json.SonarQubeJsonImporter",
                 "config": {"file": "path/to/sonarqube.json"},
             },
             "fpm": [
                 {
-                    "module": "surf.fpm.snyk_trace.SnykTraceFpm",
+                    "module": "surf.modules.fpm.snyk_trace.SnykTraceFpm",
                     "config": {
                         "extractor": {
-                            "module": "surf.fpm.method_ids.extractors.description_local.DescriptionLocalExtractor",
+                            "module": (
+                                "surf.modules.fpm.method_ids.extractors.description_local.DescriptionLocalExtractor"
+                            ),
                             "config": {"local_model_path": "path/to/model"},
                         },
                     },
@@ -56,7 +58,7 @@ class TestValidConfig:
             ],
             "exporters": [
                 {
-                    "module": "surf.exporters.sonarqube_json.SonarQubeJsonExporter",
+                    "module": "surf.modules.exporters.sonarqube_json.SonarQubeJsonExporter",
                     "config": {"output_file": "output.json"},
                 }
             ],
@@ -85,7 +87,7 @@ class TestInvalidConfig:
         no_importer = {
             "exporters": [
                 {
-                    "module": "surf.exporters.sonarqube_json.SonarQubeJsonExporter",
+                    "module": "surf.modules.exporters.sonarqube_json.SonarQubeJsonExporter",
                     "config": {"output_file": "output.json"},
                 }
             ],
@@ -100,17 +102,17 @@ class TestInvalidConfig:
         no_importer = {
             "importer": [
                 {
-                    "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
+                    "module": "surf.modules.importers.sonarqube_json.SonarQubeJsonImporter",
                     "config": {"file": "path/to/sonarqube1.json"},
                 },
                 {
-                    "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
+                    "module": "surf.modules.importers.sonarqube_json.SonarQubeJsonImporter",
                     "config": {"file": "path/to/sonarqube2.json"},
                 },
             ],
             "exporters": [
                 {
-                    "module": "surf.exporters.sonarqube_json.SonarQubeJsonExporter",
+                    "module": "surf.modules.exporters.sonarqube_json.SonarQubeJsonExporter",
                     "config": {"output_file": "output.json"},
                 }
             ],
@@ -128,7 +130,7 @@ class TestInvalidConfig:
             "importer": {},
             "exporters": [
                 {
-                    "module": "surf.exporters.sonarqube_json.SonarQubeJsonExporter",
+                    "module": "surf.modules.exporters.sonarqube_json.SonarQubeJsonExporter",
                     "config": {"output_file": "output.json"},
                 }
             ],
@@ -141,7 +143,7 @@ class TestInvalidConfig:
     def test_invalid_proprietary_config(self, tmp_path: str) -> None:
         """Test loading an invalid configuration with a missing required field."""
         invalid_config = {
-            "importer": {"module": "surf.importers.sonarqube_json.SonarQubeJsonImporter", "config": {}},
+            "importer": {"module": "surf.modules.importers.sonarqube_json.SonarQubeJsonImporter", "config": {}},
         }
         config_file = create_temp_config(invalid_config, tmp_path)
         with pytest.raises(ConfigError, match=r"file\n\s*Field required"):
@@ -150,12 +152,12 @@ class TestInvalidConfig:
     def test_invalid_fpm_weight(self, tmp_path: str) -> None:
         invalid_config = {
             "importer": {
-                "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
+                "module": "surf.modules.importers.sonarqube_json.SonarQubeJsonImporter",
                 "config": {"file": "path/to/sonarqube.json"},
             },
             "fpm": [
                 {
-                    "module": "surf.fpm.random_scorer.RandomScorerFpm",
+                    "module": "surf.modules.fpm.random_scorer.RandomScorerFpm",
                     "config": {"seed": "Testingiscool"},
                     "weight": -1.0,
                 }
@@ -170,7 +172,7 @@ class TestInvalidConfig:
         with pytest.raises(
             (ValidationError, ConfigError), match=r"weight\n\s*Input should be greater than or equal to 0"
         ):
-            FpmConfig(module="surf.fpm.random_scorer.RandomScorerFpm", weight=-1.0, config=ProprietaryConfig())
+            FpmConfig(module="surf.modules.fpm.random_scorer.RandomScorerFpm", weight=-1.0, config=ProprietaryConfig())
 
     def test_load_config_yaml_error(self, tmp_path: str) -> None:
         """Test load_config YAML error."""
@@ -185,11 +187,11 @@ class TestInvalidConfig:
         """Test loading a configuration with an invalid target_app_path."""
         invalid_config = {
             "importer": {
-                "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
+                "module": "surf.modules.importers.sonarqube_json.SonarQubeJsonImporter",
                 "config": {"file": "path/to/sonarqube.json"},
             },
             "accessor": {
-                "module": "surf.accessors.file_system.FileSystemAccessor",
+                "module": "surf.modules.accessors.file_system.FileSystemAccessor",
                 "config": {},
                 "target_app_path": 123,
             },
@@ -201,11 +203,11 @@ class TestInvalidConfig:
 
         invalid_config = {
             "importer": {
-                "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
+                "module": "surf.modules.importers.sonarqube_json.SonarQubeJsonImporter",
                 "config": {"file": "path/to/sonarqube.json"},
             },
             "accessor": {
-                "module": "surf.accessors.file_system.FileSystemAccessor",
+                "module": "surf.modules.accessors.file_system.FileSystemAccessor",
                 "config": {},
                 "target_app_path": "...",
             },
@@ -382,7 +384,7 @@ class TestModuleLoading:
         """Test that the config is frozen after creation."""
         config_data = {
             "importer": {
-                "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
+                "module": "surf.modules.importers.sonarqube_json.SonarQubeJsonImporter",
                 "config": {"file": "path/to/sonarqube.json"},
             },
         }
@@ -400,15 +402,15 @@ class TestModuleLoading:
                 "module": "tests.test_config.TestModuleLoading.UnionNestedModule",
                 "config": {
                     "unionmodule": {
-                        "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
+                        "module": "surf.modules.importers.sonarqube_json.SonarQubeJsonImporter",
                         "config": {"file": "path/to/sonarqube.json"},
                     },
                     "nonemodule": {
-                        "module": "surf.exporters.sonarqube_json.SonarQubeJsonExporter",
+                        "module": "surf.modules.exporters.sonarqube_json.SonarQubeJsonExporter",
                         "config": {"output_file": "output.json"},
                     },
                     "extractor": {
-                        "module": "surf.fpm.method_ids.extractors.description_local.DescriptionLocalExtractor",
+                        "module": "surf.modules.fpm.method_ids.extractors.description_local.DescriptionLocalExtractor",
                         "config": {},
                     },
                 },
@@ -442,7 +444,7 @@ class TestUnexpectedError:
         """Test loading a configuration with an unexpected error."""
         config_data = {
             "importer": {
-                "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
+                "module": "surf.modules.importers.sonarqube_json.SonarQubeJsonImporter",
                 "config": {"file": "path/to/sonarqube.json"},
             },
         }

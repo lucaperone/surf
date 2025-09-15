@@ -10,8 +10,8 @@ from surf.core.config import load_config
 from surf.core.exceptions import ConfigError, SurfException
 from surf.core.pipeline_proxy import FakePipelineProxy, PipelineProxy
 from surf.core.report import SurfWarning
-from surf.fpm.method_ids.extractors.base import Extractor
-from surf.fpm.method_ids.extractors.description_gemini import (
+from surf.modules.fpm.method_ids.extractors.base import Extractor
+from surf.modules.fpm.method_ids.extractors.description_gemini import (
     DescriptionGeminiExtractor,
     DescriptionGeminiExtractorConfig,
 )
@@ -77,7 +77,7 @@ def mock_genai_client(mocker: MockerFixture) -> MagicMock:
 @pytest.fixture
 def mock_genai_module(mocker: MockerFixture, mock_genai_client: MagicMock) -> MagicMock:
     """Fixture to mock the genai module."""
-    mock_genai = mocker.patch("surf.fpm.method_ids.extractors.description_gemini.genai")
+    mock_genai = mocker.patch("surf.modules.fpm.method_ids.extractors.description_gemini.genai")
     mock_genai.Client.return_value = mock_genai_client
     return mock_genai
 
@@ -85,11 +85,11 @@ def mock_genai_module(mocker: MockerFixture, mock_genai_client: MagicMock) -> Ma
 @pytest.fixture
 def mock_llm_utils(mocker: MockerFixture) -> Dict[str, MagicMock]:
     """Fixture to mock LLM utility functions."""
-    mock_create_prompt = mocker.patch("surf.fpm.method_ids.extractors.description_gemini.create_prompt")
+    mock_create_prompt = mocker.patch("surf.modules.fpm.method_ids.extractors.description_gemini.create_prompt")
     mock_create_prompt.return_value = "mocked prompt"
 
     mock_extract_method_ids = mocker.patch(
-        "surf.fpm.method_ids.extractors.description_gemini.extract_method_ids_from_response"
+        "surf.modules.fpm.method_ids.extractors.description_gemini.extract_method_ids_from_response"
     )
     mock_extract_method_ids.return_value = sample_method_ids
 
@@ -201,12 +201,12 @@ class TestDescriptionGeminiExtractorConfig:
         """Test that configuration can be loaded from YAML."""
         config_data = {
             "importer": {
-                "module": "surf.importers.snyk_opensource_json.SnykOpenSourceJsonImporter",
+                "module": "surf.modules.importers.snyk_opensource_json.SnykOpenSourceJsonImporter",
                 "config": {"files": ["test.json"]},
             },
             "fpm": [
                 {
-                    "module": "surf.fpm.method_ids.extractors.description_gemini.DescriptionGeminiExtractor",
+                    "module": "surf.modules.fpm.method_ids.extractors.description_gemini.DescriptionGeminiExtractor",
                     "config": {"max_retries": 5, "temperature": 0.3, "top_k": 60},
                 }
             ],
@@ -218,7 +218,8 @@ class TestDescriptionGeminiExtractorConfig:
         assert config_model.fpm is not None
         assert len(config_model.fpm) == 1
         assert (
-            config_model.fpm[0].module == "surf.fpm.method_ids.extractors.description_gemini.DescriptionGeminiExtractor"
+            config_model.fpm[0].module
+            == "surf.modules.fpm.method_ids.extractors.description_gemini.DescriptionGeminiExtractor"
         )
         fpm_config = config_model.fpm[0].config
         assert isinstance(fpm_config, DescriptionGeminiExtractorConfig)
@@ -517,7 +518,7 @@ class TestExtraction:
         # Override the existing mock to return None on first call, then success
         mock_llm_utils["extract_method_ids_from_response"].side_effect = [None, sample_method_ids]
 
-        mock_clamp = mocker.patch("surf.fpm.method_ids.extractors.description_gemini.clamp")
+        mock_clamp = mocker.patch("surf.modules.fpm.method_ids.extractors.description_gemini.clamp")
         mock_clamp.side_effect = lambda x, min_val, max_val: max(min_val, min(x, max_val))
 
         result = extractor.extract(sample_warning)
@@ -655,7 +656,7 @@ class TestCaching:
     ) -> None:
         """Test that run cache prevents duplicate processing."""
         # Mock get_warning_info to return consistent ID
-        mock_get_warning_info = mocker.patch("surf.fpm.method_ids.extractors.base.get_warning_info")
+        mock_get_warning_info = mocker.patch("surf.modules.fpm.method_ids.extractors.base.get_warning_info")
         mock_get_warning_info.return_value = ("description", "test_id", "package", "java")
 
         # Populate run cache
@@ -746,15 +747,15 @@ class TestIntegration:
         )
 
         # Mock utilities
-        mock_create_prompt = mocker.patch("surf.fpm.method_ids.extractors.description_gemini.create_prompt")
+        mock_create_prompt = mocker.patch("surf.modules.fpm.method_ids.extractors.description_gemini.create_prompt")
         mock_create_prompt.return_value = "Extract method IDs from: vulnerable code"
 
         mock_extract_method_ids = mocker.patch(
-            "surf.fpm.method_ids.extractors.description_gemini.extract_method_ids_from_response"
+            "surf.modules.fpm.method_ids.extractors.description_gemini.extract_method_ids_from_response"
         )
         mock_extract_method_ids.return_value = sample_method_ids
 
-        mock_get_warning_info = mocker.patch("surf.fpm.method_ids.extractors.base.get_warning_info")
+        mock_get_warning_info = mocker.patch("surf.modules.fpm.method_ids.extractors.base.get_warning_info")
         mock_get_warning_info.return_value = ("Vulnerable method usage", "SNYK-JAVA-123", "org.example.vuln", "java")
 
         # Create extractor

@@ -3,7 +3,7 @@ import pytest
 from surf.core.config import load_config
 from surf.core.exceptions import EmptyReportError
 from surf.core.pipeline_proxy import FakePipelineProxy
-from surf.importers.sonarqube_json import (
+from surf.modules.importers.sonarqube_json import (
     SonarQubeJsonImporter,
     SonarQubeJsonImporterConfig,
 )
@@ -14,14 +14,14 @@ def test_sonarqube_json_importer_config(tmp_path: str) -> None:
     """Tests that the model can be correctly imported on startup."""
     config_data = {
         "importer": {
-            "module": "surf.importers.sonarqube_json.SonarQubeJsonImporter",
+            "module": "surf.modules.importers.sonarqube_json.SonarQubeJsonImporter",
             "config": {"file": "path/to/sonarqube.json"},
         },
     }
     config_file = create_temp_config(config_data, tmp_path)
     config = load_config(config_file)
     assert isinstance(config.importer.config, SonarQubeJsonImporterConfig)
-    assert config.importer.module == "surf.importers.sonarqube_json.SonarQubeJsonImporter"
+    assert config.importer.module == "surf.modules.importers.sonarqube_json.SonarQubeJsonImporter"
     assert config.importer.config.file == "path/to/sonarqube.json"
 
 

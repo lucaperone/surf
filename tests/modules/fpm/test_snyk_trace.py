@@ -9,14 +9,14 @@ import pytest
 from pytest import LogCaptureFixture
 from pytest_mock import MockerFixture
 
-from surf.accessors.callgraph import CallGraphAccessor
 from surf.core.config import ConfigModel, load_config
 from surf.core.exceptions import ConfigError, SurfException
 from surf.core.pipeline_proxy import FakePipelineProxy, PipelineProxy
 from surf.core.report import SurfReport, SurfWarning
-from surf.fpm.method_ids.cache import MethodIdCache
-from surf.fpm.method_ids.extractors.base import Extractor
-from surf.fpm.snyk_trace import (
+from surf.modules.accessors.trace import TraceAccessor
+from surf.modules.fpm.method_ids.cache import MethodIdCache
+from surf.modules.fpm.method_ids.extractors.base import Extractor
+from surf.modules.fpm.snyk_trace import (
     SnykTraceFpm,
     SnykTraceFpmConfig,
 )
@@ -83,9 +83,9 @@ sample_trace_data = [
 
 @pytest.fixture
 def mock_trace_accessor(mocker: MockerFixture) -> MagicMock:
-    """Fixture to create a mocked CallGraphAccessor."""
-    mock_accessor: MagicMock = mocker.MagicMock(spec=CallGraphAccessor)
-    mock_accessor.get_callgraph = mocker.MagicMock(return_value=sample_trace_data)
+    """Fixture to create a mocked TraceAccessor."""
+    mock_accessor: MagicMock = mocker.MagicMock(spec=TraceAccessor)
+    mock_accessor.get_trace = mocker.MagicMock(return_value=sample_trace_data)
     return mock_accessor
 
 
@@ -105,7 +105,7 @@ def pipeline_proxy(mock_trace_accessor: MagicMock) -> PipelineProxy:
     proxy.accessor = mock_trace_accessor
     proxy.config = ConfigModel(
         importer=ImporterConfig(
-            module="surf.importers.snyk_opensource_json.SnykOpenSourceJsonImporter",
+            module="surf.modules.importers.snyk_opensource_json.SnykOpenSourceJsonImporter",
             config=MockImporterConfig(),
         )
     )
@@ -133,7 +133,7 @@ def snyk_fpm(
     mocker: MockerFixture,
 ) -> SnykTraceFpm:
     """Fixture to create an SnykTraceFpm instance for testing."""
-    mocker.patch("surf.fpm.snyk_trace.init_module", return_value=mock_extractor)
+    mocker.patch("surf.modules.fpm.snyk_trace.init_module", return_value=mock_extractor)
 
     fpm = SnykTraceFpm(
         pipeline=pipeline_proxy,
@@ -179,12 +179,12 @@ class TestSnykTraceFpmConfig:
         """Test loading configuration from YAML file structure."""
         config_data = {
             "importer": {
-                "module": "surf.importers.snyk_opensource_json.SnykOpenSourceJsonImporter",
+                "module": "surf.modules.importers.snyk_opensource_json.SnykOpenSourceJsonImporter",
                 "config": {"files": ["dummy_snyk.json"]},
             },
             "fpm": [
                 {
-                    "module": "surf.fpm.snyk_trace.SnykTraceFpm",
+                    "module": "surf.modules.fpm.snyk_trace.SnykTraceFpm",
                     "weight": 1.0,
                     "config": {
                         "narrow_down_module_search": False,
@@ -222,7 +222,7 @@ class TestSnykTraceFpmInit:
         """Test successful initialization."""
         mock_extractor = mocker.MagicMock(spec=Extractor)
         # Patch init_module in the SnykTraceFpm module context
-        mocker.patch("surf.fpm.snyk_trace.init_module", return_value=mock_extractor)
+        mocker.patch("surf.modules.fpm.snyk_trace.init_module", return_value=mock_extractor)
 
         fpm = SnykTraceFpm(
             pipeline=pipeline_proxy,
@@ -247,7 +247,7 @@ class TestSnykTraceFpmInit:
         proxy = FakePipelineProxy()
         proxy.accessor = None
 
-        mocker.patch("surf.fpm.snyk_trace.init_module", return_value=mocker.MagicMock())
+        mocker.patch("surf.modules.fpm.snyk_trace.init_module", return_value=mocker.MagicMock())
 
         with pytest.raises(ConfigError, match="'NoneType' does not support trace running"):
             SnykTraceFpm(
@@ -258,11 +258,11 @@ class TestSnykTraceFpmInit:
             )
 
     def test_init_wrong_accessor_type(self, basic_config: SnykTraceFpmConfig, mocker: MockerFixture) -> None:
-        """Test initialization fails when accessor is not a CallGraphAccessor."""
+        """Test initialization fails when accessor is not a TraceAccessor."""
         proxy = FakePipelineProxy()
-        proxy.accessor = mocker.MagicMock(spec=object)  # Not a CallGraphAccessor
+        proxy.accessor = mocker.MagicMock(spec=object)  # Not a TraceAccessor
 
-        mocker.patch("surf.fpm.snyk_trace.init_module", return_value=mocker.MagicMock())
+        mocker.patch("surf.modules.fpm.snyk_trace.init_module", return_value=mocker.MagicMock())
 
         with pytest.raises(ConfigError, match="does not support trace running"):
             SnykTraceFpm(
@@ -465,7 +465,7 @@ class TestFilterComputation:
         )
 
         mock_extractor = mocker.MagicMock(spec=Extractor)
-        mocker.patch("surf.fpm.snyk_trace.init_module", return_value=mock_extractor)
+        mocker.patch("surf.modules.fpm.snyk_trace.init_module", return_value=mock_extractor)
 
         fpm_true = SnykTraceFpm(
             pipeline=pipeline_proxy,
@@ -556,11 +556,11 @@ class TestTraceComputation:
         snyk_fpm._compute_trace()
 
         assert snyk_fpm.trace == sample_trace_data
-        mock_trace_accessor.get_callgraph.assert_called_once_with(snyk_fpm.trace_filters)
+        mock_trace_accessor.get_trace.assert_called_once_with(snyk_fpm.trace_filters)
 
     def test_compute_trace_empty_result(self, snyk_fpm: SnykTraceFpm, mock_trace_accessor: MagicMock) -> None:
         """Test trace computation with empty result."""
-        mock_trace_accessor.get_callgraph.return_value = []
+        mock_trace_accessor.get_trace.return_value = []
         snyk_fpm.trace_filters = {"org\\.example\\..*"}
 
         # Empty trace should just log a warning and return, not raise an exception
@@ -590,7 +590,7 @@ class TestTraceComputation:
             return 0
 
         # Mock the trace_data
-        mock_trace_accessor.get_callgraph.return_value = [
+        mock_trace_accessor.get_trace.return_value = [
             "org.example.SomeClass.method()V",
             "org.example.OtherClass.method()V",
             "com.unrelated.Class.method()V",
@@ -680,7 +680,7 @@ class TestPrediction:
         mock_extractor.extract.return_value = method_ids
 
         # Set up trace that includes the vulnerable method
-        mock_trace_accessor.get_callgraph.return_value = [
+        mock_trace_accessor.get_trace.return_value = [
             "org.example.safe.SafeClass.safeMethod()V",
             "org.example.vuln.VulnClass.vulnerableMethod(Ljava/lang/String;)V",  # This should match
             "org.another.package.SomeClass.method()I",
@@ -771,7 +771,7 @@ class TestPrediction:
         mock_extractor.extract.return_value = method_ids
 
         # Set up trace that doesn't match
-        mock_trace_accessor.get_callgraph.return_value = [
+        mock_trace_accessor.get_trace.return_value = [
             "org.example.safe.SafeClass.safeMethod()V",
             "com.unrelated.package.Class.method()V",
         ]
@@ -792,7 +792,7 @@ class TestPrediction:
 
         method_ids = [{"module_name": "org.example.vuln", "class_name": "VulnClass", "method_name": "vulnerableMethod"}]
         mock_extractor.extract.return_value = method_ids
-        mock_trace_accessor.get_callgraph.return_value = []
+        mock_trace_accessor.get_trace.return_value = []
 
         snyk_fpm._compute_method_ids()
         snyk_fpm._compute_filters()
@@ -833,7 +833,7 @@ class TestPrediction:
 
         method_ids = [{"module_name": "org.example.vuln", "class_name": "VulnClass", "method_name": "vulnerableMethod"}]
         mock_extractor.extract.return_value = method_ids
-        mock_trace_accessor.get_callgraph.return_value = []  # This will result in empty trace
+        mock_trace_accessor.get_trace.return_value = []  # This will result in empty trace
 
         snyk_fpm._compute_method_ids()
         snyk_fpm._compute_filters()
@@ -886,7 +886,7 @@ class TestIntegration:
 
         mock_extractor = mocker.MagicMock(spec=Extractor)
         mock_extractor.cache = MethodIdCache(str(tmp_path / "cache.db"))
-        mocker.patch("surf.fpm.snyk_trace.init_module", return_value=mock_extractor)
+        mocker.patch("surf.modules.fpm.snyk_trace.init_module", return_value=mock_extractor)
 
         fpm = SnykTraceFpm(
             pipeline=pipeline_proxy,

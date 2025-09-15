@@ -9,8 +9,8 @@ import pytest
 from surf.core.exceptions import ConfigError
 from surf.core.pipeline_proxy import FakePipelineProxy, PipelineProxy
 from surf.core.report import SurfWarning
-from surf.fpm.method_ids.cache import MethodIdCache
-from surf.fpm.method_ids.extractors.base import Extractor
+from surf.modules.fpm.method_ids.cache import MethodIdCache
+from surf.modules.fpm.method_ids.extractors.base import Extractor
 from surf.utils.typing import MethodID, ProprietaryConfig
 
 # --- Test Data ---
@@ -238,7 +238,7 @@ class TestCachingLogic:
         # The real cache is expected to handle deserialization, so the mock should return a Python object.
         mock_cache_instance.get.return_value = sample_method_ids
 
-        with patch("surf.fpm.method_ids.extractors.base.MethodIdCache", return_value=mock_cache_instance):
+        with patch("surf.modules.fpm.method_ids.extractors.base.MethodIdCache", return_value=mock_cache_instance):
             extractor = ConcreteExtractor(
                 pipeline=pipeline_proxy,
                 config=test_config,
@@ -264,7 +264,7 @@ class TestCachingLogic:
         mock_cache_instance = MagicMock(spec=MethodIdCache)
         mock_cache_instance.get.return_value = None
 
-        with patch("surf.fpm.method_ids.extractors.base.MethodIdCache", return_value=mock_cache_instance):
+        with patch("surf.modules.fpm.method_ids.extractors.base.MethodIdCache", return_value=mock_cache_instance):
             extractor = ConcreteExtractor(
                 pipeline=pipeline_proxy,
                 config=test_config,
@@ -296,7 +296,7 @@ class TestCachingLogic:
         mock_cache_instance = MagicMock(spec=MethodIdCache)
         mock_cache_instance.get.return_value = None
 
-        with patch("surf.fpm.method_ids.extractors.base.MethodIdCache", return_value=mock_cache_instance):
+        with patch("surf.modules.fpm.method_ids.extractors.base.MethodIdCache", return_value=mock_cache_instance):
             extractor = ConcreteExtractor(
                 pipeline=pipeline_proxy,
                 config=test_config,
@@ -323,7 +323,7 @@ class TestCachingLogic:
         mock_cache_instance = MagicMock(spec=MethodIdCache)
         mock_cache_instance.get.return_value = [{"module_name": "old", "class_name": "Old", "method_name": "old"}]
 
-        with patch("surf.fpm.method_ids.extractors.base.MethodIdCache", return_value=mock_cache_instance):
+        with patch("surf.modules.fpm.method_ids.extractors.base.MethodIdCache", return_value=mock_cache_instance):
             extractor = ConcreteExtractor(
                 pipeline=pipeline_proxy,
                 config=test_config,
@@ -361,7 +361,7 @@ class TestEmptyResultsCaching:
         mock_cache_instance = MagicMock(spec=MethodIdCache)
         mock_cache_instance.get.return_value = None
 
-        with patch("surf.fpm.method_ids.extractors.base.MethodIdCache", return_value=mock_cache_instance):
+        with patch("surf.modules.fpm.method_ids.extractors.base.MethodIdCache", return_value=mock_cache_instance):
             extractor = ConcreteExtractor(
                 pipeline=pipeline_proxy,
                 config=test_config,
@@ -391,7 +391,7 @@ class TestEmptyResultsCaching:
         mock_cache_instance = MagicMock(spec=MethodIdCache)
         mock_cache_instance.get.return_value = None
 
-        with patch("surf.fpm.method_ids.extractors.base.MethodIdCache", return_value=mock_cache_instance):
+        with patch("surf.modules.fpm.method_ids.extractors.base.MethodIdCache", return_value=mock_cache_instance):
             extractor = ConcreteExtractor(
                 pipeline=pipeline_proxy,
                 config=test_config,
@@ -417,7 +417,7 @@ class TestEmptyResultsCaching:
         mock_cache_instance = MagicMock(spec=MethodIdCache)
         mock_cache_instance.get.return_value = sample_method_ids
 
-        with patch("surf.fpm.method_ids.extractors.base.MethodIdCache", return_value=mock_cache_instance):
+        with patch("surf.modules.fpm.method_ids.extractors.base.MethodIdCache", return_value=mock_cache_instance):
             extractor = ConcreteExtractor(
                 pipeline=pipeline_proxy,
                 config=test_config,
@@ -443,7 +443,7 @@ class TestEmptyResultsCaching:
         mock_cache_instance = MagicMock(spec=MethodIdCache)
         mock_cache_instance.get.return_value = sample_method_ids
 
-        with patch("surf.fpm.method_ids.extractors.base.MethodIdCache", return_value=mock_cache_instance):
+        with patch("surf.modules.fpm.method_ids.extractors.base.MethodIdCache", return_value=mock_cache_instance):
             extractor = ConcreteExtractor(
                 pipeline=pipeline_proxy,
                 config=test_config,
@@ -517,7 +517,7 @@ class TestResourceCleanup:
         """Test that destructor closes cache properly."""
         mock_cache_instance = MagicMock(spec=MethodIdCache)
 
-        with patch("surf.fpm.method_ids.extractors.base.MethodIdCache", return_value=mock_cache_instance):
+        with patch("surf.modules.fpm.method_ids.extractors.base.MethodIdCache", return_value=mock_cache_instance):
             extractor = ConcreteExtractor(pipeline=pipeline_proxy, config=test_config, cache_path="test.db")
 
             # Manually calling __del__ is not standard practice but is pragmatic for
@@ -640,7 +640,7 @@ class TestEdgeCases:
         mock_cache_instance = MagicMock(spec=MethodIdCache)
         mock_cache_instance.get.return_value = None
 
-        with patch("surf.fpm.method_ids.extractors.base.MethodIdCache", return_value=mock_cache_instance):
+        with patch("surf.modules.fpm.method_ids.extractors.base.MethodIdCache", return_value=mock_cache_instance):
             extractor = ConcreteExtractor(
                 pipeline=pipeline_proxy, config=test_config, cache_path="test.db", return_method_ids=sample_method_ids
             )
