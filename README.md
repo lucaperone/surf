@@ -1,6 +1,6 @@
 # SURF
 
-SURF, aka SAST Universal Report Framework, is a modular framework for processing Static Application Security Testing (SAST) reports. It provides a flexible pipeline for importing, tagging, mitigating false positives, and exporting SAST results.
+SURF, aka Security Universal Report Framework, is a modular framework for processing Security Testing reports. It provides a flexible pipeline for importing, tagging/filtering/sorting, mitigating false positives, and exporting security results.
 
 ## Features
 
@@ -41,7 +41,7 @@ SURF, aka SAST Universal Report Framework, is a modular framework for processing
     poetry run surf --config config.yaml
     ```
 
-    - This will process the SAST reports according to the configuration and generate the output files.
+    - This will process the reports according to the configuration and generate the output files.
 
 ### Configuration
 
@@ -49,41 +49,55 @@ The `config.yaml` file defines the pipeline stages and module configurations.
 
 ```yaml
 accessor:
-  module: surf.modules.accessors.file_system.FileSystemAccessor
+  module: surf.modules.accessors.simple_java.SimpleJavaAccessor
+  target_app_path: path/to/your/maven/project
   config:
-    root_path: .
+    test_command: ["mvn", "clean", "test"]
+    debug: false
+    agent_jar_path: path/to/surf/modules/accessors/trace_runners/java/target/FusionAgent-1.0-SNAPSHOT.jar
+    filters_file: ../filters-gemini-maven.json
+    trace_file: ../trace-gemini-maven.json
+    build_system_type: maven
+    jvm_arg_property: argLine
+    delete_trace_file: false
+    delete_filters_file: false
+    delete_temp_trace_files: false
 
 importer:
-  module: surf.modules.importers.sonarqube_json.SonarQubeJsonImporter
+  module: surf.modules.importers.snyk_opensource_json.SnykOpenSourceJsonImporter
   config:
-    file: tests/inputs/yavdb_sonarQube_os.json
+    files: [../dummy-maven.json]
 
-taggers:
+pre_processors:
   - module: surf.modules.processors.taggers.filetype.FileTypeTagger
+    config: {}
+
+  - module: surf.modules.processors.filters.tags.TagsFilter
+    config:
+      category: "filetype"
+      action: "delete"
+      match: "any"
+      tags: ["xml"]
 
 fpm:
-  - module: surf.modules.fpm.random_scorer.RandomScorerFpm
+  - module: surf.modules.fpm.snyk_trace.SnykTraceFpm
+    weight: 1.0
     config:
-      seed: SURFisCool
-
-filters:
-  - module: surf.modules.processors.filters.severity.SeverityFilter
-    config:
-      threshold: Info
-
-sorter:
-  module: surf.modules.processors.sorters.severity.SeveritySorter
+      extractor:
+        cache_path: path/to/surf/modules/fpm/method_ids/caches/Gemini_2.5_flash-cache.db
+        refresh_cache: false
+        cache_empty: true
+        cache_only: false
+        module: surf.modules.fpm.method_ids.extractors.description_gemini.DescriptionGeminiExtractor
+        config: { model: "Gemini-2.5-pro" }
+post_processors:
+  - module: surf.modules.processors.sorters.severity.SeveritySorter
+    config: {}
 
 exporters:
-  - module: surf.modules.exporters.sonarqube_json.SonarQubeJsonExporter
+  - module: surf.modules.exporters.surf_json.SurfJsonExporter
     config:
-      output_file: tests/outputs/output_sonarqube.json
-  - module: surf.modules.exporters.defectdojo_json.DefectDojoJsonExporter
-    config:
-      output_file: tests/outputs/output_defectdojo.json
-  - module: surf.modules.exporters.defectdojo_csv.DefectDojoCsvExporter
-    config:
-      output_file: tests/outputs/output_defectdojo.csv
+      output_file: path/to/report.json
 ```
 
 ### Development
