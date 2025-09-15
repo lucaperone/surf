@@ -141,8 +141,8 @@ cython_debug/
 .vscode/
 
 # SURF
-surf/fpm/method_ids/extractors/models
-surf/fpm/method_ids/caches
+surf/modules/fpm/method_ids/extractors/models
+surf/modules/fpm/method_ids/caches
 
 # Personnal
 notes.md

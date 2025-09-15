@@ -1,0 +1,61 @@
+accessor:
+  module: surf.modules.accessors.simple_java.SimpleJavaAccessor
+  target_app_path: C:/dev/SURF/dummy-maven
+  config:
+    test_command: ["mvn", "clean", "test"]
+    debug: false
+    agent_jar_path: C:/dev/SURF/surf/surf/modules/accessors/trace_runners/java/target/FusionAgent-1.0-SNAPSHOT.jar
+    filters_file: ../filters-gemini-maven.json
+    trace_file: ../trace-gemini-maven.json
+    build_system_type: maven
+    jvm_arg_property: argLine
+    delete_trace_file: false
+    delete_filters_file: false
+    delete_temp_trace_files: false
+
+importer:
+  module: surf.modules.importers.snyk_opensource_json.SnykOpenSourceJsonImporter
+  config:
+    files: [../dummy-maven.json]
+
+pre_processors:
+  - module: surf.modules.processors.taggers.filetype.FileTypeTagger
+    config: {}
+
+  - module: surf.modules.processors.filters.tags.TagsFilter
+    config:
+      category: "filetype"
+      action: "delete"
+      match: "any"
+      tags: ["xml"]
+
+fpm:
+  - module: surf.modules.fpm.snyk_trace.SnykTraceFpm
+    weight: 1.0
+    config:
+      extractor:
+        cache_path: C:/dev/SURF/surf/surf/modules/fpm/method_ids/caches/Gemini_2.5_flash-cache.db
+        refresh_cache: false
+        cache_empty: false
+        cache_only: false
+        module: surf.modules.fpm.method_ids.extractors.description_gemini.DescriptionGeminiExtractor
+        config: {}
+        # local_model_path: C:/dev/SURF/surf/surf/fpm/method_ids/extractors/models/DeepSeek-Coder-V2-Lite-Instruct-Q6_K.gguf
+        # llama_config:
+        #   n_ctx: 0
+        #   n_gpu_layers: -1
+        #   verbose: false
+
+  # - module: surf.modules.fpm.random_scorer.RandomScorerFpm
+  #   name: Random Scorer
+  #   config:
+  #     seed: "42"
+
+post_processors:
+  - module: surf.modules.processors.sorters.severity.SeveritySorter
+    config: {}
+
+exporters:
+  - module: surf.modules.exporters.surf_json.SurfJsonExporter
+    config:
+      output_file: ../dummy-maven-report.json
