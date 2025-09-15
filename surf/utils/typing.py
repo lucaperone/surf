@@ -238,7 +238,7 @@ class DefectDojoFinding:
     planned_remediation_version: Optional[str] = None
     effort_for_fixing: Optional[str] = None
     tags: List[str] = field(default_factory=list)
-    vulnerability_ids: List[str] = field(default_factory=list)
+    # vulnerability_ids: List[str] = field(default_factory=list)
     endpoints: List[DefectDojoEndpoint] = field(default_factory=list)
     files: List[DefectDojoFile] = field(default_factory=list)
 

@@ -58,6 +58,24 @@ class SnykOpenSourceJsonImporter(Importer):
         if not surf_warnings:
             raise EmptyReportError(f"No warnings found in Snyk Open-Source JSON report: {filename}")
 
+        logger.debug(f"Imported {len(surf_warnings)} warnings from Snyk Open-Source JSON report(s).")
+        severity_counts: Dict[str, int] = {}
+        project_counts: Dict[str, int] = {}
+        for warning in surf_warnings:
+            project_counts[warning.extra.get("project", "Unknown Project")] = (
+                project_counts.get(warning.extra.get("project", "Unknown Project"), 0) + 1
+            )
+            if warning.severity:
+                severity_counts[warning.severity.value] = severity_counts.get(warning.severity.value, 0) + 1
+            else:
+                logger.debug(f"Warning without severity: {warning.title}")
+        for severity, count in severity_counts.items():
+            logger.debug(f" - {count} warnings with severity '{severity}'")
+
+        logger.debug("Warnings per project:")
+        for project, count in project_counts.items():
+            logger.debug(f" - {count} warnings found in project '{project}'")
+
         return SurfReport(title=f"snyk_opensource_json-{datetime.now().isoformat()}", warnings=surf_warnings)
 
     def _process_project_data(self, project_data: Dict[str, Any], filename: str) -> List[SurfWarning]:

@@ -1,5 +1,5 @@
 import logging
-from typing import Any, Dict, List, Optional, Type
+from typing import Any, Dict, List, Optional, Tuple, Type
 
 from llama_cpp import ChatCompletionRequestResponseFormat, Llama
 from pydantic import Field
@@ -99,27 +99,29 @@ class DescriptionLocalExtractor(Extractor):
 
     def _init_llm(self) -> None:
         try:
-            print("Try")
             self.llm = Llama(
                 model_path=self.config.local_model_path,
                 **self.config.llama_config if self.config.llama_config else {},
             )
         except Exception:
-            print("Except")
+            self.llm = None
+
+    def _close_llm(self) -> None:
+        if self.llm:
+            self.llm.close()
             self.llm = None
 
     def __del__(self, **args: Any) -> None:
         super().__del__(**args)
-        if self.llm:
-            self.llm.close()
+        self._close_llm()
 
     @staticmethod
     def get_proprietary_config() -> Type[ProprietaryConfig]:
         return DescriptionLocalExtractorConfig
 
-    def _extract(self, warning: SurfWarning) -> List[MethodID]:
+    def _extract(self, warning: SurfWarning) -> Tuple[List[MethodID], int]:
         """Extracts method IDs from the description using the LLM."""
-        description, id, package, language = get_warning_info(warning)
+        description, _id, package, language = get_warning_info(warning)
 
         if self.llm is None:
             self._init_llm()
@@ -127,6 +129,7 @@ class DescriptionLocalExtractor(Extractor):
                 raise SurfException("Failed to initialize the LLM.")
 
         prompt = create_prompt(description, package, language)
+        errors = 0
 
         for attempt in range(self.config.max_retries):
             logger.debug(f"Attempt {attempt + 1}/{self.config.max_retries}")
@@ -151,6 +154,7 @@ class DescriptionLocalExtractor(Extractor):
                 )
             except Exception as e:
                 logger.debug(f"LLM request failed: {e}")
+                errors += 1
                 continue
 
             if not isinstance(response, Dict):
@@ -164,6 +168,6 @@ class DescriptionLocalExtractor(Extractor):
             if method_ids is None:
                 continue
 
-            return method_ids
+            return method_ids, attempt + 1 - errors
 
-        return []
+        return [], attempt + 1 - errors

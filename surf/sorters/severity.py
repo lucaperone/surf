@@ -33,4 +33,4 @@ class SeveritySorter(Sorter):
         if not warning.severity:
             return -100 if self.config.none_position == "first" else 100
 
-        return warning.severity._to_int() if self.config.order == "asc" else -warning.severity._to_int()
+        return warning.severity.to_int() if self.config.order == "asc" else -warning.severity.to_int()

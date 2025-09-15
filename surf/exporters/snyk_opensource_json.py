@@ -97,6 +97,20 @@ class SnykOpenSourceJsonExporter(Exporter):
 
     def __init__(self, pipeline: PipelineProxy, config: SnykOpenSourceJsonExporterConfig):
         super().__init__(pipeline=pipeline, config=config)
+        self.original_severities: Dict[Literal["Critical", "High", "Medium", "Low", "Info"], int] = {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Info": 0,
+        }
+        self.remapped_severities: Dict[Literal["Critical", "High", "Medium", "Low", "Info"], int] = {
+            "Critical": 0,
+            "High": 0,
+            "Medium": 0,
+            "Low": 0,
+            "Info": 0,
+        }
 
     @staticmethod
     def get_proprietary_config() -> Type[ProprietaryConfig]:
@@ -154,6 +168,8 @@ class SnykOpenSourceJsonExporter(Exporter):
 
             with open(self.config.output_file, "w", encoding="utf-8") as f:
                 json.dump(output_report, f, indent=2)
+            print(f"Original severities: {self.original_severities}")
+            print(f"Remapped severities: {self.remapped_severities}")
             return
 
         # --- Path 2: Handle Custom Format Output ---
@@ -179,9 +195,16 @@ class SnykOpenSourceJsonExporter(Exporter):
             raise EmptyReportError("No matched vulnerabilities found in the report.")
 
         output = self._merge_vulnerabilities(matched_vulnerabilities, upgrades)
+        output_dict = dataclasses.asdict(output)
+        output_dict["findings"] = []
+        for finding in output.findings:
+            # Remove null values from dict
+            finding_dict = dataclasses.asdict(finding)
+            finding_dict = {k: v for k, v in finding_dict.items() if v is not None}
+            output_dict["findings"].append(finding_dict)
 
         with open(self.config.output_file, "w", encoding="utf-8") as f:
-            json.dump(dataclasses.asdict(output), f, indent=2)
+            json.dump(output_dict, f, indent=2)
 
     def _filter_project_vulnerabilities(self, project: Dict[str, Any], surf_report: SurfReport) -> Dict[str, Any]:
         filtered_project = project.copy()
@@ -192,24 +215,13 @@ class SnykOpenSourceJsonExporter(Exporter):
 
     def _merge_subprojects(self, projects: List[Dict[str, Any]]) -> Dict[str, Any]:
         """Merges multiple Snyk projects into a single project."""
+        common_prefix = None
 
         merged_project: Dict[str, Any] = {
             "projectName": self.config.merged_project_name,
             "vulnerabilities": [],
             "remediation": {},
         }
-
-        if self.config.merged_project_name is None:
-            # Determine the common prefix of all project names
-            common_prefix = None
-            for project in projects:
-                if "projectName" in project:
-                    if common_prefix is None:
-                        common_prefix = project["projectName"]
-                    else:
-                        while not project["projectName"].startswith(common_prefix):
-                            common_prefix = common_prefix[:-1]
-            merged_project["projectName"] = common_prefix or "Merged Project"
 
         remediation: SnykRemediationField = {
             "unresolved": [],
@@ -221,6 +233,17 @@ class SnykOpenSourceJsonExporter(Exporter):
         for project in projects:
             logger.debug(f"Merging project '{project.get('projectName', 'Unknown')}'.")
             if "vulnerabilities" in project:
+                if (
+                    self.config.merged_project_name is None
+                    and "projectName" in project
+                    and len(project["vulnerabilities"]) > 0
+                ):
+                    if common_prefix is None:
+                        common_prefix = project["projectName"]
+                    else:
+                        while not project["projectName"].startswith(common_prefix):
+                            common_prefix = common_prefix[:-1]
+
                 logger.debug(
                     f"Found {len(project['vulnerabilities'])} vulnerabilities in project '{project['projectName']}'."
                 )
@@ -237,6 +260,11 @@ class SnykOpenSourceJsonExporter(Exporter):
                 remediation["pin"].update(project_remediation.get("pin", {}))
 
         merged_project["remediation"] = remediation
+
+        # Remove special characters from the end of the prefix
+        if common_prefix:
+            common_prefix = common_prefix.rstrip("_-.,;:|/\\()[]{}!@#$%^&*+=~`\"'<>?")
+        merged_project["projectName"] = common_prefix or "Merged Project"
 
         logger.debug(
             f"Merged project '{merged_project['projectName']}' "
@@ -272,8 +300,28 @@ class SnykOpenSourceJsonExporter(Exporter):
                         break
 
             if key in warning_lookup:
-                if self.config.fpm_remap_severities:
-                    snyk_vuln["severity"] = FpmSeverityMap.from_score(warning_lookup[key].fpm_score)
+                if self.config.fpm_remap_severities and warning_lookup[key].fpm_score:
+                    self.original_severities[snyk_vuln.get("severity", "Info").capitalize()] += 1
+                    surf_sev = Severity(FpmSeverityMap.from_score(warning_lookup[key].fpm_score))
+                    snyk_sev = Severity.from_string(snyk_vuln.get("severity", "Info"))
+
+                    if surf_sev == "Info" and snyk_sev != "Critical":
+                        # Undetected by FPM -> Info (except for Critical)
+                        snyk_vuln["severity"] = "Info"
+                    elif snyk_sev == surf_sev + 1:
+                        # Only one level higher than FPM result -> Keep the same
+                        pass
+                    elif snyk_sev > surf_sev + 1:
+                        # More than one level higher than FPM result -> Boost FPM result by one
+                        snyk_vuln["severity"] = (surf_sev + 1).value
+                    elif snyk_sev <= surf_sev:
+                        # Always at least FPM level
+                        snyk_vuln["severity"] = surf_sev.value
+                    else:
+                        # Unreachable
+                        snyk_vuln["severity"] = surf_sev.value
+
+                    self.remapped_severities[snyk_vuln.get("severity", "Info").capitalize()] += 1
 
                 vulnerabilities.append(
                     {
@@ -303,7 +351,7 @@ class SnykOpenSourceJsonExporter(Exporter):
 
         output = DefectDojoGenericFindingsImport(
             name=self.pipeline.report.title,
-            type="Snyk Open-Source Custom JSON Export",
+            type="Snyk Open-Source - SURF",
             static_tool=True,
             dynamic_tool=isinstance(self.pipeline.accessor, CallGraphAccessor),
             findings=[],
@@ -395,6 +443,7 @@ class SnykOpenSourceJsonExporter(Exporter):
                         description = "## Projects affected\n- " + "\n- ".join(original_projects[key])
                         finding.description = f"{description}\n\n{finding.description}"
                         finding.nb_occurences = len(original_projects[key])
+                        finding.component_name = key
 
                     elif self.config.merge_vulnerabilities_mode in ("package_name", "package_name_version"):
                         finding.title = key
@@ -403,19 +452,21 @@ class SnykOpenSourceJsonExporter(Exporter):
 
                         description = f"## Vulnerabilities affecting package '{key}'\n"
                         ids_count = 0
-                        all_ids = set()
+                        # all_ids = set()
                         for project, ids in ids_per_project[key].items():
-                            if len(matched_vulnerabilities) > 1:
+                            if len(ids_per_project[key].keys()) > 1:
                                 description += f"### {project}\n"
                             description += (
                                 "- " + "\n- ".join([f"[{id}](https://snyk.io/vuln/{id})" for id in ids]) + "\n"
                             )
                             ids_count += len(ids)
-                            all_ids.update(ids)
+                            # all_ids.update(ids)
                         finding.description = description
                         finding.nb_occurences = ids_count
                         finding.vuln_id_from_tool = None
-                        finding.vulnerability_ids = list(all_ids)
+                        # finding.vulnerability_ids = list(all_ids)
+                        if self.config.merge_vulnerabilities_mode == "package_name":
+                            finding.component_version = None
 
                     output.findings.append(finding)
 
@@ -427,7 +478,7 @@ class SnykOpenSourceJsonExporter(Exporter):
                             upgrade_data = project_upgrades[upgrade_key]
                             finding.unique_id_from_tool = upgrade_data["upgradeTo"]
                             finding.vuln_id_from_tool = None
-                            finding.vulnerability_ids = upgrade_data.get("vulns", [])
+                            # finding.vulnerability_ids = upgrade_data.get("vulns", [])
                             description = f"## Upgrading to\n`{upgrade_data['upgradeTo']}`"
                             description += "\n\n## Upgrades:\n- " + "\n- ".join(upgrade_data.get("upgrades", []))
                             description += "\n\n## Solves:\n- " + "\n- ".join(upgrade_data.get("vulns", []))
@@ -441,6 +492,7 @@ class SnykOpenSourceJsonExporter(Exporter):
 
                             finding.description = description
                             finding.nb_occurences = count
+                            finding.component_version = None
 
                             output.findings.append(finding)
 
@@ -465,7 +517,9 @@ class SnykOpenSourceJsonExporter(Exporter):
             finding.cvssv3_score if finding.cvssv3_score else 0.0,
             safe_float_parse(snyk_vuln.get("cvssSources", [{}])[0].get("baseScore")) or 0.0,
         )
-        finding.severity = max(Severity.from_string(finding.severity), warning.severity or Severity.INFO).value
+        finding.severity = max(
+            Severity.from_string(finding.severity), Severity.from_string(snyk_vuln.get("severity", "Info"))
+        ).value
         finding.false_p = finding.false_p or (warning.fpm_score == 1.0)
         finding.static_finding = finding.static_finding or True  # TODO: Implement static finding logic
         finding.dynamic_finding = finding.dynamic_finding or True  # TODO: Implement dynamic finding logic

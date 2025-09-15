@@ -7,15 +7,16 @@ from surf.utils.typing import MethodID
 
 logger = logging.getLogger(__name__)
 
-# TODO: Better role (Open Source, Snyk, Vulnerability, Method ID Extraction, ...)
 ROLE = """
 You are a helpful assistant that outputs in JSON.
-You are an expert in Snyk Open-Source vulnerabilities.
-Your goal is to extract the method IDs from the description of a Snyk Open-Source vulnerability.
-Please format it as an array of JSON objects with three keys "module_name", "class_name", and "func_name", each filled with the correct value or left null.
-When possible extrapolate the full id of a method.
-Here is a short example:
-For the description: "Affected versions of this package are vulnerable to Regular Expression Denial of Service (ReDoS) via the `chars()` and `words()` methods in the `django.utils.text.Truncator` function."
+You are an expert software engineer specialized in Software composition analysis.
+Your goal is to extract the signatures of vulnerable methods, classes, or just modules from an Open-Source vulnerability.
+Please format it as an array of JSON objects with three keys "module_name", "class_name", and "method_name", each filled with the correct value or left null if not applicable.
+Your expertise must be used to identify the relevant code elements in the description and infer the full signature of a method, even if not explicitly mentioned.
+When the package or language is provided, you should use it to better contextualize your answer.
+If the package contains an artifact ID, you can use it to infer the module name. For example, if the package is "net.minidev:json-smart", you should infer that the module name is "net.minidev.json".
+
+Here is an example. For the description: "Affected versions of this package are vulnerable to Regular Expression Denial of Service (ReDoS) via the `chars()` and `words()` methods in the `django.utils.text.Truncator` function."
 You need to answer with:
 
 ```json
@@ -32,13 +33,10 @@ You need to answer with:
   }
 ]
 ```
-
-If the answer is not explicitly stated in the description, you can use your best judgment to infer the method IDs.
-If you cannot find any method IDs, return an empty array.
 """  # noqa: E501
 
 PROMPT_TEMPLATE = """
-Here is the description for the vulnerability{{package}}{{language}}, please extract the method IDs from it:
+Here is the description for the vulnerability{{package}}{{language}}, please extract the relevant method signatures in the format specified above.
 
 ```md
 {{description}}

@@ -1,5 +1,5 @@
 import logging
-from typing import Any, List, Optional, Type
+from typing import Any, List, Literal, Optional, Tuple, Type
 
 from google import genai
 from google.genai import types
@@ -40,6 +40,11 @@ class DescriptionGeminiExtractorConfig(ProprietaryConfig):
     Configuration for the DescriptionGeminiExtractor.
     """
 
+    model: Literal["gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.5-flash-lite"] = Field(
+        default="gemini-2.5-flash",
+        description="The Gemini model to use for extraction.",
+    )
+    thinking: bool = Field(default=False, description="Whether to enable thinking mode for the model, if applicable.")
     max_retries: int = Field(default=1, description="Maximum number of retry attempts for failed operations.")
     temperature: float = Field(
         default=0.0,
@@ -111,7 +116,7 @@ class DescriptionGeminiExtractor(Extractor):
     def get_proprietary_config() -> Type[ProprietaryConfig]:
         return DescriptionGeminiExtractorConfig
 
-    def _extract(self, warning: SurfWarning) -> List[MethodID]:
+    def _extract(self, warning: SurfWarning) -> Tuple[List[MethodID], int]:
         """Extracts method IDs from the description using the LLM."""
         description, _id, package, language = get_warning_info(warning)
 
@@ -121,34 +126,42 @@ class DescriptionGeminiExtractor(Extractor):
                 raise SurfException("Failed to initialize the Gemini client.")
 
         prompt = create_prompt(description, package, language)
+        errors = 0
 
         for attempt in range(self.config.max_retries):
             logger.debug(f"Attempt {attempt + 1}/{self.config.max_retries}")
 
-            response: types.GenerateContentResponse = self.client.models.generate_content(
-                model="gemini-2.5-flash",
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    response_schema=GEMINI_RESPONSE_SCHEMA,
-                    system_instruction=ROLE,
-                    thinking_config=types.ThinkingConfig(thinking_budget=0),  # Disables thinking
-                    temperature=clamp(
-                        self.config.temperature + attempt * self.config.temperature_increment,
-                        0.0,
-                        self.config.max_retry_temperature,
+            try:
+                response: types.GenerateContentResponse = self.client.models.generate_content(
+                    model=self.config.model,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        response_schema=GEMINI_RESPONSE_SCHEMA,
+                        system_instruction=ROLE,
+                        thinking_config=types.ThinkingConfig(
+                            thinking_budget=-1 if self.config.thinking else 0
+                        ),  # Disables thinking
+                        temperature=clamp(
+                            self.config.temperature + attempt * self.config.temperature_increment,
+                            0.0,
+                            self.config.max_retry_temperature,
+                        ),
+                        top_k=clamp(
+                            self.config.top_k + attempt * self.config.top_k_increment,
+                            1,
+                            self.config.max_retry_top_k,
+                        ),
                     ),
-                    top_k=clamp(
-                        self.config.top_k + attempt * self.config.top_k_increment,
-                        1,
-                        self.config.max_retry_top_k,
-                    ),
-                ),
-            )
+                )
+            except Exception as e:
+                logger.debug(f"Gemini request failed: {e}")
+                errors += 1
+                continue
 
             method_ids = extract_method_ids_from_response(response.text, package) if response.text else None
             if method_ids is None:
                 continue
 
-            return method_ids
+            return method_ids, attempt + 1 - errors
 
-        return []
+        return [], attempt + 1 - errors

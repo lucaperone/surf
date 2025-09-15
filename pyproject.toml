@@ -16,6 +16,8 @@ llama-cpp-python = "^0.3.8"
 pytest-lazy-fixture = "^0.6.3"
 google-genai = "^1.27.0"
 typed-argument-parser = "^1.10.1"
+openai = "^1.106.1"
+anthropic = "^0.66.0"
 
 [tool.poetry.group.dev.dependencies]
 mypy = "^1.0"
@@ -31,11 +33,19 @@ tox = "^4.26.0"
 markdown2 = "^2.5.4"
 sv-ttk = "^2.6.1"
 beautifulsoup4 = "^4.13.4"
+matplotlib = "3.9.2"
+pandas = "^2.3.2"
 
 [tool.poetry.scripts]
 surf = "main:main"
-cache-editor = "surf.fpm.method_ids.cache_editor:main"
-cache-editor-test = "surf.fpm.method_ids.cache_editor_tester:main"
+cache-migrator = "tools.cache_migrator:main"
+cache-editor = "tools.cache_editor:main"
+cache-merger = "tools.cache_merger:main"
+extraction-scorer = "tools.extraction_scorer:main"
+score-all = "tools.extraction_scorer:score_all_caches"
+slowdown = "tools.slowdown:main"
+extraction-plots = "tools.extraction_plots:main"
+remap-plot = "tools.remap_plot:main"
 
 [tool.poetry.requires-plugins]
 poetry-plugin-export = ">=1.8"

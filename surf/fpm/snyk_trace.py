@@ -1,12 +1,10 @@
 import json
 import logging
-import math
 import re
 import uuid
 from typing import (
     Dict,
     List,
-    Literal,
     Optional,
     Set,
     Type,
@@ -20,10 +18,8 @@ from surf.core.pipeline_proxy import PipelineProxy
 from surf.core.report import SurfWarning
 from surf.fpm.base import FPM
 from surf.fpm.method_ids.extractors.base import Extractor
-from surf.utils.fpm import compute_filters, count_matches
+from surf.utils.fpm import compute_filters, count_matches, parse_filter
 from surf.utils.modules import init_module
-from surf.utils.qol import clamp
-from surf.utils.regex import get_effective_prefixes, is_covered
 from surf.utils.snyk import get_warning_info
 from surf.utils.typing import (
     ExtractorConfig,
@@ -100,64 +96,28 @@ class SnykTraceFpm(FPM):
             return None
 
         scores: List[float] = []
-        matched: Set[re.Pattern[str]] = set()
         for filter in filters:
-            matches = count_matches(self.trace, filter)
-            # TODO: Handle case where len(filters) > 1 and they share the same package/module/class/method pattern
+            matches = count_matches(self.trace or [], filter)
             # TODO: Handle Java inner classes where class_name contains a '$'
-            # TODO: add scoring parameters to config and tune them
+
+            top_level = (
+                "method"
+                if filter["method_pattern"]
+                else "class" if filter["class_pattern"] else "module" if filter["module_pattern"] else "package"
+            )
 
             if matches["method_pattern"] > 0:
-                logger.debug(f"{warning.unique_id} has a method pattern match: '{filter['method_pattern']}'.")
                 return 0.0
-
-            if filter["class_pattern"] and matches["class_pattern"] > 0 and not filter["method_pattern"]:
-                logger.debug(f"{warning.unique_id} has a class pattern match: '{filter['class_pattern']}'.")
-                return 0.0
-
-            if filter["class_pattern"] and matches["class_pattern"] > 0 and filter["class_pattern"] not in matched:
-                logger.debug(
-                    f"{warning.unique_id} has {matches['class_pattern']} class pattern matches: "
-                    f"'{filter['class_pattern']}'."
-                )
-                logger.debug("Adding 0.0 score for class pattern match.")
-                matched.add(filter["class_pattern"])
-                # Matching a class pattern but not its method pattern is not a guaranteed true-positive,
-                # so we give it a score equivalent to Severity.HIGH
-                scores.append(0.1)
-
-            if filter["module_pattern"] and matches["module_pattern"] > 0 and filter["module_pattern"] not in matched:
-                logger.debug(
-                    f"{warning.unique_id} has {matches['module_pattern']} module pattern matches: "
-                    f"'{filter['module_pattern']}'."
-                )
-                matched.add(filter["module_pattern"])
-                # score = self._score(matches["module_pattern"], min=0, max=10, easing="easeOut")
-                logger.debug("Adding 0.4 score for module pattern match.")
-                scores.append(0.4)
-
-            if (
-                filter["package_pattern"]
-                and matches["package_pattern"] > 0
-                and filter["package_pattern"] not in matched
-            ):
-                # logger.debug(
-                #     f"{warning.unique_id} has {matches['package_pattern']} package pattern matches: "
-                #     f"'{filter['package_pattern']}'."
-                # )
-                matched.add(filter["package_pattern"])
-                # FIXME: kinda meh, if only package pattern exists, maybe just return a default score
-                # and display count to dev
-                # threshold = int(len(self.trace) / self.n_effective_filters)
-                # score = self._score(matches["package_pattern"], min=0, max=threshold, easing="easeIn")
-                # if score is not None:
-                #     scores.append(score)
-                # logger.debug(f"Adding {scores[-1]} score for package pattern match with threshold {threshold}.")
-                scores.append(0.7)
+            if filter["class_pattern"] and matches["class_pattern"] > 0:
+                scores.append(0.0 if top_level == "class" else 0.1)
+            if filter["module_pattern"] and matches["module_pattern"] > 0:
+                scores.append(0.1 if top_level == "module" else 0.4)
+            if filter["package_pattern"] and matches["package_pattern"] > 0:
+                scores.append(0.4 if top_level == "package" else 0.7)
 
         if not scores:
             logger.debug(f"{warning.unique_id} has no matches.")
-            return 1.0  # NOTE: Default value for no matches ?
+            return 1.0
 
         return min(scores)
 
@@ -165,55 +125,44 @@ class SnykTraceFpm(FPM):
         self.method_ids = {} if self.method_ids is None else self.method_ids
         for warning in self.pipeline.report.warnings:
 
-            description, id, _package, _language = get_warning_info(warning)
-            if not description:
-                self.method_ids[warning.unique_id] = []
-                continue
+            self.method_ids[warning.unique_id] = []
 
             if warning.extra.get("functions_new"):
-                self.method_ids[warning.unique_id] = [
-                    {
-                        "module_name": ".".join(func["functionId"]["className"].split(".")[:-1]),
-                        "class_name": func["functionId"]["className"].split(".")[-1],
-                        "method_name": func["functionId"]["functionName"],
-                    }
-                    for func in warning.extra["functions_new"]
-                ]
+                self.method_ids[warning.unique_id].extend(
+                    [
+                        {
+                            "module_name": ".".join(func["functionId"]["className"].split(".")[:-1]),
+                            "class_name": func["functionId"]["className"].split(".")[-1],
+                            "method_name": func["functionId"]["functionName"],
+                        }
+                        for func in warning.extra["functions_new"]
+                    ]
+                )
                 logger.debug(f"Snyk functions_new found: {self.method_ids[warning.unique_id]}")
-                if self.extractor and self.extractor.cache is not None and self.config.cache_snyk_functions:
-                    self.extractor.cache.set(
-                        id, json.dumps(self.method_ids[warning.unique_id]), description=description
-                    )
-                continue
 
             if warning.extra.get("functions"):
-                self.method_ids[warning.unique_id] = [
-                    {
-                        "module_name": func["functionId"]["filePath"].rsplit("/", 1)[0].replace("/", "."),
-                        "class_name": func["functionId"]["className"],
-                        "method_name": func["functionId"]["functionName"],
-                    }
-                    for func in warning.extra["functions"]
-                ]
+                self.method_ids[warning.unique_id].extend(
+                    [
+                        {
+                            "module_name": func["functionId"]["filePath"].rsplit("/", 1)[0].replace("/", "."),
+                            "class_name": func["functionId"]["className"],
+                            "method_name": func["functionId"]["functionName"],
+                        }
+                        for func in warning.extra["functions"]
+                    ]
+                )
                 logger.debug(f"Snyk functions found: {self.method_ids[warning.unique_id]}")
-                if self.extractor and self.extractor.cache is not None and self.config.cache_snyk_functions:
-                    self.extractor.cache.set(
-                        id, json.dumps(self.method_ids[warning.unique_id]), description=description
-                    )
-                continue
 
             if self.extractor:
                 try:
-                    self.method_ids[warning.unique_id] = self.extractor.extract(
+                    extracted_method_ids = self.extractor.extract(
                         warning=warning,
                     )
                 except Exception as e:
                     logger.warning(f"Failed to extract method IDs for warning {warning.unique_id}: {e}")
-                    self.method_ids[warning.unique_id] = []
-            else:
-                # No extractor configured, set empty method IDs if not already set
-                if warning.unique_id not in self.method_ids:
-                    self.method_ids[warning.unique_id] = []
+                    extracted_method_ids = []
+
+                self.method_ids[warning.unique_id].extend(extracted_method_ids)
 
         if self.extractor is not None:
             del self.extractor
@@ -250,44 +199,29 @@ class SnykTraceFpm(FPM):
         if len(self.trace_filters) < 2:
             return
 
-        redundant_filters = set()
-        filters = list(self.trace_filters)
-        prefixes = {filter: get_effective_prefixes(filter) for filter in filters}
+        # Remove redundant filters based on package/class coverage
+        redundant_filters: set[str] = set()
+        redundant_filters.add("org\\.h2\\.")  # H2 is very noisy and not relevant for most projects
+        parsed_filters = [(f, *parse_filter(f)) for f in self.trace_filters]
 
-        # Can't detect if two filters make an alternation filter redundant, but it's overkill anyway
-        for i in range(len(filters)):
-            candidate = filters[i]
-            candidate_prefixes = prefixes[candidate]
-            is_candidate_redundant = False
-
-            for j in range(len(filters)):
+        for i, (candidate_filter, candidate_package, candidate_class) in enumerate(parsed_filters):
+            for j, (checker_filter, checker_package, checker_class) in enumerate(parsed_filters):
                 if i == j:
                     continue
 
-                checker = filters[j]
-                checker_prefixes = prefixes[checker]
+                if not candidate_package or not checker_package:
+                    continue
 
-                # NOTE: Removed this logic because trace filters can't be alternated (x|y) anymore
-                # if is_covered(candidate_prefixes, checker_prefixes):
-                #     if is_covered(checker_prefixes, candidate_prefixes):
-                #         # Both filters cover each other; they are semantically equivalent.
-                #         # Remove the one that is lexicographically larger.
-                #         if candidate > checker:
-                #             is_candidate_redundant = True
-                #             logger.debug(f"Removing redundant filter: {candidate} is covered by {checker}")
-                #             break
-                #     else:
-                #         is_candidate_redundant = True
-                #         logger.debug(f"Removing redundant filter: {candidate} is covered by {checker}")
-                #         break
+                # Only package filters (checker_class is None) can make other filters redundant
+                is_covered = checker_class is None and candidate_package.startswith(checker_package)
 
-                if is_covered(candidate_prefixes, checker_prefixes):
-                    is_candidate_redundant = True
-                    logger.debug(f"Removing redundant filter: {candidate} is covered by {checker}")
+                if is_covered:
+                    redundant_filters.add(candidate_filter)
+                    filter_type = "class" if candidate_class else "package"
+                    logger.debug(
+                        f"Removing redundant {filter_type} filter: {candidate_filter} is covered by {checker_filter}"
+                    )
                     break
-
-            if is_candidate_redundant:
-                redundant_filters.add(candidate)
 
         self.trace_filters -= redundant_filters
 
@@ -319,46 +253,3 @@ class SnykTraceFpm(FPM):
         logger.debug(
             f"Found {self.n_effective_filters} effective filters out of {len(self.trace_filters)} total filters.\n"
         )
-
-    def _score(
-        self, matches: int, min: int, max: int, easing: Literal["linear", "easeOut", "easeIn"] = "linear"
-    ) -> Optional[float]:
-        """
-        Scores the warning based on the matches. It is an inverted inverse linear interpolation between min and max
-
-        Args:
-            matches (int): The number of matches for the pattern.
-            max (int): The number of matches over which a pattern is fully flagged as true-positive.
-            min (int): The number of matches below which a pattern is fully flagged as false-positive.
-            easing (Literal["linear","easeOut","easeIn"], optional):
-                The easing function to apply to the score calculation.
-                - "linear": No easing, score is returned directly.
-                - "easeOut": Score increase slows down as matches grow (easeInQuart on our inverted LERP).
-                - "easeIn": Score increase speeds up as matches grow (easeOutQuart on our inverted LERP).
-                Defaults to "linear".
-
-        Returns:
-            float: The calculated score.
-        """
-        # if max <= min or self.trace is None or len(self.trace) == 0:
-        # Removed because trace is no longer used in calculation
-        if max <= min:
-            return None
-
-        # NOTE: Only concrete match number ? Or weighted normalization under a certain threshold trace length ?
-        score = clamp((matches - max) / (min - max), 0.0, 1.0)
-        data = {
-            "matches": matches,
-            "min": min,
-            "max": max,
-            "score": score,
-        }
-
-        if easing == "easeOut":
-            score = math.pow(score, 4)
-        elif easing == "easeIn":
-            score = 1 - math.pow(1 - score, 4)
-        data["eased_score"] = score
-        logger.debug(f"Scoring data: {data}")
-
-        return clamp(score, 0.0, 1.0)

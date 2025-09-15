@@ -28,10 +28,24 @@ def count_matches(trace: List[str], filter: Filter) -> Matches:
     return matches
 
 
+PACKAGE_FILTER_PATTERN = r"^([\w\\.\\-]+)\\.$"
+CLASS_FILTER_PATTERN = r"^([\w\\.\\-]+)\.\*\?([\w\$\.]+)$"
+
+
+def parse_filter(filter_str: str) -> tuple[str, str | None]:
+    """Parse filter and return (package, class_name or None)."""
+    if match := re.match(CLASS_FILTER_PATTERN, filter_str):
+        return match.group(1), match.group(2)
+    elif match := re.match(PACKAGE_FILTER_PATTERN, filter_str):
+        return match.group(1), None
+    return filter_str, None
+
+
 def compute_filters(
     method_ids: List[MethodID], package_name: str, narrow_down_module_search: bool
 ) -> tuple[List[Filter], set[str]]:
 
+    package_name = package_name.split(":")[0]
     basic_filter = empty_filter()
 
     # Define escaped package name and the base "prefix" pattern
@@ -85,15 +99,19 @@ def compute_filters(
             pattern = f"({escaped_module_name}|{escaped_package_name})\\..*?"
 
         if method_id["class_name"]:
+            # Transform dot notation to dollar notation for inner classes
+            normalized_class_name = method_id["class_name"].replace(".", "$")
             # Pattern for class: package.*?.ClassName.*
-            class_pattern = pattern + re.escape(method_id["class_name"]) + r"\..*"
+            class_pattern = pattern + re.escape(normalized_class_name) + r"\..*"
             filter["class_pattern"] = re.compile(class_pattern)
 
         if method_id["method_name"]:
             # Pattern for method: package.*?.ClassName.methodName.*
             if method_id["class_name"]:
+                normalized_class_name = method_id["class_name"].replace(".", "$")
+                normalized_method_name = method_id["method_name"].replace("<init>", method_id["class_name"])
                 method_pattern = (
-                    pattern + re.escape(method_id["class_name"]) + r"\." + re.escape(method_id["method_name"]) + r".*"
+                    pattern + re.escape(normalized_class_name) + r"\." + re.escape(normalized_method_name) + r".*"
                 )
             else:
                 method_pattern = pattern + re.escape(method_id["method_name"]) + r".*"
@@ -105,7 +123,10 @@ def compute_filters(
 
 def compute_trace_filter(prefix: str, class_name: Optional[str]) -> str:
     if class_name:
-        return f"{prefix}.*?{re.escape(class_name)}"
+        # Transform dot notation to dollar notation for inner classes
+        # e.g., "Request.Builder" -> "Request$Builder"
+        normalized_class_name = class_name.replace(".", "$")
+        return f"{prefix}.*?{re.escape(normalized_class_name)}"
     return prefix
 
 
