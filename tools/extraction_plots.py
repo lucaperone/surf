@@ -20,7 +20,6 @@ from pathlib import Path
 from typing import Dict, List, Tuple
 
 import matplotlib.pyplot as plt
-import numpy as np
 import pandas as pd
 
 
@@ -108,7 +107,7 @@ def parse_cache_info(cache_name: str) -> Tuple[str, str]:
     # Find the matching prefix
     for prefix, full_name in model_prefixes.items():
         if base_name.startswith(prefix):
-            variant = base_name[len(prefix) :].lstrip("_")
+            variant = base_name[len(prefix) :].lstrip("_")  # noqa: E203
             if not variant:
                 variant = "base"
             return full_name, variant.replace("_", " ").replace("-thinking", " (Thinking)").title()
@@ -482,12 +481,13 @@ def print_summary_report(df: pd.DataFrame) -> None:
 
             print(f"Recall - Avg: {avg_recall:.1f}, Range: {min_recall:.0f} - {max_recall:.0f}")
             print(
-                f"Weighted Recall - Avg: {avg_weighted_recall:.3f}, Range: {min_weighted_recall:.3f} - {max_weighted_recall:.3f}"
+                f"Weighted Recall - Avg: {avg_weighted_recall:.3f}, "
+                f"Range: {min_weighted_recall:.3f} - {max_weighted_recall:.3f}"
             )
             print(f"Number of caches: {len(prompt_df)}")
 
     # Overall comparison
-    print(f"\n🔍 OVERALL COMPARISON")
+    print("\n🔍 OVERALL COMPARISON")
     print("-" * 50)
 
     if len(df) > 0:

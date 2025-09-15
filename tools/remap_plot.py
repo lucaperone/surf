@@ -16,16 +16,13 @@ Usage: python remap_plot.py <path_to_csv_file>
 
 import argparse
 import sys
-import statistics
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
-
-import matplotlib
-from matplotlib.patches import Patch
+from typing import Any, Dict
 
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.patches import Patch
 
 
 def read_severity_data(csv_path: str) -> pd.DataFrame:
@@ -68,7 +65,7 @@ def read_severity_data(csv_path: str) -> pd.DataFrame:
         if actual_projects != expected_projects_set:
             missing = expected_projects_set - actual_projects
             extra = actual_projects - expected_projects_set
-            error_msg = f"Project name mismatch."
+            error_msg = "Project name mismatch."
             if missing:
                 error_msg += f" Missing: {missing}."
             if extra:
@@ -207,9 +204,6 @@ def create_severity_visualization(
     for i in range(len(project_names)):
         base_pos = i * (2 * bar_width + spacing + group_spacing)
         x_positions.append([base_pos, base_pos + bar_width + spacing])
-
-    # Flatten positions for easier indexing
-    all_positions = [pos for pair in x_positions for pos in pair]
 
     # Prepare percentage data for stacked bar plot
     original_percentages = {severity: [] for severity in severity_levels}
@@ -380,14 +374,15 @@ def print_summary_report(projects: Dict[str, Dict[str, Dict[str, int]]], metrics
         project_metrics = metrics[project]
 
         print(f"Total findings - Original: {project_metrics['original_total']}, SURF: {project_metrics['surf_total']}")
-        print(f"High-priority findings (Critical + High):")
+        print("High-priority findings (Critical + High):")
         print(f"  Original: {project_metrics['original_high_priority']}")
         print(f"  SURF: {project_metrics['surf_high_priority']}")
         print(
-            f"  Change: {project_metrics['high_priority_change']:+d} ({project_metrics['high_priority_pct_change']:+.1f}%)"
+            f"  Change: {project_metrics['high_priority_change']:+d} "
+            f"({project_metrics['high_priority_pct_change']:+.1f}%)"
         )
 
-        print(f"\nSeverity breakdown:")
+        print("\nSeverity breakdown:")
         for severity in severity_levels:
             change = surf[severity] - original[severity]
             print(f"  {severity.capitalize():>8}: {original[severity]:>3} → {surf[severity]:>3} ({change:+d})")
@@ -401,15 +396,15 @@ def print_summary_report(projects: Dict[str, Dict[str, Dict[str, int]]], metrics
         (total_high_priority_change / total_original_high_priority * 100) if total_original_high_priority > 0 else 0
     )
 
-    print(f"\n🔍 OVERALL ANALYSIS")
+    print("\n🔍 OVERALL ANALYSIS")
     print("-" * 50)
-    print(f"Total high-priority findings across all projects:")
+    print("Total high-priority findings across all projects:")
     print(f"  Original: {total_original_high_priority}")
     print(f"  SURF: {total_surf_high_priority}")
     print(f"  Overall change: {total_high_priority_change:+d} ({total_high_priority_pct_change:+.1f}%)")
 
     # Calculate severity-specific totals
-    print(f"\nSeverity-specific changes across all projects:")
+    print("\nSeverity-specific changes across all projects:")
     for severity in severity_levels:
         total_original = sum(projects[p]["original"][severity] for p in all_projects)
         total_surf = sum(projects[p]["surf"][severity] for p in all_projects)

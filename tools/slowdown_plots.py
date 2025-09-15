@@ -16,11 +16,10 @@ Usage: python slowdown.py <path_to_csv_file>
 """
 
 import argparse
-import csv
+import statistics
 import sys
 from pathlib import Path
-from typing import Dict, List, Tuple
-import statistics
+from typing import Dict
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -327,162 +326,6 @@ def create_slowdown_visualization(
 
     plt.show()
 
-    # Create correlation analysis plots
-    # create_correlation_analysis(metrics, output_path)
-
-
-def create_correlation_analysis(metrics: Dict[str, Dict[str, float]], output_path: str | None = None) -> None:
-    """
-    Create correlation analysis visualizations to understand overhead sources.
-
-    Args:
-        metrics: Calculated metrics for each project
-        output_path: Optional path to save the figure
-    """
-    # Set modern style
-    plt.style.use("seaborn-v0_8-whitegrid")
-    plt.rcParams["font.family"] = "sans-serif"
-    plt.rcParams["font.sans-serif"] = ["Arial", "DejaVu Sans", "Liberation Sans"]
-
-    project_names = list(metrics.keys())
-
-    # Extract data for correlation analysis
-    slowdown_factors = [metrics[p]["slowdown_factor"] for p in project_names]
-    methods_recorded = [metrics[p]["methods_recorded"] for p in project_names]
-    agent_instances = [metrics[p]["agent_instances"] for p in project_names]
-    baseline_times = [metrics[p]["baseline_mean"] / 1_000_000 for p in project_names]  # Convert to seconds
-    overhead_per_method = [metrics[p]["overhead_per_method_us"] for p in project_names]
-    overhead_per_agent = [metrics[p]["overhead_per_agent_us"] for p in project_names]
-
-    # Create figure with subplots for correlation analysis
-    fig, ((ax1, ax2), (ax3, ax4)) = plt.subplots(2, 2, figsize=(15, 12))
-    fig.suptitle("SURF Agent Overhead Analysis", fontsize=16, fontweight="bold")
-
-    # Plot 1: Slowdown vs Methods Recorded
-    scatter1 = ax1.scatter(
-        methods_recorded, slowdown_factors, c="#a8d8ea", s=100, alpha=0.7, edgecolor="white", linewidth=2
-    )
-    ax1.set_xlabel("Methods Recorded", fontsize=12, fontweight="medium")
-    ax1.set_ylabel("Slowdown Factor (×)", fontsize=12, fontweight="medium")
-    ax1.set_title("Slowdown vs Methods Recorded", fontsize=14, fontweight="bold")
-    ax1.grid(True, alpha=0.3)
-
-    # Add project labels
-    for i, project in enumerate(project_names):
-        ax1.annotate(
-            project, (methods_recorded[i], slowdown_factors[i]), xytext=(5, 5), textcoords="offset points", fontsize=10
-        )
-
-    # Calculate and display correlation
-    corr_methods = np.corrcoef(methods_recorded, slowdown_factors)[0, 1]
-    ax1.text(
-        0.05,
-        0.95,
-        f"Correlation: {corr_methods:.3f}",
-        transform=ax1.transAxes,
-        fontsize=11,
-        fontweight="bold",
-        bbox=dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.8),
-    )
-
-    # Plot 2: Slowdown vs Agent Instances
-    scatter2 = ax2.scatter(
-        agent_instances, slowdown_factors, c="#ffb3ba", s=100, alpha=0.7, edgecolor="white", linewidth=2
-    )
-    ax2.set_xlabel("Agent Instances", fontsize=12, fontweight="medium")
-    ax2.set_ylabel("Slowdown Factor (×)", fontsize=12, fontweight="medium")
-    ax2.set_title("Slowdown vs Agent Instances", fontsize=14, fontweight="bold")
-    ax2.grid(True, alpha=0.3)
-
-    # Add project labels
-    for i, project in enumerate(project_names):
-        ax2.annotate(
-            project, (agent_instances[i], slowdown_factors[i]), xytext=(5, 5), textcoords="offset points", fontsize=10
-        )
-
-    # Calculate and display correlation
-    corr_agents = np.corrcoef(agent_instances, slowdown_factors)[0, 1]
-    ax2.text(
-        0.05,
-        0.95,
-        f"Correlation: {corr_agents:.3f}",
-        transform=ax2.transAxes,
-        fontsize=11,
-        fontweight="bold",
-        bbox=dict(boxstyle="round,pad=0.3", facecolor="white", alpha=0.8),
-    )
-
-    # Plot 3: Overhead per Method
-    bars3 = ax3.bar(project_names, overhead_per_method, color="#bae1ba", edgecolor="white", linewidth=1.2)
-    ax3.set_ylabel("Overhead per Method (μs)", fontsize=12, fontweight="medium")
-    ax3.set_title("Instrumentation Overhead per Method", fontsize=14, fontweight="bold")
-    ax3.grid(False)
-    ax3.spines["top"].set_visible(False)
-    ax3.spines["right"].set_visible(False)
-
-    # Add value labels
-    for bar, value in zip(bars3, overhead_per_method):
-        height = bar.get_height()
-        ax3.text(
-            bar.get_x() + bar.get_width() / 2.0,
-            height + height * 0.01,
-            f"{value:.1f}μs",
-            ha="center",
-            va="bottom",
-            fontsize=10,
-            fontweight="medium",
-        )
-
-    # Plot 4: Overhead per Agent
-    bars4 = ax4.bar(project_names, overhead_per_agent, color="#d4b3ff", edgecolor="white", linewidth=1.2)
-    ax4.set_ylabel("Overhead per Agent (μs)", fontsize=12, fontweight="medium")
-    ax4.set_title("Initialization Overhead per Agent", fontsize=14, fontweight="bold")
-    ax4.grid(False)
-    ax4.spines["top"].set_visible(False)
-    ax4.spines["right"].set_visible(False)
-
-    # Add value labels
-    for bar, value in zip(bars4, overhead_per_agent):
-        height = bar.get_height()
-        ax4.text(
-            bar.get_x() + bar.get_width() / 2.0,
-            height + height * 0.01,
-            f"{value:.0f}μs",
-            ha="center",
-            va="bottom",
-            fontsize=10,
-            fontweight="medium",
-        )
-
-    plt.tight_layout()
-
-    # Save correlation analysis plot
-    if output_path:
-        base_path = output_path.rsplit(".", 1)[0] if "." in output_path else output_path
-        correlation_path = f"{base_path}_correlation_analysis.png"
-        plt.savefig(correlation_path, dpi=300, bbox_inches="tight", facecolor="white")
-        print(f"Correlation analysis plot saved to: {correlation_path}")
-
-    plt.show()
-
-    # Print correlation insights
-    print("\n" + "=" * 60)
-    print("OVERHEAD CORRELATION ANALYSIS")
-    print("=" * 60)
-    print(f"Correlation between methods recorded and slowdown: {corr_methods:.3f}")
-    print(f"Correlation between agent instances and slowdown: {corr_agents:.3f}")
-
-    if abs(corr_methods) > abs(corr_agents):
-        print(f"\n💡 INSIGHT: Instrumentation overhead (r={corr_methods:.3f}) appears to be the")
-        print(f"   dominant factor compared to initialization overhead (r={corr_agents:.3f})")
-        print(f"   Consider optimizing method recording efficiency.")
-    else:
-        print(f"\n💡 INSIGHT: Initialization overhead (r={corr_agents:.3f}) appears to be the")
-        print(f"   dominant factor compared to instrumentation overhead (r={corr_methods:.3f})")
-        print(f"   Consider optimizing agent initialization or reusing instances.")
-
-    print("=" * 60)
-
 
 def print_summary_report(metrics: Dict[str, Dict[str, float]]) -> None:
     """
@@ -499,10 +342,12 @@ def print_summary_report(metrics: Dict[str, Dict[str, float]]) -> None:
         print(f"\n📊 PROJECT: {project.upper()}")
         print("-" * 50)
         print(
-            f"Baseline execution time:     {data['baseline_mean']*TICKS_TO_MILLISECONDS:.3f} ± {data['baseline_std']*TICKS_TO_MILLISECONDS:.3f} ms"
+            f"Baseline execution time:     {data['baseline_mean'] * TICKS_TO_MILLISECONDS:.3f} ± "
+            f"{data['baseline_std'] * TICKS_TO_MILLISECONDS:.3f} ms"
         )
         print(
-            f"SURF agent execution time:   {data['surf_mean']*TICKS_TO_MILLISECONDS:.3f} ± {data['surf_std']*TICKS_TO_MILLISECONDS:.3f} ms"
+            f"SURF agent execution time:   {data['surf_mean'] * TICKS_TO_MILLISECONDS:.3f} ± "
+            f"{data['surf_std'] * TICKS_TO_MILLISECONDS:.3f} ms"
         )
         print(f"Slowdown factor:             {data['slowdown_factor']:.2f}×")
         print(f"Absolute difference:         +{data['absolute_diff_ms']:.1f} ms")
@@ -516,7 +361,7 @@ def print_summary_report(metrics: Dict[str, Dict[str, float]]) -> None:
     all_slowdowns = [data["slowdown_factor"] for data in metrics.values()]
     all_percentages = [data["percentage_increase"] for data in metrics.values()]
 
-    print(f"\n🔍 OVERALL ANALYSIS")
+    print("\n🔍 OVERALL ANALYSIS")
     print("-" * 50)
     print(f"Average slowdown factor:     {statistics.mean(all_slowdowns):.2f}x")
     print(f"Range of slowdown factors:   {min(all_slowdowns):.2f}x - {max(all_slowdowns):.2f}x")

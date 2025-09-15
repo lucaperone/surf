@@ -1,4 +1,3 @@
-import json
 import logging
 import re
 import uuid
@@ -20,7 +19,6 @@ from surf.fpm.base import FPM
 from surf.fpm.method_ids.extractors.base import Extractor
 from surf.utils.fpm import compute_filters, count_matches, parse_filter
 from surf.utils.modules import init_module
-from surf.utils.snyk import get_warning_info
 from surf.utils.typing import (
     ExtractorConfig,
     Filter,
