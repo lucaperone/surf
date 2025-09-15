@@ -43,7 +43,7 @@ cache-editor = "tools.cache_editor:main"
 cache-merger = "tools.cache_merger:main"
 extraction-scorer = "tools.extraction_scorer:main"
 score-all = "tools.extraction_scorer:score_all_caches"
-slowdown = "tools.slowdown:main"
+slowdown-plots = "tools.slowdown_plots:main"
 extraction-plots = "tools.extraction_plots:main"
 remap-plot = "tools.remap_plot:main"
 
